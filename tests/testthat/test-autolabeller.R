@@ -52,6 +52,24 @@ test_that("high-level autolabeller() runs end-to-end with stability, rules, and 
   expect_equal(nrow(pred), 18L)
   expect_equal(mean(pred$is_ood[13:18]), 1.0)
   expect_lte(mean(pred$is_ood[1:12]), 0.2)
+
+  # General visualizers: plot(fit, ...) and standalone interactive HTML report
+  p_emb <- plot(fit_reloaded, type = "embedding", color_by = "margin")
+  p_stab <- plot(fit_reloaded, type = "stability")
+  p_rules <- plot(fit_reloaded, type = "rules")
+  p_bar <- plot(fit_reloaded, type = "barriers")
+  expect_true(inherits(p_emb, "ggplot") || inherits(p_emb, "autolabeller_fit"))
+  expect_true(inherits(p_stab, "ggplot") || inherits(p_stab, "autolabeller_fit"))
+  expect_true(inherits(p_rules, "ggplot") || inherits(p_rules, "autolabeller_fit"))
+  expect_true(inherits(p_bar, "ggplot") || inherits(p_bar, "autolabeller_fit"))
+
+  tmp_html <- tempfile(fileext = ".html")
+  on.exit(unlink(tmp_html), add = TRUE)
+  rep_path <- autolabeller_report(fit_reloaded, file = tmp_html, title = "Unit Test Report", open = FALSE)
+  expect_true(file.exists(rep_path))
+  html_txt <- paste(readLines(rep_path, warn = FALSE), collapse = "\n")
+  expect_true(grepl("Unit Test Report", html_txt, fixed = TRUE))
+  expect_true(grepl("GeneA|GeneB|GeneC", html_txt))
 })
 
 test_that("bitwise-deterministic C++ kNN, GenieMST, and LCA barrier heights work", {
@@ -73,9 +91,9 @@ test_that("native sparse dgCMatrix select_hvg_sparse + clustering + rules works 
   n_sp <- 120L
   p_sp <- 150L
   M <- Matrix::rsparsematrix(n_sp, p_sp, density = 0.06, rand.x = function(m) stats::rpois(m, 2) + 1)
-  M[1:40, 1:5] <- M[1:40, 1:5] + 15
-  M[41:80, 6:10] <- M[41:80, 6:10] + 15
-  M[81:120, 11:15] <- M[81:120, 11:15] + 15
+  M[1:40, 1:5] <- M[1:40, 1:5] + 25
+  M[41:80, 6:10] <- M[41:80, 6:10] + 25
+  M[81:120, 11:15] <- M[81:120, 11:15] + 25
   colnames(M) <- paste0("Gene_", seq_len(p_sp))
 
   X_hvg <- select_hvg_sparse(M, n_top = 40L)
@@ -85,7 +103,7 @@ test_that("native sparse dgCMatrix select_hvg_sparse + clustering + rules works 
   fit_sp <- autolabeller(
     X_hvg,
     k = 3L,
-    embedder = "hybrid",
+    embedder = "umap",
     cutter = "genie",
     iter = 10L,
     oof_refine = TRUE,

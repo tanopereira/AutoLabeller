@@ -9,7 +9,7 @@ repository-code: "https://github.com/tanopereira/AutoLabeller"
 url: "https://github.com/tanopereira/AutoLabeller"
 doi: "10.5281/zenodo.25393517"
 license: MIT
-version: "0.2.1"
+version: "0.2.2"
 date-released: "2026-12-18"
 abstract: >-
   A zero-Python R/C++17 framework for multi-metric manifold consensus

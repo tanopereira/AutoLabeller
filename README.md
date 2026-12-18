@@ -53,6 +53,16 @@ fit <- autolabeller(
 
 summary(fit)
 
+# General built-in visualizers (work on ANY autolabeller_fit object)
+plot(fit, type = "embedding", color_by = "margin") # or "cluster", "stability", "transitional"
+plot(fit, type = "stability")                      # per-cluster LOO margin & transition cutoff
+plot(fit, type = "rules")                          # induced IF-THEN rule F1 & cliff audit
+plot(fit, type = "barriers")                       # inter-cluster C++ Genie-MST LCA barriers
+plot(fit, type = "shap")                           # Global TreeSHAP top drivers
+
+# Standalone zero-dependency interactive HTML explorer for any fitted object
+autolabeller_report(fit, file = "autolabeller_report.html", open = TRUE)
+
 # Fast inductive out-of-sample projection + OOD detection (saveRDS-safe, no refit)
 pred <- predict(fit, newdata = iris[1:10, 1:4])
 print(pred)
