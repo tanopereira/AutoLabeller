@@ -80,7 +80,7 @@ autolabeller_seurat <- function(
     meta_add[[paste0(prefix, "stability")]] <- fit$stability$obs$stability
     meta_add[[paste0(prefix, "margin")]] <- fit$stability$obs$margin
     meta_add[[paste0(prefix, "transitional")]] <- fit$stability$obs$is_transitional
-    meta_add[[paste0(prefix, "top_rival")]] <- fit$stability$obs$top_rival
+    meta_add[[paste0(prefix, "top_rival")]] <- fit$stability$obs$rival_cluster
   }
 
   object <- SeuratObject::AddMetaData(object, metadata = meta_add)
@@ -158,7 +158,7 @@ autolabeller_sce <- function(
     cd[[paste0(prefix, "stability")]] <- fit$stability$obs$stability
     cd[[paste0(prefix, "margin")]] <- fit$stability$obs$margin
     cd[[paste0(prefix, "transitional")]] <- fit$stability$obs$is_transitional
-    cd[[paste0(prefix, "top_rival")]] <- fit$stability$obs$top_rival
+    cd[[paste0(prefix, "top_rival")]] <- fit$stability$obs$rival_cluster
   }
   SummarizedExperiment::colData(sce) <- cd
 

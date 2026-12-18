@@ -65,7 +65,9 @@ test_that("high-level autolabeller() runs end-to-end with stability, rules, and 
 
   tmp_html <- tempfile(fileext = ".html")
   on.exit(unlink(tmp_html), add = TRUE)
-  rep_path <- autolabeller_report(fit_reloaded, file = tmp_html, title = "Unit Test Report", open = FALSE)
+  expect_no_warning(
+    rep_path <- autolabeller_report(fit_reloaded, file = tmp_html, title = "Unit Test Report", open = FALSE)
+  )
   expect_true(file.exists(rep_path))
   html_txt <- paste(readLines(rep_path, warn = FALSE), collapse = "\n")
   expect_true(grepl("Unit Test Report", html_txt, fixed = TRUE))

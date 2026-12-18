@@ -384,7 +384,12 @@ autolabeller_report <- function(
   obs_stab <- if (!is.null(fit$stability)) fit$stability$obs$stability else rep(1.0, n_tot)
   obs_marg <- if (!is.null(fit$stability)) fit$stability$obs$margin else rep(1.0, n_tot)
   obs_tran <- if (!is.null(fit$stability)) fit$stability$obs$is_transitional else rep(FALSE, n_tot)
-  obs_riv <- if (!is.null(fit$stability)) as.character(fit$stability$obs$top_rival) else rep("", n_tot)
+  obs_riv <- if (!is.null(fit$stability) && "rival_cluster" %in% colnames(fit$stability$obs)) {
+    rv <- as.character(fit$stability$obs$rival_cluster)
+    ifelse(is.na(rv), "", rv)
+  } else {
+    rep("", n_tot)
+  }
 
   # Normalize 2D coordinates to [0.06, 0.94] for clean canvas framing
   norm01 <- function(v) {
