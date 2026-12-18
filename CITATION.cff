@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+title: "AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering"
+message: "If you use AutoLabeller in your research, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Gustavo
+    family-names: Pereira
+repository-code: "https://github.com/tanopereira/AutoLabeller"
+url: "https://github.com/tanopereira/AutoLabeller"
+license: MIT
+version: "0.2.1"
+date-released: "2026-12-18"
+abstract: >-
+  A zero-Python R/C++17 framework for multi-metric manifold consensus
+  clustering in log2(D) space, exact O(N * iter * K) leave-one-out bootstrap
+  stability and transition auditing, bitwise-deterministic C++17 NN-Descent
+  and mutual-reachability Genie-MST inductive out-of-sample projection with
+  out-of-distribution (OOD) detection, contrastive sibling TreeSHAP
+  explanations, and cliff-audited IF-THEN biomarker rule induction across
+  dense tabular and sparse single-cell (Matrix::dgCMatrix) biological data.
+keywords:
+  - consensus clustering
+  - single-cell RNA-seq
+  - bioinformatics
+  - explainable machine learning
+  - TreeSHAP
+  - rule induction
+  - bootstrap stability
+  - UMAP
+  - PaCMAP
+  - Genie-MST
+  - out-of-distribution detection
+  - R package

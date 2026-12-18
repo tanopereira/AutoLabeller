@@ -1,5 +1,7 @@
 ^\.agents$
 ^\.github$
+^\.zenodo\.json$
+^CITATION\.cff$
 ^\.DS_Store$
 ^\.Rproj\.user$
 ^.*\.Rproj$

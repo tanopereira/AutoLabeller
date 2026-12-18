@@ -1,0 +1,25 @@
+{
+  "title": "AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering",
+  "upload_type": "software",
+  "description": "Zero-Python R/C++17 package for multi-metric manifold consensus clustering in ceiling(log2(D)) space, exact O(N * iter * K) leave-one-out bootstrap stability and transition auditing, bitwise-deterministic C++17 NN-Descent and mutual-reachability Genie-MST inductive out-of-sample projection with OOD detection, Global and Contrastive Sibling TreeSHAP explanations, and cliff-audited IF-THEN biomarker rule induction for dense tabular and sparse single-cell (Matrix::dgCMatrix) biological data.",
+  "creators": [
+    {
+      "name": "Pereira, Gustavo"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "consensus clustering",
+    "single-cell RNA-seq",
+    "bioinformatics",
+    "explainable AI",
+    "TreeSHAP",
+    "rule induction",
+    "bootstrap stability",
+    "UMAP",
+    "PaCMAP",
+    "Genie-MST",
+    "R package"
+  ]
+}

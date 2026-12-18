@@ -1,7 +1,7 @@
 Package: AutoLabeller
 Type: Package
 Title: Explainable Multi-Metric Manifold Consensus Clustering
-Version: 0.2.0
+Version: 0.2.1
 Authors@R: person(
     given = "Gustavo",
     family = "Pereira",
