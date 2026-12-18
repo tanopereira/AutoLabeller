@@ -1,0 +1,35 @@
+.DS_Store
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+.agents/
+Rplots.pdf
+src/*.o
+src/*.so
+src/*.dll
+*.tar.gz
+*.Rcheck/
+doc/
+Meta/
+
+# Local scratch & legacy exploration files (not published)
+scratch_tests/
+Consensus_with_UMAP (1).R
+Consensus_with_UMAP_refactored.R
+Consensus_with_UMAP_sod.R
+ORIGINAL_REQUEST.md
+PROJECT.md
+ARTICLE.md
+compare_lumbermark_genie.R
+compare_v1_v2.R
+run_iris_example.R
+test_baseline.R
+test_boundary.R
+test_extra_challenges.R
+test_identity.R
+test_performance.R
+test_sod.R
+test_stress_adversarial.R
+verify_equivalence.R
+verify_refactored.R

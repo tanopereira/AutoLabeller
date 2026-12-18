@@ -1,0 +1,135 @@
+test_that("high-level autolabeller() runs end-to-end with stability, rules, and inductive OOD", {
+  set.seed(42)
+  X <- rbind(
+    matrix(rnorm(180, 0, 0.35), 60, 3),
+    matrix(rnorm(180, 4.5, 0.35), 60, 3)
+  )
+  colnames(X) <- c("GeneA", "GeneB", "GeneC")
+
+  fit <- autolabeller(
+    X,
+    k = 2L,
+    embedder = "pacmap",
+    cutter = "genie",
+    iter = 8L,
+    oof_refine = FALSE,
+    compute_stability = TRUE,
+    compute_rules = TRUE,
+    compute_shap = FALSE,
+    build_index = TRUE,
+    seed = 42L
+  )
+
+  expect_s3_class(fit, "autolabeller_fit")
+  expect_equal(length(fit$clusters), 120L)
+  expect_equal(length(unique(fit$clusters)), 2L)
+  acc <- max(
+    mean(as.integer(as.factor(fit$clusters)) == rep(1:2, each = 60)),
+    mean(as.integer(as.factor(fit$clusters)) == rep(2:1, each = 60))
+  )
+  expect_gt(acc, 0.98)
+
+  # Stability & cliff-audited rules
+  expect_s3_class(fit$stability, "cluster_stability")
+  expect_gt(mean(fit$stability$obs$margin), 0.7)
+  expect_s3_class(fit$rules, "cluster_rules")
+  expect_gt(min(fit$rules$rules$f1), 0.95)
+  expect_true(all(fit$rules$rules$is_sharp_cliff))
+
+  # Inductive out-of-sample projection + OOD detection + saveRDS round-trip
+  tmp_rds <- tempfile(fileext = ".rds")
+  on.exit(unlink(tmp_rds), add = TRUE)
+  saveRDS(fit, tmp_rds)
+  fit_reloaded <- readRDS(tmp_rds)
+
+  X_new <- rbind(
+    matrix(rnorm(18, 0, 0.3), 6, 3),
+    matrix(rnorm(18, 4.5, 0.3), 6, 3),
+    matrix(rnorm(18, 16.0, 0.3), 6, 3)
+  )
+  colnames(X_new) <- colnames(X)
+  pred <- predict(fit_reloaded, X_new, k_probe = 8L)
+  expect_equal(nrow(pred), 18L)
+  expect_equal(mean(pred$is_ood[13:18]), 1.0)
+  expect_lte(mean(pred$is_ood[1:12]), 0.2)
+})
+
+test_that("bitwise-deterministic C++ kNN, GenieMST, and LCA barrier heights work", {
+  set.seed(122)
+  X <- rbind(matrix(rnorm(240, 0, 0.35), 80, 3), matrix(rnorm(240, 4.5, 0.35), 80, 3))
+  nn1 <- cpp_deterministic_knn(X, k = 12L, seed = 77L, build_search_graph = FALSE)
+  nn2 <- cpp_deterministic_knn(X, k = 12L, seed = 77L, build_search_graph = FALSE)
+  expect_identical(nn1$idx, nn2$idx)
+  expect_equal(max(abs(nn1$dist - nn2$dist)), 0.0)
+
+  gm <- cpp_fuzzy_mreach_genie(X, k = 12L, gini_threshold = 0.45, k_clusters = 2L, seed = 77L)
+  b_in <- cpp_lca_barrier_pairs(gm$merge_left, gm$merge_right, gm$merge_weight, nrow(X), c(1L, 2L), c(3L, 4L))
+  b_out <- cpp_lca_barrier_pairs(gm$merge_left, gm$merge_right, gm$merge_weight, nrow(X), c(1L, 2L), c(81L, 82L))
+  expect_gt(mean(b_out), 3.0 * mean(b_in))
+})
+
+test_that("native sparse dgCMatrix select_hvg_sparse + clustering + rules works end-to-end", {
+  set.seed(88)
+  n_sp <- 120L
+  p_sp <- 150L
+  M <- Matrix::rsparsematrix(n_sp, p_sp, density = 0.06, rand.x = function(m) stats::rpois(m, 2) + 1)
+  M[1:40, 1:5] <- M[1:40, 1:5] + 15
+  M[41:80, 6:10] <- M[41:80, 6:10] + 15
+  M[81:120, 11:15] <- M[81:120, 11:15] + 15
+  colnames(M) <- paste0("Gene_", seq_len(p_sp))
+
+  X_hvg <- select_hvg_sparse(M, n_top = 40L)
+  expect_true(inherits(X_hvg, "dgCMatrix"))
+  expect_equal(ncol(X_hvg), 40L)
+
+  fit_sp <- autolabeller(
+    X_hvg,
+    k = 3L,
+    embedder = "hybrid",
+    cutter = "genie",
+    iter = 10L,
+    oof_refine = TRUE,
+    compute_stability = TRUE,
+    compute_rules = TRUE,
+    compute_shap = FALSE,
+    seed = 88L
+  )
+  expect_equal(length(unique(fit_sp$clusters)), 3L)
+  expect_gt(min(fit_sp$rules$rules$f1), 0.90)
+})
+
+test_that("z_soft scaling, replicate grouping, TempScale, cliff audit, and Fisher cat rules work", {
+  set.seed(155)
+  x_skew <- exp(rnorm(200, 0, 1.8))
+  sc <- scale_z_soft_col(x_skew)
+  expect_true(sc$spec$use_log)
+  expect_true(all(abs(sc$z) < 8.0))
+  expect_true(all(diff(sc$z[order(x_skew)]) >= -1e-12))
+
+  # Step switch vs smooth gradient cliff audit
+  x_step <- c(rnorm(120, 0, 0.4), rnorm(120, 4.0, 0.4))
+  y_step <- c(rep(0L, 120L), rep(1L, 120L))
+  aud_step <- audit_rule_cliff(x_step, y_step, threshold = 2.0, k_folds = 5L)
+  x_grad <- seq(0, 1, length.out = 240L)
+  y_grad <- stats::rbinom(240L, 1L, prob = 0.05 + 0.90 * x_grad)
+  aud_grad <- audit_rule_cliff(x_grad, y_grad, threshold = 0.5, k_folds = 5L)
+  expect_true(aud_step$is_sharp_cliff)
+  expect_false(aud_grad$is_sharp_cliff)
+
+  # Exact Fisher 1D categorical subset rules
+  df_cat <- data.frame(
+    noise = rnorm(120),
+    subtype = factor(c(rep("Alpha", 30), rep("Beta", 30), rep("Gamma", 30), rep("Delta", 30)))
+  )
+  rules_cat <- extract_cluster_rules(c(rep("G1", 60), rep("G2", 60)), raw_df = df_cat)
+  expect_equal(min(rules_cat$rules$f1), 1.0)
+  expect_true(all(grepl("subtype IN", rules_cat$rules$rule)))
+
+  # Replicate detection + TempScale calibration
+  ents <- rbind(matrix(rnorm(120, 0, 1.0), 20, 6), matrix(rnorm(120, 3.0, 1.0), 20, 6))
+  X_rep <- ents[rep(seq_len(40), each = 3L), , drop = FALSE] + matrix(rnorm(120 * 6, 0, 0.005), 120, 6)
+  y_rep <- rep(rep(1:2, each = 20), each = 3L)
+  det <- cpp_detect_entity_clusters(X_rep, y_rep, k_cv = 5L, seed = 42L)
+  expect_true(det$clustered)
+  expect_gte(det$clustered_rows, 100L)
+})

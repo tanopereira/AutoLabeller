@@ -1,0 +1,257 @@
+#' Fit Explainable Multi-Metric Manifold Consensus Clustering
+#'
+#' High-level, one-call interface to AutoLabeller for dense tabular data, mixed
+#' numeric/nominal data.frames, and sparse single-cell matrices (`Matrix::dgCMatrix`).
+#' Runs multi-metric stochastic consensus clustering, exact O(N * iter * K)
+#' leave-one-out bootstrap stability auditing, optional Global + Contrastive
+#' Sibling TreeSHAP, cliff-audited depth-2 IF-THEN biomarker rule induction,
+#' and builds a `saveRDS`-safe C++17 inductive manifold index for fast
+#' out-of-sample projection and out-of-distribution (OOD) detection.
+#'
+#' @param X Input numeric matrix, mixed data.frame, or sparse `Matrix::dgCMatrix`
+#'   (observations in rows, features in columns).
+#' @param k Target number of clusters (default `5L`). Ignored as a hard cap when
+#'   `estimate_k = TRUE`.
+#' @param embedder Embedding engine: `"umap"` (default), `"pacmap"`, `"diffusion"`,
+#'   or `"hybrid"` (stochastic multi-embedder consensus).
+#' @param cutter Graph/MST cluster cutter: `"genie"` (default) or `"lumbermark"`
+#'   (recommended for rare `< 2%` biological subpopulations).
+#' @param iter Number of stochastic ensemble iterations (default `25L`).
+#' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).
+#' @param estimate_k Logical; estimate cluster count automatically via OOF
+#'   explainability merging (default `FALSE`).
+#' @param local_scale Local scaling mode inside embeddings: `"robust_bimodal"`
+#'   (default), `"z_soft"`, `"z_soft_bimodal"`, `"robust"`, or `"none"`.
+#' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
+#'   with replicate-safe folds and Laplace-smoothed `TS-Refinement` calibration
+#'   (default `TRUE`).
+#' @param compute_stability Logical; compute exact LOO bootstrap stability,
+#'   margin, transitional flags, and `top_rival` (default `TRUE`).
+#' @param compute_rules Logical; induce cliff-audited depth-2 IF-THEN rules in
+#'   original feature units (default `TRUE`).
+#' @param compute_shap Logical; compute Global + Contrastive Sibling TreeSHAP
+#'   drivers (default `FALSE` for speed; can also be called later via
+#'   `explain_clusters_shap(fit)`).
+#' @param build_index Logical; build the C++17 inductive manifold index & LCA
+#'   barrier table for `predict(fit, newdata)` (default `TRUE`).
+#' @param rule_max_depth Maximum conjunctive depth for induced rules (default `2L`).
+#' @param transition_threshold Bootstrap margin cutoff flagging transitional
+#'   observations (default `0.25`).
+#' @param seed Optional deterministic integer seed (default `42L`).
+#' @param verbose Logical; print progress details (default `FALSE`).
+#' @return An object of class `"autolabeller_fit"` containing `clusters`,
+#'   `consensus`, `ensemble`, `stability`, `rules`, `shap`, `manifold_index`,
+#'   and `call`.
+#' @export
+#' @examples
+#' set.seed(42)
+#' X <- rbind(
+#'   matrix(rnorm(120, 0, 0.35), 40, 3),
+#'   matrix(rnorm(120, 4, 0.35), 40, 3)
+#' )
+#' colnames(X) <- c("GeneA", "GeneB", "GeneC")
+#' fit <- autolabeller(X, k = 2L, embedder = "pacmap", iter = 6L,
+#'                     oof_refine = FALSE, compute_shap = FALSE)
+#' print(fit)
+autolabeller <- function(
+  X,
+  k = 5L,
+  embedder = c("umap", "pacmap", "diffusion", "hybrid"),
+  cutter = c("genie", "lumbermark"),
+  iter = 25L,
+  n_neighbors = 15L,
+  estimate_k = FALSE,
+  local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
+  oof_refine = TRUE,
+  compute_stability = TRUE,
+  compute_rules = TRUE,
+  compute_shap = FALSE,
+  build_index = TRUE,
+  rule_max_depth = 2L,
+  transition_threshold = 0.25,
+  seed = 42L,
+  verbose = FALSE
+) {
+  embedder <- match.arg(embedder)
+  cutter <- match.arg(cutter)
+  local_scale <- match.arg(local_scale)
+  if (!is.null(seed)) {
+    set.seed(as.integer(seed))
+  }
+
+  spec <- if (embedder == "umap") {
+    if (cutter == "lumbermark") {
+      lumbermark_spec_v2(
+        k = as.integer(k),
+        n_neighbors = as.integer(n_neighbors),
+        estimate_k = isTRUE(estimate_k),
+        local_scale = local_scale,
+        verbose = isTRUE(verbose)
+      )
+    } else {
+      clustering_spec_v2(
+        k = as.integer(k),
+        n_neighbors = as.integer(n_neighbors),
+        estimate_k = isTRUE(estimate_k),
+        local_scale = local_scale,
+        verbose = isTRUE(verbose)
+      )
+    }
+  } else {
+    embedder_spec_v2(
+      k = as.integer(k),
+      embedder = embedder,
+      cutter = cutter,
+      n_neighbors = as.integer(n_neighbors),
+      estimate_k = isTRUE(estimate_k),
+      local_scale = local_scale,
+      verbose = isTRUE(verbose)
+    )
+  }
+
+  ens <- build_cluster_ensemble_v2(
+    df = X,
+    spec = spec,
+    iter = as.integer(iter),
+    show_progress = isTRUE(verbose)
+  )
+
+  cons <- resolve_consensus(
+    ens,
+    k_final = as.integer(k),
+    n_neighbors = min(20L, max(5L, as.integer(n_neighbors))),
+    estimate_k = isTRUE(estimate_k),
+    oof_refine = isTRUE(oof_refine),
+    verbose = isTRUE(verbose)
+  )
+
+  stab <- if (isTRUE(compute_stability)) {
+    compute_cluster_stability(cons, transition_threshold = transition_threshold)
+  } else {
+    NULL
+  }
+
+  rules <- if (isTRUE(compute_rules)) {
+    extract_cluster_rules(cons, max_depth = as.integer(rule_max_depth))
+  } else {
+    NULL
+  }
+
+  shap <- if (isTRUE(compute_shap)) {
+    explain_clusters_shap(cons)
+  } else {
+    NULL
+  }
+
+  mf_idx <- if (isTRUE(build_index)) {
+    idx_scale <- if (local_scale %in% c("z_soft", "z_soft_bimodal")) "z_soft" else "z_soft"
+    build_manifold_index(
+      cons,
+      k = min(16L, max(4L, as.integer(n_neighbors))),
+      scale_mode = idx_scale,
+      seed = if (is.null(seed)) 42L else as.integer(seed)
+    )
+  } else {
+    NULL
+  }
+
+  structure(
+    list(
+      clusters = cons$clusters$cluster,
+      consensus = cons,
+      ensemble = ens,
+      stability = stab,
+      rules = rules,
+      shap = shap,
+      manifold_index = mf_idx,
+      params = list(
+        k = as.integer(k),
+        embedder = embedder,
+        cutter = cutter,
+        iter = as.integer(iter),
+        estimate_k = isTRUE(estimate_k)
+      ),
+      call = match.call()
+    ),
+    class = "autolabeller_fit"
+  )
+}
+
+#' @export
+print.autolabeller_fit <- function(x, ...) {
+  cl <- x$clusters
+  n <- length(cl)
+  k_found <- length(unique(cl[!is.na(cl)]))
+  cat(sprintf(
+    "AutoLabeller Fit | N = %d | K = %d | embedder = %s | cutter = %s | iter = %d\n",
+    n, k_found, x$params$embedder, x$params$cutter, x$params$iter
+  ))
+  if (!is.null(x$stability)) {
+    cat(sprintf(
+      "  Mean stability = %.3f | Median margin = %.3f | Transitional = %.1f%%\n",
+      mean(x$stability$obs$stability, na.rm = TRUE),
+      stats::median(x$stability$obs$margin, na.rm = TRUE),
+      100 * mean(x$stability$obs$is_transitional, na.rm = TRUE)
+    ))
+  }
+  if (!is.null(x$rules)) {
+    n_sharp <- sum(isTRUE(x$rules$rules$is_sharp_cliff) | (!is.na(x$rules$rules$is_sharp_cliff) & x$rules$rules$is_sharp_cliff))
+    cat(sprintf(
+      "  Induced rules = %d (median F1 = %.3f, sharp cliffs = %d/%d)\n",
+      nrow(x$rules$rules),
+      stats::median(x$rules$rules$f1, na.rm = TRUE),
+      n_sharp, nrow(x$rules$rules)
+    ))
+  }
+  if (!is.null(x$manifold_index)) {
+    cat("  Inductive C++ manifold index: ready (use predict(fit, newdata) for projection + OOD)\n")
+  }
+  invisible(x)
+}
+
+#' @export
+summary.autolabeller_fit <- function(object, ...) {
+  print(object)
+  if (!is.null(object$stability)) {
+    cat("\n")
+    print(object$stability)
+  }
+  if (!is.null(object$rules)) {
+    cat("\n")
+    print(object$rules)
+  }
+  if (!is.null(object$shap)) {
+    cat("\n")
+    print(object$shap)
+  }
+  invisible(object)
+}
+
+#' Project Unseen Observations Inductively with OOD Detection
+#'
+#' @param object An `"autolabeller_fit"` object.
+#' @param newdata New observations matching the training schema.
+#' @param k_probe Number of manifold neighbors to probe (default `10L`).
+#' @param bridge_ood_threshold Bridge-score threshold for flagging out-of-distribution
+#'   observations (default `1.25`).
+#' @param ... Unused.
+#' @return Tibble with `obs_id`, `predicted_cluster`, `neighbor_agreement`,
+#'   `log_core_dist`, `bridge_score`, `nearest_train_id`, `nearest_dist`, and `is_ood`.
+#' @export
+predict.autolabeller_fit <- function(
+  object,
+  newdata,
+  k_probe = 10L,
+  bridge_ood_threshold = 1.25,
+  ...
+) {
+  if (is.null(object$manifold_index)) {
+    object$manifold_index <- build_manifold_index(object$consensus)
+  }
+  predict_clusters_inductive(
+    index = object$manifold_index,
+    newdata = newdata,
+    k_probe = as.integer(k_probe),
+    bridge_ood_threshold = bridge_ood_threshold
+  )
+}
