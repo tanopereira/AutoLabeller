@@ -1,5 +1,10 @@
 # AutoLabeller
 
+[![R-CMD-check](https://github.com/tanopereira/AutoLabeller/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/tanopereira/AutoLabeller/actions/workflows/R-CMD-check.yaml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393517.svg)](https://doi.org/10.5281/zenodo.25393517)
+[![R-universe](https://tanopereira.r-universe.dev/badges/AutoLabeller)](https://tanopereira.r-universe.dev/AutoLabeller)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **AutoLabeller** is an R consensus-clustering and cluster-interpretation toolkit built for messy, multi-scale tabular, image, and sparse biological datasets ($10^2\text{–}10^7+$ rows) where global PCA/K-Means washes out local microstructure and single-pass UMAP or Leiden fuses subtle or unbalanced sub-populations.
 
 It combines:
@@ -253,7 +258,24 @@ Run the full verification checks:
 
 ```bash
 Rscript test_v2.R
-Rscript test_sod.R
-Rscript verify_refactored.R
-Rscript benchmark_external.R
+Rscript benchmark_pbmc3k.R
+Rscript benchmark_biology_suite.R
+```
+
+---
+
+## Citation
+
+If you use **AutoLabeller** in academic or biological research, please cite:
+
+```bibtex
+@software{pereira2026autolabeller,
+  author       = {Pereira, Gustavo},
+  title        = {{AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering}},
+  year         = {2026},
+  version      = {0.2.1},
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.25393517},
+  url          = {https://doi.org/10.5281/zenodo.25393517}
+}
 ```

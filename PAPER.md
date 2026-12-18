@@ -1,6 +1,7 @@
 # AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering in $\lceil \log_2(D) \rceil$ Space for Biological Discovery
 
 > **Working Manuscript** — A zero-Python R/C++ consensus-clustering, stability-quantification, and biomarker-explanation framework evaluated across single-cell transcriptomics, pan-cancer RNA-seq, clinical cytology, and neuroscience proteomics (with general scalability and non-biological benchmarks in Appendix A).
+> **Software & Archival DOI**: https://github.com/tanopereira/AutoLabeller · DOI: [10.5281/zenodo.25393517](https://doi.org/10.5281/zenodo.25393517)
 
 ---
 
