@@ -14,8 +14,12 @@
 #'   `estimate_k = TRUE`.
 #' @param embedder Embedding engine: `"umap"` (default), `"pacmap"`, `"diffusion"`,
 #'   or `"hybrid"` (stochastic multi-embedder consensus).
-#' @param cutter Graph/MST cluster cutter: `"genie"` (default) or `"lumbermark"`
-#'   (recommended for rare `< 2%` biological subpopulations).
+#' @param cutter Stage-1 replicate cluster cutter: `"genie"` (default),
+#'   `"lumbermark"` (recommended for rare `< 2%` biological subpopulations),
+#'   `"hdbscan"` (density cutter routing noise to zero under MCA missingness
+#'   orthogonality; strong for blind `estimate_k = TRUE` discovery on $N \le 10{,}000$;
+#'   requires `dbscan`), or `"leiden"` ($O(N \cdot k)$ SNN modularity cutter;
+#'   requires `igraph`).
 #' @param iter Number of stochastic ensemble iterations (default `25L`).
 #' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).
 #' @param estimate_k Logical; estimate cluster count automatically via OOF
@@ -57,7 +61,7 @@ autolabeller <- function(
   X,
   k = 5L,
   embedder = c("umap", "pacmap", "diffusion", "hybrid"),
-  cutter = c("genie", "lumbermark"),
+  cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
@@ -79,7 +83,7 @@ autolabeller <- function(
     set.seed(as.integer(seed))
   }
 
-  spec <- if (embedder == "umap") {
+  spec <- if (embedder == "umap" && cutter %in% c("genie", "lumbermark")) {
     if (cutter == "lumbermark") {
       lumbermark_spec_v2(
         k = as.integer(k),

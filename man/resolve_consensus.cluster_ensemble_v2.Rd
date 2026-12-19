@@ -22,11 +22,11 @@
 \arguments{
 \item{ensemble}{Object of class \code{"cluster_ensemble_v2"}}
 
-\item{k_final}{Target final number of clusters}
+\item{k_final}{Target final number of clusters (or blind upper bound \code{k_max} when \code{estimate_k = TRUE})}
 
 \item{n_neighbors}{Consensus graph neighborhood size (default 20)}
 
-\item{estimate_k}{Logical; estimate K automatically via OOF pruning}
+\item{estimate_k}{Logical; estimate K automatically via Stability-Weighted Silhouette (\code{SWS}) Auto-K + optional OOF pruning}
 
 \item{method}{Consensus graph method: \code{"sparse_knn"} (default), \code{"mca_umap"}, or \code{"onehot"}}
 

@@ -8,7 +8,7 @@ autolabeller(
   X,
   k = 5L,
   embedder = c("umap", "pacmap", "diffusion", "hybrid"),
-  cutter = c("genie", "lumbermark"),
+  cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
@@ -34,8 +34,12 @@ autolabeller(
 \item{embedder}{Embedding engine: \code{"umap"} (default), \code{"pacmap"}, \code{"diffusion"},
 or \code{"hybrid"} (stochastic multi-embedder consensus).}
 
-\item{cutter}{Graph/MST cluster cutter: \code{"genie"} (default) or \code{"lumbermark"}
-(recommended for rare \verb{< 2\%} biological subpopulations).}
+\item{cutter}{Stage-1 replicate cluster cutter: \code{"genie"} (default),
+\code{"lumbermark"} (recommended for rare \verb{< 2\%} biological subpopulations),
+\code{"hdbscan"} (density cutter routing noise to zero under MCA missingness
+orthogonality; strong for blind \code{estimate_k = TRUE} discovery on $N \le 10{,}000$;
+requires \code{dbscan}), or \code{"leiden"} ($O(N \cdot k)$ SNN modularity cutter;
+requires \code{igraph}).}
 
 \item{iter}{Number of stochastic ensemble iterations (default \code{25L}).}
 

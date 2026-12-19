@@ -153,3 +153,86 @@ test_that("z_soft scaling, replicate grouping, TempScale, cliff audit, and Fishe
   expect_true(det$clustered)
   expect_gte(det$clustered_rows, 100L)
 })
+
+test_that("SWS Auto-K recovers exact K and mixed-span guard scales wide columns", {
+  set.seed(2026)
+  X3 <- rbind(
+    matrix(rnorm(50 * 4, mean = -4.0, sd = 0.45), 50, 4),
+    matrix(rnorm(50 * 4, mean =  0.0, sd = 0.45), 50, 4),
+    matrix(rnorm(50 * 4, mean =  4.0, sd = 0.45), 50, 4)
+  )
+  colnames(X3) <- paste0("F", 1:4)
+  fit_ak <- autolabeller(
+    X3,
+    k = 8L,
+    embedder = "pacmap",
+    iter = 10L,
+    estimate_k = TRUE,
+    oof_refine = TRUE,
+    compute_stability = TRUE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 2026L
+  )
+  expect_equal(length(unique(fit_ak$clusters)), 3L)
+  expect_true(is.data.frame(fit_ak$consensus$k_selection))
+  expect_equal(fit_ak$consensus$k_selection$k[fit_ak$consensus$k_selection$selected], 3L)
+
+  # Mixed sparse ordinal (0..3) + wide continuous column (0..75) must not leave wide column unscaled
+  X_mix <- cbind(
+    matrix(sample(c(0, 0, 0, 1, 2, 3), 200 * 24, replace = TRUE), 200, 24),
+    age = runif(200, 0, 75)
+  )
+  Z_mix <- AutoLabeller:::local_scale_v2(X_mix, mode = "robust", col_frac = 1.0)
+  expect_lte(max(abs(Z_mix[, ncol(Z_mix)])), 6.0)
+})
+
+test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and Auto-K", {
+  set.seed(2026)
+  X3 <- rbind(
+    matrix(rnorm(45 * 4, mean = -4.0, sd = 0.45), 45, 4),
+    matrix(rnorm(45 * 4, mean =  0.0, sd = 0.45), 45, 4),
+    matrix(rnorm(45 * 4, mean =  4.0, sd = 0.45), 45, 4)
+  )
+  colnames(X3) <- paste0("M", 1:4)
+
+  if (requireNamespace("dbscan", quietly = TRUE)) {
+    fit_hdb <- autolabeller(
+      X3,
+      k = 6L,
+      embedder = "hybrid",
+      cutter = "hdbscan",
+      iter = 8L,
+      estimate_k = TRUE,
+      oof_refine = TRUE,
+      compute_stability = TRUE,
+      compute_rules = FALSE,
+      compute_shap = FALSE,
+      build_index = FALSE,
+      seed = 2026L
+    )
+    expect_equal(length(unique(fit_hdb$clusters)), 3L)
+    expect_equal(length(fit_hdb$clusters), nrow(X3))
+    expect_true(is.data.frame(fit_hdb$stability$obs))
+  }
+
+  if (requireNamespace("igraph", quietly = TRUE)) {
+    fit_lei <- autolabeller(
+      X3,
+      k = 3L,
+      embedder = "umap",
+      cutter = "leiden",
+      iter = 8L,
+      estimate_k = FALSE,
+      oof_refine = FALSE,
+      compute_stability = TRUE,
+      compute_rules = FALSE,
+      compute_shap = FALSE,
+      build_index = FALSE,
+      seed = 2026L
+    )
+    expect_equal(length(unique(fit_lei$clusters)), 3L)
+    expect_equal(length(fit_lei$clusters), nrow(X3))
+  }
+})

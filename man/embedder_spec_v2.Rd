@@ -7,10 +7,12 @@
 embedder_spec_v2(
   k = 10L,
   embedder = c("pacmap", "diffusion", "hybrid", "umap"),
-  cutter = c("genie", "lumbermark"),
+  cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
   gini = 0.3,
   min_cluster_size = 3L,
   min_cluster_factor = 0.015,
+  min_pts = 8L,
+  leiden_resolution = 1,
   n_neighbors = 15L,
   metric = "euclidean",
   randomize = TRUE,
@@ -26,13 +28,21 @@ embedder_spec_v2(
 
 \item{embedder}{Embedding engine: \code{"pacmap"}, \code{"diffusion"}, \code{"hybrid"}, or \code{"umap"}}
 
-\item{cutter}{Cluster cutter: \code{"genie"} or \code{"lumbermark"}}
+\item{cutter}{Stage-1 replicate cutter: \code{"genie"} (default), \code{"lumbermark"},
+\code{"hdbscan"} (density cutter routing noise to zero under MCA missingness
+orthogonality; requires \code{dbscan}), or \code{"leiden"} ($O(N \cdot k)$ SNN
+modularity cutter; requires \code{igraph}). For \code{"hdbscan"} and \code{"leiden"},
+Stage-2 consensus resolution uses the \code{Genie} / \code{SWS} dendrogram cutter.}
 
 \item{gini}{Genie Gini threshold (default 0.3)}
 
 \item{min_cluster_size}{Minimum cluster size for lumbermark (default 3)}
 
 \item{min_cluster_factor}{Minimum cluster factor for lumbermark (default 0.015)}
+
+\item{min_pts}{Base \code{minPts} for \code{cutter = "hdbscan"} (default 8)}
+
+\item{leiden_resolution}{Base modularity resolution for \code{cutter = "leiden"} (default 1.0)}
 
 \item{n_neighbors}{Neighborhood size for embedders (default 15)}
 

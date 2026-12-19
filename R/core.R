@@ -660,7 +660,7 @@ local_scale_v2 <- function(
   is_homogeneous_sparse <- (ncol(mat_k) >= 20L) &&
     (zero_iqr_frac >= 0.35) &&
     (length(pos_span) > 0L) &&
-    ((stats::quantile(pos_span, 0.95, names = FALSE) / stats::median(pos_span)) <= 10.0)
+    ((max(pos_span) / stats::median(pos_span)) <= 10.0)
 
   if (is_homogeneous_sparse) {
     pos_iqr <- iqr_k[is.finite(iqr_k) & iqr_k > 1e-8]
@@ -1227,8 +1227,16 @@ fit_clusters.v2_spec <- function(spec, df, ...) {
   }
   nn <- max(2L, min(nn, n - 1L))
 
+  is_nonneg <- if (inherits(dfs, "sparseMatrix")) {
+    length(dfs@x) == 0L || all(dfs@x >= 0)
+  } else {
+    all(dfs >= 0, na.rm = TRUE)
+  }
+  met_pool <- if (is_nonneg) c("euclidean", "manhattan", "cosine", "tsss") else c("euclidean", "manhattan", "cosine")
   met <- if (isTRUE(spec$randomize)) {
-    sample(c("euclidean", "manhattan", "cosine", "tsss"), 1L)
+    sample(met_pool, 1L)
+  } else if (identical(spec$metric, "tsss") && !is_nonneg) {
+    "cosine"
   } else {
     spec$metric
   }
@@ -1695,11 +1703,126 @@ refine_clusters_oof <- function(
   )
 }
 
+# Scalable consensus-embedding Silhouette (exact for N <= max_n; deterministic stratified subsample for N > max_n)
+compute_emb_silhouette_v2 <- function(emb, cl, max_n = 1500L) {
+  n <- nrow(emb)
+  u <- unique(cl)
+  if (length(u) < 2L || length(u) >= n) {
+    return(0.0)
+  }
+  if (n > max_n) {
+    ord <- order(cl, seq_len(n))
+    take <- ord[as.integer(round(seq(1, n, length.out = max_n)))]
+    emb <- emb[take, , drop = FALSE]
+    cl <- cl[take]
+    n <- nrow(emb)
+    u <- unique(cl)
+    if (length(u) < 2L) {
+      return(0.0)
+    }
+  }
+  D <- as.matrix(stats::dist(emb))
+  s <- numeric(n)
+  for (c_id in u) {
+    idx <- which(cl == c_id)
+    ni <- length(idx)
+    a_v <- if (ni > 1L) rowSums(D[idx, idx, drop = FALSE]) / (ni - 1.0) else rep(0.0, ni)
+    b_v <- rep(Inf, ni)
+    for (c2 in u) {
+      if (c2 == c_id) next
+      idx2 <- which(cl == c2)
+      d2 <- rowMeans(D[idx, idx2, drop = FALSE])
+      b_v <- pmin(b_v, d2)
+    }
+    den <- pmax(a_v, b_v)
+    s[idx] <- ifelse(den > 1e-12, (b_v - a_v) / den, 0.0)
+  }
+  mean(s)
+}
+
+# Parameter-free Stability-Weighted Silhouette (SWS) Auto-K selection along the consensus MST dendrogram:
+#   SWS(K) = max(0, mean Silhouette_emb(K)) * max(0, mean normalized LOO bootstrap margin(K))
+select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max) {
+  n <- nrow(final_emb)
+  k_hi <- min(as.integer(k_max), n - 2L)
+  if (n < 6L || k_hi < 2L) {
+    cl_fb <- cluster_embedding(spec, final_emb, k = max(1L, k_hi), estimate_k = TRUE, randomize = FALSE)
+    return(list(clusters = cl_fb, k_selected = length(unique(cl_fb)), k_selection = NULL))
+  }
+
+  min_sz_spec <- if (!is.null(spec$min_cluster_size)) as.integer(spec$min_cluster_size) else 5L
+  min_cnt <- max(min_sz_spec, as.integer(floor(DEFAULT_MIN_CLUSTER_FRAC * n)))
+  tr <- build_mreach_mst(final_emb, if (!is.null(spec$mst_M)) spec$mst_M else 2L)
+  is_lumb <- inherits(spec, "lumbermark_spec_v2") || identical(spec$cutter, "lumbermark")
+  hc <- if (!is_lumb) {
+    genieclust::gclust(tr, gini = if (!is.null(spec$gini)) spec$gini else 0.3)
+  } else {
+    NULL
+  }
+
+  best_k <- NA_integer_
+  best_sws <- -Inf
+  best_cl <- NULL
+  rows <- vector("list", k_hi - 1L)
+
+  for (idx_k in seq_len(k_hi - 1L)) {
+    k <- idx_k + 1L
+    cl <- if (!is_lumb) {
+      as.integer(stats::cutree(hc, k = k))
+    } else {
+      cut_mst_lumbermark(
+        tr,
+        n = n,
+        k = k,
+        min_cluster_size = min_sz_spec,
+        min_cluster_factor = if (!is.null(spec$min_cluster_factor)) spec$min_cluster_factor else 0.0
+      )
+    }
+    cl[is.na(cl)] <- 0L
+    mc <- min_cluster_count_v2(cl)
+    valid <- (length(unique(cl[cl > 0L])) >= 2L) && (mc >= min_cnt)
+    sil <- NA_real_
+    nm <- NA_real_
+    sws <- NA_real_
+    if (isTRUE(valid)) {
+      st <- compute_cluster_stability(cl, cluster_table = cluster_table)
+      s_v <- st$obs$stability
+      r_v <- pmax(0.0, st$obs$stability - st$obs$margin)
+      nm_v <- (s_v - r_v) / pmax(1e-8, s_v + r_v)
+      nm <- mean(nm_v, na.rm = TRUE)
+      sil <- compute_emb_silhouette_v2(final_emb, cl)
+      sws <- max(0.0, sil) * max(0.0, nm)
+      if (is.finite(sws) && sws > best_sws) {
+        best_sws <- sws
+        best_k <- k
+        best_cl <- cl
+      }
+    }
+    rows[[idx_k]] <- data.frame(
+      k = k,
+      silhouette = sil,
+      norm_margin = nm,
+      sws = sws,
+      min_cluster_n = mc,
+      valid = valid,
+      stringsAsFactors = FALSE
+    )
+  }
+
+  if (is.null(best_cl)) {
+    best_cl <- cluster_embedding(spec, final_emb, k = k_hi, estimate_k = TRUE, randomize = FALSE)
+    best_k <- length(unique(best_cl))
+  }
+  k_sel_df <- do.call(rbind, rows)
+  k_sel_df$selected <- (k_sel_df$k == best_k)
+  list(clusters = best_cl, k_selected = best_k, k_selection = k_sel_df)
+}
+
 #' Resolve a V2 cluster ensemble to final consensus clusters
 #' @param ensemble Object of class `"cluster_ensemble_v2"`
-#' @param k_final Target final number of clusters
+#' @param k_final Target final number of clusters (or blind upper bound `k_max` when `estimate_k = TRUE`)
 #' @param n_neighbors Consensus graph neighborhood size (default 20)
-#' @param estimate_k Logical; estimate K automatically via OOF pruning
+#' @param estimate_k Logical; estimate K automatically via Stability-Weighted Silhouette (`SWS`) Auto-K + optional OOF pruning
 #' @param method Consensus graph method: `"sparse_knn"` (default), `"mca_umap"`, or `"onehot"`
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
 #' @param overcluster_factor Initial over-clustering multiplier prior to OOF merging (default 1.35)
@@ -1801,9 +1924,29 @@ resolve_consensus.cluster_ensemble_v2 <- function(
   oof_conf <- NULL
   oof_cal <- NULL
   rep_info <- NULL
-  if (isTRUE(oof_refine) && !is.null(raw_df)) {
-    eff_over <- if (isTRUE(estimate_k) && missing(overcluster_factor)) 1.0 else overcluster_factor
-    k_init <- min(N - 2L, max(as.integer(k_final), as.integer(ceiling(k_final * eff_over))))
+  k_sel_df <- NULL
+  if (isTRUE(estimate_k)) {
+    sws_res <- select_k_sws_v2(ensemble$spec, final_emb, X, k_max = as.integer(k_final))
+    clus_init <- sws_res$clusters
+    k_sel_df <- sws_res$k_selection
+    if (isTRUE(oof_refine) && !is.null(raw_df) && length(unique(clus_init)) >= 2L) {
+      eff_thresh <- if (!is.null(merge_threshold)) merge_threshold else 0.12
+      refined <- refine_clusters_oof(
+        clus_init,
+        raw_df = raw_df,
+        target_k = NULL,
+        merge_threshold = eff_thresh,
+        prune_unexplainable = TRUE
+      )
+      clus_vec <- refined$clusters
+      oof_conf <- refined$oof_confusion
+      oof_cal <- refined$oof_calibration
+      rep_info <- refined$replicate_info
+    } else {
+      clus_vec <- clus_init
+    }
+  } else if (isTRUE(oof_refine) && !is.null(raw_df)) {
+    k_init <- min(N - 2L, max(as.integer(k_final), as.integer(ceiling(k_final * overcluster_factor))))
     clus_init <- cluster_embedding(
       ensemble$spec,
       final_emb,
@@ -1812,19 +1955,13 @@ resolve_consensus.cluster_ensemble_v2 <- function(
       randomize = FALSE,
       ...
     )
-    eff_thresh <- if (!is.null(merge_threshold)) {
-      merge_threshold
-    } else if (isTRUE(estimate_k)) {
-      0.12
-    } else {
-      0.22
-    }
+    eff_thresh <- if (!is.null(merge_threshold)) merge_threshold else 0.22
     refined <- refine_clusters_oof(
       clus_init,
       raw_df = raw_df,
-      target_k = if (isTRUE(estimate_k)) NULL else as.integer(k_final),
+      target_k = as.integer(k_final),
       merge_threshold = eff_thresh,
-      prune_unexplainable = isTRUE(estimate_k) || !is.null(merge_threshold)
+      prune_unexplainable = !is.null(merge_threshold)
     )
     clus_vec <- refined$clusters
     oof_conf <- refined$oof_confusion
@@ -1835,7 +1972,7 @@ resolve_consensus.cluster_ensemble_v2 <- function(
       ensemble$spec,
       final_emb,
       k = k_final,
-      estimate_k = isTRUE(estimate_k),
+      estimate_k = FALSE,
       randomize = FALSE,
       ...
     )
@@ -1849,7 +1986,8 @@ resolve_consensus.cluster_ensemble_v2 <- function(
       raw_df = raw_df,
       oof_confusion = oof_conf,
       oof_calibration = oof_cal,
-      replicate_info = rep_info
+      replicate_info = rep_info,
+      k_selection = k_sel_df
     ),
     class = c("consensus_result_v2", "consensus_result")
   )

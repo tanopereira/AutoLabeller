@@ -1,111 +1,211 @@
-# AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering in $\lceil \log_2(D) \rceil$ Space for Biological Discovery
+# AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering, Stability-Weighted Auto-K, and Cliff-Audited Biomarker Discovery in $\lceil \log_2(D) \rceil$ Space
 
-> **Working Manuscript** — A zero-Python R/C++ consensus-clustering, stability-quantification, and biomarker-explanation framework evaluated across single-cell transcriptomics, pan-cancer RNA-seq, clinical cytology, and neuroscience proteomics (with general scalability and non-biological benchmarks in Appendix A).
-> **Software & Archival DOI**: https://github.com/tanopereira/AutoLabeller · DOI: [10.5281/zenodo.25393517](https://doi.org/10.5281/zenodo.25393517)
+> **Manuscript** — A zero-Python R/C++17 framework for multi-metric consensus clustering, parameter-free Stability-Weighted Silhouette (`SWS`) model selection, exact $O(N \cdot B \cdot K)$ leave-one-out uncertainty triage, and cliff-audited biomarker rule induction, evaluated across six biomedical modalities (single-cell RNA-seq, pan-cancer bulk RNA-seq, clinical cytology, dermatological histopathology, neuroscience proteomics, and obstetric fetal telemetry), with scalability and non-biological stress benchmarks in Appendix A.
+> **Software & Archival DOI**: https://github.com/tanopereira/AutoLabeller · R Package `AutoLabeller v0.2.2` · DOI: [10.5281/zenodo.25393517](https://doi.org/10.5281/zenodo.25393517)
 
 ---
 
 ## Abstract
 
-Unsupervised clustering is foundational to modern quantitative biology—from resolving rare cell states in single-cell RNA-seq to stratifying tumors, flagging borderline clinical biopsies, and dissecting signaling pathways in proteomics. Yet standard biological pipelines (`PCA + SNN + Leiden` followed by one-vs-rest univariate marker tests) face four recurring barriers: (1) global PCA compresses rare or nested subpopulations (`0.5%–5%`) when high-variance lineage or technical axes dominate; (2) modularity-based graph clustering lacks native cluster-count control and provides no per-sample uncertainty distinguishing discrete lineages from continuous transition states; (3) consensus ensembles scale poorly due to $O(N^2)$ co-association matrices, while newer manifold embedders (PaCMAP, PHATE) rely on Python dependencies that complicate R-native bioinformatics workflows; and (4) univariate marker lists miss the minimal nonlinear feature interactions and concise gating thresholds researchers need to validate discoveries experimentally.
+Unsupervised clustering is foundational to quantitative biology and clinical discovery—from resolving `< 1%` rare immune lineages in single-cell transcriptomics to stratifying tumors, triaging borderline biopsies, and dissecting proteomic signaling networks. Yet prevailing pipelines (`PCA + SNN + Leiden` paired with univariate differential-expression lists) suffer from five persistent limitations: (1) global PCA attenuates rare subpopulations whenever their variance contribution $\pi_r \|\delta_r\|_2^2$ falls below major-axis noise; (2) modularity-based clustering lacks principled cluster-count selection (default `resolution = 1.0` routinely over-fragments) and provides no per-observation uncertainty metric; (3) classical consensus ensembles require $O(N^2)$ co-association storage while modern nonlinear embedders (PaCMAP, PHATE) introduce fragile Python/`reticulate` dependencies into R bioinformatics stacks; (4) supervised cluster-pruning alone conflates feature separability with geometric density separation; and (5) univariate marker tables omit the minimal nonlinear interactions, contrastive sibling discriminators, and auditable clinical thresholds needed for experimental validation.
 
-We present **AutoLabeller**, a self-contained, zero-Python R/C++ framework combining six mechanisms: (i) **PCA-free multi-metric manifold ensembles** (`euclidean`, `manhattan`, `cosine`, `tsss`) projecting directly into `n_components = ceiling(log2(D))` space to avoid both linear projection loss and 2D/3D crowding while keeping Dual-Tree Boruvka minimum spanning trees (MST) $O(N \log N)$; (ii) **zero-Python embedder modularity** integrating `uwot` UMAP with pure-C++ **PaCMAP** (`Rcpp` + `rnndescent`), **Self-Tuning Lazy Diffusion Maps** (`RSpectra`), and **Hybrid Multi-Embedder Consensus**; (iii) **linear-memory $O(N \cdot \text{iter} \cdot c)$ consensus encoding** via Multiple Correspondence Analysis (MCA), one-hot `tsss`, and vectorized sparse-$k$NN co-association; (iv) **native sparse `dgCMatrix` processing** paired with frontier-queue hierarchical zooming, Sarle bimodality weighting, homogeneous sparse-zero protection, and divisive MST cutting (`lumbermark` / `genieclust`); (v) **exact $O(N \cdot \text{iter} \cdot K)$ leave-one-out per-observation bootstrap stability and transition margin** (`compute_cluster_stability`), verified to $2.22 \times 10^{-16}$ against brute-force $O(N^2)$ co-association; and (vi) **explanatory grounding** via Out-of-Fold XGBoost confusion pruning (`oof_refine`), **Global and Contrastive Sibling TreeSHAP** (`explain_clusters_shap`), and concise **IF-THEN biomarker rule induction** (`extract_cluster_rules`) in original biological units.
+We present **AutoLabeller**, a self-contained, zero-Python R/C++17 package for matrices of $N$ observations by $D$ features, introducing six methodological contributions:
+1. **Direct $d = \lceil \log_2(D) \rceil$ multi-metric manifold projection** (`euclidean`, `manhattan`, `cosine`, `tsss`), bypassing global PCA compression and 2D/3D crowding while keeping $d \le 12$ for $D \le 4{,}096$ so spatial-tree Dual-Tree Boruvka MST indexing remains near-$O(N \log N)$;
+2. **Linear-memory $O(N \cdot B \cdot c)$ Multiple Correspondence Analysis (MCA) consensus** over $B$ bootstrap iterations yielding $c$ clusters per run (Proposition 1), which we prove is algebraically equivalent to a chi-square inverse-prevalence weighted co-association kernel ($\approx 1/p_c$ upweighting for rare subtypes of prevalence $p_c$, with exact zero missingness attraction), reducing consensus memory from $\approx 3.2\text{ PB}$ to $31.29\text{ GiB}$ at $N = 20\text{M}$;
+3. **Exact $O(N \cdot B \cdot K)$ leave-one-out (LOO) bootstrap stability and transition margin** across $K$ final consensus clusters (Proposition 2), verified to $2.22 \times 10^{-16}$ against brute-force $O(N^2 \cdot B)$ co-association, quantifying per-sample reliability and identifying exact rival lineages;
+4. **Parameter-free Stability-Weighted Silhouette (`SWS`) Auto-K**, $\text{SWS}(K) = \max(0, \overline{\text{Sil}}_{\text{emb}}(K)) \cdot \max(0, \overline{\tilde{m}}_{\text{LOO}}(K))$, which pairs consensus geometric compactness (penalizing under-splitting) with scale-invariant normalized LOO margin (penalizing over-splitting) to select $K^*$ blindly along the consensus dendrogram with zero tuned thresholds;
+5. **Zero-Python embedder modularity and C++17 inductive manifold indexing**, unifying `uwot` UMAP, native C++ arbitrary-$d$ **PaCMAP**, provably positive semi-definite **Self-Tuning Lazy Diffusion Maps**, **Hybrid Multi-Embedder Consensus**, and `saveRDS`-safe C++17 NN-Descent + $O(\log N)$ binary-lifting LCA dendrogram barriers (`manifold_bridge.cpp`); and
+6. **Falsifiable explanatory grounding**, combining replicate-safe, Laplace-smoothed temperature-calibrated OOF XGBoost pruning, **Global & Contrastive Sibling TreeSHAP**, and **cliff-audited IF-THEN biomarker rules** (including exact 1D Fisher categorical subset splits) that distinguish sharp biological cliffs from continuous gradients.
 
-Across four real biomedical modalities, AutoLabeller delivers both strong unsupervised accuracy and actionable biological interpretability: on **10x Genomics PBMC 3k** (`2,638 cells x 2,004` `98.35%` sparse genes), Hybrid consensus reaches `0.7440` Mean Lineage F1 (`Platelet F1 = 0.8125`, `NK F1 = 0.9226`), separates discrete lineages from continuous T-cell activation gradients via stability margins, and induces textbook 1–2 gene gating rules (`PF4 >= 4.57`, F1 = `0.957`; `FCER1A >= 0.815 AND CST3 >= 2.09`, F1 = `0.845`; `GNLY >= 2.47 AND CD3D < 2.61`, F1 = `0.878`; `CD79A >= 1.69 AND HLA-DRA >= 1.72`, F1 = `0.948`); on **TCGA Pan-Cancer RNA-Seq** (`801 patients x 20,531` genes, 5 human tumor types), it reaches **100.00% unsupervised accuracy** (`ARI = 1.0000` vs tuned Leiden `93.76%`) with `0.982–0.997` F1 cancer rules; on **Breast Cancer Wisconsin Cytology** (`569` biopsies x `30` nuclear features), it ranks **#1 overall** (`95.08%` accuracy, `ARI = 0.8120` vs tuned Leiden `91.74%`) while showing a **$3.16\times$ lower unsupervised stability margin on misclassified biopsies** (`0.1736` vs `0.5483`); and on **Mice Cortex Proteomics** (`1,080 x 77` proteins with `1,396` missing assays), it leads in minority F1 (`0.4938`) and rediscovers key Down-syndrome and learning signaling proteins (`SOD1_N`, `pERK_N`, `pCAMKII_N`, `CaNA_N`, `Tau_N`). Non-biological, synthetic, and 60,000-to-20,000,000-row scaling benchmarks (`96.73%` Auto-K on 60K MNIST) are provided in **Appendix A**.
+Rather than relying solely on arithmetic mean ARI—which is vulnerable to scale incommensurability across heterogeneous cohorts and $n_k^2$ blindness to rare subtypes—we evaluate across **six real biomedical modalities** using complementary per-dataset metrics (**ARI, exact AMI, 1-to-1 Macro-F1, Minority-F1, and Unsupervised Margin Triage AUROC**) aggregated via **Mean Rank, Median (IQR), and Mean Gap-to-Best (Regret)**. Across the five labeled clinical/omics cohorts (`TCGA Pan-Cancer`, `Breast Cancer Cytology`, `Dermatology Histopathology`, `Mice Cortex Proteomics`, and `Cardiotocography`) benchmarked against nine fixed-$K$ baselines (`PCA + K-Means`, `Ward.D2`, `mclust` GMM, `Direct Genie`, and `PCA + SNN + Leiden`), **AutoLabeller (`UMAP`, default `Genie` cutter)** ranks **#1 overall** across every metric—**ARI Mean Rank `1.8`** (**Median `0.7682`**, **Mean Regret `0.0298`** vs. tuned Leiden `Mean Rank 4.9`, `Regret 0.0946`, `Ward.D2` `4.9 / 0.1190`, and `mclust` `7.8 / 0.2548`), **AMI Mean Rank `2.2`**, **Macro-F1 Mean Rank `1.8`** (**Median `0.9354`**), and **Minority-F1 Mean Rank `3.8`** (**Median `0.9213`**)—followed by **AutoLabeller (`Hybrid`)** at **#2 on ARI, AMI, and Macro-F1**, including `100.00%` accuracy on TCGA (`ARI = 1.0000`), `96.72%` on Dermatology (`ARI = 0.9447`, `100%`-precision cliff-audited biopsy rules), `93.85%` on Breast Cancer (`ARI = 0.7682`), and `#1` Macro-F1 (`0.4665`) on Mice Proteomics. Under blind unknown-$K$ discovery (`k_max = 12`) compared against `Leiden (res = 1.0)`, `mclust` (BIC), and standalone `HDBSCAN`, **SWS Auto-K (`Hybrid + OOF`, default `Genie`)** cuts cluster-count error $3.2\times$–$3.6\times$ relative to `Leiden` and `mclust` (`Mean |ΔK| = 1.00` vs. `3.20` and `3.60`), recovering exact $K$ on `TCGA (5/5)` and `Breast Cancer (2/2)` (`Median ARI = 0.7239`; `UMAP + OOF` `0.7483`, `Median Macro-F1 = 0.7837`). Moreover, plugging **`HDBSCAN`** or **`Leiden`** into Stage-1 replicates while routing HDBSCAN noise to zero via Proposition 1 drives blind Auto-$K$ even further—**`Hybrid + Stage1-HDBSCAN`** achieves **`Exact K = 3/5`**, **`Mean |ΔK| = 0.60`**, **`Median ARI = 0.7732`**, and **`Mean ARI = 0.5761`** (`TCGA 5/5` at `0.9925` ARI; `Breast Cancer 2/2` at `0.7732` vs. standalone `HDBSCAN 0.0000`), while $O(N \cdot k)$ **`Hybrid + Stage1-Leiden`** also achieves **`Exact K = 3/5`** and **`Mean |ΔK| = 0.60`** (including exact `8/8` on Mice Proteomics). Strictly unsupervised stability margins predict misclassified patients with **Triage AUROC `0.865–0.993`** across well-aligned cohorts (`TCGA 0.993`, `Dermatology 0.961`, `Breast Cancer 0.926`), while an honest negative boundary on `Cardiotocography` (`ARI = 0.059`, `Triage AUROC = 0.337`) demonstrates how AutoLabeller's diagnostics distinguish geometric boundary uncertainty from label-axis misalignment. On **10x Genomics PBMC 3k** (`98.35%` sparse, where `< 1%` Platelets require the opt-in `Lumbermark` cutter), Hybrid + Lumbermark reaches `0.7440` Mean Lineage F1 (`Platelet F1 = 0.8125`, `NK F1 = 0.9226`) and induces textbook 1–2 gene gating rules (`PF4 >= 4.57`, F1 = `0.957`; `GNLY >= 2.47 AND CD3D < 2.61`, F1 = `0.878`). Scalability up to $N = 60\text{K}$ (`96.73%` Auto-K on MNIST) and $N = 20\text{M}$ memory projections appear in **Appendix A**.
 
 ---
 
 ## 1. Introduction
 
-Unsupervised discovery sits at the center of experimental and clinical biology: identifying rare immune subpopulations in single-cell transcriptomics, uncovering molecular cancer subtypes in bulk RNA-seq, triaging borderline cytological biopsies, and dissecting drug-response protein networks. In practice, however, researchers moving from exploratory plots to reproducible biological hypotheses confront four persistent limitations in standard clustering workflows:
+Unsupervised discovery sits at the center of experimental and clinical biology: identifying `< 1%` rare immune cell states in single-cell transcriptomics, stratifying human tumors from bulk RNA-seq, separating overlapping dermatological pathologies from biopsy scores, flagging borderline fine-needle aspirates, and dissecting signaling cascades in proteomics. In practice, researchers moving from exploratory embeddings to reproducible biological hypotheses confront five recurring methodological gaps:
 
-1. **Global PCA Compression & Resolution Sensitivity**: Single-cell pipelines (`Seurat`, `Scanpy`) typically project features through global PCA, build a single-metric $k$NN / Shared Nearest Neighbor (SNN) graph, and partition communities via the Leiden algorithm (Traag et al., 2019). Because global PCA maximizes total variance, major lineage or technical axes can compress rare (`0.5%–3%`) or nested subpopulations. Furthermore, modularity-based Leiden provides no native control over cluster count $K$: default `resolution = 1.0` frequently over-fragments, while tuning `resolution` requires repeated sweeps that can still miss rare populations (e.g., failing to isolate `<1%` Platelets at `res = 0.5`).
-2. **Lack of Per-Sample Uncertainty & Continuous-State Diagnostics**: Biological tissues contain both discrete cell types (e.g., B cells, megakaryocytes/platelets) and smooth activation or differentiation continuums (e.g., naive-to-effector T-cell transitions). Single-run embeddings assign every cell a hard cluster ID with no principled measure distinguishing rock-solid lineage cores from transitional or borderline samples—and no mechanism to warn clinicians when an unsupervised biopsy assignment is ambiguous.
-3. **Univariate Marker Lists vs. Actionable Biomarker Rules**: Standard differential-expression tests (e.g., Wilcoxon rank-sum one-vs-rest) rank hundreds of collinear lineage genes individually. Experimentalists designing flow-cytometry panels, qPCR assays, or clinical diagnostic thresholds instead need (a) **contrastive explanations** distinguishing closely related sister populations (e.g., NK vs. cytotoxic CD8 T cells, or dendritic cells vs. monocytes) and (b) **concise, auditable IF-THEN gating rules** in original biological units with quantified precision and recall.
-4. **Consensus Memory Walls & Cross-Language Friction**: Bootstrap consensus ensembles eliminate single-seed artifacts and metric bias, yet $N \times N$ co-association matrices become infeasible above tens of thousands of observations ($26.82\text{ GiB}$ at $N = 60\text{K}$; $\approx 3.2\text{ PB}$ at $N = 20\text{M}$). Meanwhile, modern manifold embedders such as PaCMAP (Wang et al., 2021) or PHATE typically require Python/`reticulate` environments that introduce fragility into R-based bioinformatics pipelines.
+1. **Global PCA Compression of Rare Subtypes**: Standard pipelines (`Seurat`, `Scanpy`) project high-dimensional matrices through global PCA before building a single-metric $k$NN / Shared Nearest Neighbor (SNN) graph and partitioning communities via the Leiden algorithm (Traag et al., 2019). Because global PCA maximizes total variance across all observations, small subpopulations ($\pi_r \ll 1$) whose variance contribution falls below major-lineage or technical axes are compressed before graph construction even begins.
+2. **Resolution Sensitivity & Lack of Principled Auto-$K$**: Modularity optimization offers no native cluster-count control: default `resolution = 1.0` frequently over-fragments (splitting a 2-class breast biopsy cohort into 6 clusters or a 3-state fetal monitoring cohort into 13), while manual resolution sweeps lack an objective stopping rule. Conversely, pruning splits purely via supervised classifiers (`OOF confusion`) checks *feature separability* rather than *manifold density separation*—keeping arbitrary bisections of continuous clinical clouds.
+3. **Absence of Per-Sample Unsupervised Reliability**: Biological tissues combine crisp, discrete entities (e.g., megakaryocytes/platelets, lichen planus) with smooth differentiation or clinical continuums (e.g., naive-to-memory T-cell gradients, seborrheic dermatitis vs. pityriasis rosea). Single-run hard partitions give clinicians no principled uncertainty score separating rock-solid cores from borderline samples.
+4. **Consensus Memory Walls & Cross-Language Friction**: Bootstrap consensus removes single-seed and single-metric bias, yet explicit $N \times N$ co-association matrices require $26.82\text{ GiB}$ at $N = 60\text{K}$ and $\approx 3.2\text{ PB}$ at $N = 20\text{M}$. Meanwhile, newer manifold embedders such as PaCMAP (Wang et al., 2021) typically require Python/`reticulate` runtimes that complicate reproducible R/Bioconductor deployments.
+5. **Univariate Marker Lists vs. Auditable Gating Rules**: One-vs-rest Wilcoxon marker lists enumerate dozens of collinear genes individually. Experimentalists designing flow-cytometry panels, qPCR assays, or pathology checklists instead need **contrastive sibling explanations** (what separates *this* cluster from its closest rival?) and **concise, cliff-audited IF-THEN gates** in original biological units—which also double as an immediate sanity check against preprocessing defects.
 
-**AutoLabeller** addresses all four challenges within a single, zero-Python R/C++ framework. Below, we detail its methodology (Section 2), evaluate it across four distinct biomedical modalities plus ecological morphology (Section 3), and discuss its practical role alongside `PCA + SNN + Leiden` (Section 4), relegating general scalability, non-biological, and synthetic stress benchmarks to **Appendix A**.
+### 1.1 Summary of Contributions
+
+**AutoLabeller** resolves all five limitations in a single, zero-Python R/C++17 package (`AutoLabeller v0.2.2`, with `Seurat` and `SingleCellExperiment` adapters):
+- **Theoretical & Algorithmic Novelties**: (i) PCA-free direct $d = \lceil \log_2(D) \rceil$ multi-metric manifold projection; (ii) an algebraic proof (Proposition 1) that $O(N \cdot B \cdot c)$ MCA consensus encoding implements an exact inverse-prevalence weighted co-association kernel with zero missingness attraction; (iii) an exact $O(N \cdot B \cdot K)$ leave-one-out bootstrap stability identity (Proposition 2); (iv) **Stability-Weighted Silhouette (`SWS`) Auto-K**, a parameter-free criterion balancing consensus geometric compactness against normalized LOO stability margin; (v) zero-Python C++17 implementations of arbitrary-$d$ PaCMAP, provably PSD Lazy Diffusion Maps, and an inductive NN-Descent + $O(\log N)$ LCA barrier bridge; and (vi) cliff-audited IF-THEN biomarker rule induction with exact 1D Fisher categorical subset splits.
+- **Methodological & Empirical Rigor**: We introduce a rank- and regret-based cross-modality evaluation protocol (Section 3.1) addressing the known statistical flaws of averaging ARI across heterogeneous cohorts, evaluate both **Fixed-$K$** and **Blind Unknown-$K$ (`SWS Auto-K`)** performance across **six real biomedical modalities**, quantify unsupervised error-triage AUROC, and analyze an explicit negative boundary (`Cardiotocography`) where latent geometry diverges from external clinical grading.
 
 ---
 
-## 2. Methods & Architecture
+## 2. Mathematical Framework & Architecture
 
 ```mermaid
 flowchart TD
-    A["Biological Matrix X (Dense or Sparse dgCMatrix, N x D)"] --> B["Bootstrap Subsampling (iter runs, fraction replace)"]
-    B --> C["Zero-Python Multi-Metric Manifold Embedder<br/>(UMAP / Pure-C++ PaCMAP / Lazy Diffusion / Hybrid)<br/>Direct Projection: n_components = ceiling(log2(D))"]
-    C --> D["MST Clustering (genieclust / lumbermark + Optional Frontier Zoom)"]
-    D --> E["Ensemble Table T (N x iter, missing for unsampled)"]
-    E --> F["O(N * iter * c) Consensus Encoding (One-Hot tsss / MCA chi-sq / Sparse-kNN)"]
-    F --> G["Consensus UMAP into ceiling(log2(D_ens)) + MST Cut"]
-    G --> H["OOF XGBoost Explainability Merge (oof_refine)"]
-    E --> I["Exact O(N * iter * K) Bootstrap Stability & Transition Margin"]
-    H --> I
-    H --> J["Global & Contrastive Sibling TreeSHAP (explain_clusters_shap)"]
-    H --> K["Concise IF-THEN Biomarker Rules (extract_cluster_rules)"]
+    A["Biological Matrix X (Dense, Mixed, or Sparse dgCMatrix, N x D)"] --> B["Bootstrap Subsampling (B runs, fraction rho)"]
+    B --> C["Zero-Python Multi-Metric Manifold Embedder (UMAP / C++ PaCMAP / Lazy Diffusion / Hybrid), d = ceil(log2(D))"]
+    C --> D["Pluggable Stage-1 Cutter (Genie / Lumbermark / HDBSCAN / Leiden + Optional Frontier Zoom)"]
+    D --> E["Ensemble Table T (N x B, missing for unsampled)"]
+    E --> F["O(N*B*c) Consensus Encoding (MCA Chi-Sq / One-Hot TSSS / Sparse-kNN)"]
+    F --> G["Consensus Embedding in ceil(log2(D_ens)) + MST Dendrogram"]
+    G --> H["Parameter-Free SWS Auto-K Selection (estimate_k = TRUE) or Fixed-K Cut"]
+    H --> I["Replicate-Safe, Temp-Calibrated OOF XGBoost Pruning (oof_refine)"]
+    E --> J["Exact O(N*B*K) LOO Stability, Margin & Rival Identification"]
+    I --> J
+    I --> K["Global & Contrastive Sibling TreeSHAP + Cliff-Audited IF-THEN Rules"]
+    I --> L["C++17 Inductive Manifold Bridge (NN-Descent + O(log N) LCA Barriers)"]
 ```
 
-### 2.1 Direct $\lceil \log_2(D) \rceil$ Projection Inside Multi-Metric Embedders
+#### Notation Summary
+| Symbol | Meaning |
+| :--- | :--- |
+| $N, D$ | Number of observations (rows) and input features (columns) in $X \in \mathbb{R}^{N \times D}$ |
+| $d$ | Direct manifold embedding dimension, $d = \max(2, \lceil \log_2(\max(2, D)) \rceil)$ |
+| $B, \rho$ | Number of bootstrap ensemble iterations (`iter`) and without-replacement subsample fraction (default $\rho = 0.68$) |
+| $\mathcal{O}_t, c_t$ (or $c$) | Index set of observations sampled in iteration $t \in \{1, \dots, B\}$ and number of clusters produced in run $t$ ($c_t \approx K$ in Fixed-$K$, or up to $k_{\max}$ in Auto-$K$) |
+| $K, k_{\max}$ | Final number of consensus clusters ($K$) and blind upper bound ($k_{\max}$) searched during `SWS` Auto-$K$ |
+| $T, Z$ | $N \times B$ bootstrap label table (`"missing"` for $i \notin \mathcal{O}_t$) and $N \times (\sum_{t=1}^B c_t)$ MCA-encoded consensus matrix |
+| $p_{t,\ell}$ | Empirical prevalence of bootstrap cluster $\ell$ within sampled subset $\mathcal{O}_t$ |
+| $s_i, r_i, m_i, \tilde{m}_i$ | Per-observation exact LOO stability $s_i$, strongest rival affinity $r_i$, raw margin $m_i = s_i - r_i$, and normalized margin $\tilde{m}_i = (s_i - r_i)/(s_i + r_i + \varepsilon)$ |
 
-Rather than applying global linear PCA before manifold learning, AutoLabeller projects directly inside each nonlinear embedder into:
+### 2.1 Why Direct $d = \lceil \log_2(D) \rceil$ Projection Outperforms Global PCA for Rare Subtypes
+
+Consider a biological cohort $X \in \mathbb{R}^{N \times D}$ containing major populations with covariance $\Sigma_{\text{major}}$ and a rare biological subtype of prevalence $\pi_r = n_r / N \ll 1$ shifted by $\delta_r \in \mathbb{R}^D$ from the global mean. Its contribution to the global covariance matrix $\Sigma = \Sigma_{\text{major}} + \pi_r (1 - \pi_r)\,\delta_r \delta_r^\top + \Sigma_{\text{noise}}$ scales linearly in $\pi_r$. Consequently, any global linear PCA keeping the top $m$ principal components discards the rare subtype's discriminant direction whenever:
+
+$$\pi_r (1 - \pi_r)\, \|\delta_r\|_2^2 \;<\; \lambda_{m+1}(\Sigma_{\text{major}} + \Sigma_{\text{noise}})$$
+
+For a `0.7%` platelet population ($\pi_r = 0.007$) in high-dimensional scRNA-seq, even a strong marker shift can fall below technical or major-lineage eigenvalues. By contrast, a local $k$-nearest-neighbor ($k$NN) graph computed directly in the original (or locally scaled) feature space preserves the rare subtype as a connected local clique whenever $n_r = \pi_r N \gtrsim k$, independently of $\Sigma_{\text{major}}$.
+
+Rather than compressing into 2D/3D (which forces topological self-intersections when $K$ is moderate or large) or retaining $50\text{D}$ (where spatial-tree MST indexing degrades toward $O(N^2)$), AutoLabeller projects directly inside each nonlinear embedder into:
 
 $$d = \max\!\left(2,\; \left\lceil \log_2(\max(2, D)) \right\rceil\right)$$
 
-This dimension rule balances two geometric requirements:
-- **Avoiding 2D/3D crowding**: Projecting $D = 2{,}004$ genes into 2D or 3D forces distinct cell populations to collide. Setting $d = \lceil \log_2(D) \rceil$ ($11\text{D}$ for PBMC 3k HVGs, $11\text{D}$ for TCGA HVGs, $7\text{D}$ for 77 cortex proteins, $8\text{D}$ for a 200-column consensus encoding) provides hypercube capacity $2^d \ge D$ for clean multi-cluster separation.
-- **Preserving $O(N \log N)$ MST indexing**: Dual-Tree Boruvka Euclidean MST construction (`deadwood::mst` / `genieclust`) remains near-linear when $d \le 12$, avoiding the high-dimensional spatial-tree degeneration seen in $50\text{D}+$ spaces.
+This logarithmic rule satisfies two geometric constraints simultaneously:
+- **Combinatorial separation capacity**: An ambient space of dimension $d = \lceil \log_2(D) \rceil$ provides $2^d \ge D$ orthants (`11D` for $2{,}004$ HVGs, `7D` for 77 proteins, `6D` for 34 dermatology features), preventing the 2D/3D crowding problem while remaining compact.
+- **Near-linear spatial-tree MST complexity**: Exact Euclidean Dual-Tree Boruvka MST construction (`deadwood::mst`, Gagolewski 2026b; `genieclust`, Gagolewski 2021) relies on spatial partitioning trees ($k$-d / cover trees) and executes in $O(\kappa(d)\, N \log N)$. Spatial-tree pruning remains efficient in low-to-moderate dimensions ($d \le 12$, which covers all tabular and HVG-selected datasets up to $D \le 2^{12} = 4{,}096$), avoiding the curse-of-dimensionality collapse toward $O(N^2)$ pairwise scanning observed in $50\text{D}$ spaces such as `PCA(50)`.
 
-In each bootstrap iteration $t = 1, \dots, \text{iter}$, AutoLabeller draws a without-replacement subsample of fraction `replace` (default `0.68`, tunable lower for multi-million-row atlases) and randomizes the distance metric across `{"euclidean", "manhattan", "cosine", "tsss"}` (Triangle Area Similarity–Sector Area Similarity) and neighborhood size `rpois(1, n_neighbors)`.
+#### Multi-Metric Tensor Ensembling & TSSS Geometry
+In each bootstrap iteration $t = 1, \dots, B$, AutoLabeller draws a without-replacement subsample $\mathcal{O}_t \subset \{1, \dots, N\}$ of size $\lfloor \rho N \rfloor$ (default $\rho = 0.68$), randomizes neighborhood size $k_t \sim \max(5, \text{Poisson}(k_0))$, optionally subsamples features (`col_subsample`), and samples a dissimilarity metric $d_t \in \{\ell_2, \ell_1, \text{cosine}, \text{TSSS}\}$. Here **Triangle Area Similarity–Sector Area Similarity (TSSS)** combines angular and radial discrepancies:
 
-### 2.2 Zero-Python Embedder Modularity: UMAP, Pure-C++ PaCMAP, Lazy Diffusion & Hybrid Ensembles
+$$\text{TS}(x, y) = \frac{1}{2}\|x\|_2 \|y\|_2 \sin(\theta_{xy} + 10^\circ), \qquad \text{SS}(x, y) = \pi \bigl(\|x - y\|_2 + \bigl|\,\|x\|_2 - \|y\|_2\,\bigr|\bigr)^2 \frac{\theta_{xy} + 10^\circ}{360^\circ}$$
 
-AutoLabeller dispatches embedding through S3 generics with **zero Python or `reticulate` dependencies**:
+$$\text{TSSS}(x, y) = \text{TS}(x, y) \cdot \text{SS}(x, y)$$
 
-1. **Stochastic UMAP (`uwot::umap2`)**: Native C++ NN-descent with randomized metrics, `min_dist`, `spread`, and `dens_scale`, supporting both dense matrices and sparse `Matrix::dgCMatrix`.
-2. **Pure-C++ PaCMAP (`pacmap_embed` via `Rcpp` + `rnndescent`)**: Implements PaCMAP (Wang et al., *JMLR* 2021) natively in C++ (`pacmap_core.cpp`) for **arbitrary $d = \lceil \log_2(D) \rceil$** on dense and sparse `dgCMatrix` inputs. Multi-metric nearest neighbors come from `rnndescent::nnd_knn`; local scales $\sigma_i$ (mean of 4th–6th neighbor distances) normalize **Near** pair distances $d_{ij}^2 / (\sigma_i \sigma_j)$; **Mid-Near** pairs pick the 2nd-closest of 6 random candidates to anchor global geometry; **Further** pairs add random repulsion; and a 3-phase C++ Adam optimizer minimizes $L_{\text{NB}} = \tilde{d}/(10 + \tilde{d})$, $L_{\text{MN}} = \tilde{d}/(10000 + \tilde{d})$, and $L_{\text{FP}} = 1/(1 + \tilde{d})$ ($\tilde{d} = 1 + \|y_i - y_j\|_2^2$).
-3. **Self-Tuning Lazy Diffusion Maps (`diffusion_embed` via `rnndescent` + `RSpectra`)**: Builds an $O(N \log N)$ sparse Zelnik-Manor & Perona Gaussian affinity matrix $K_{ij} = \exp(-d_{ij}^2 / (\sigma_i \sigma_j))$, forms the strictly positive semi-definite lazy symmetric diffusion operator $S_{\text{lazy}} = \frac{1}{2}(I + D^{-1/2} K D^{-1/2})$ (preventing Lanczos stagnation on disconnected graphs), and extracts top $d = \lceil \log_2(D) \rceil$ non-trivial eigenvectors $\psi_m = \lambda_m^{t_{\text{diff}}} (D^{-1/2} u_m)$ via `RSpectra::eigs_sym`.
-4. **Hybrid Multi-Embedder Consensus (`embedder = "hybrid"`)**: Randomly samples from `{"umap", "pacmap", "diffusion"}` across bootstrap iterations, uniting UMAP's sharp local separation, PaCMAP's global anchoring, and Diffusion Maps' trajectory smoothness within a single consensus table.
+where $\theta_{xy} \in [0^\circ, 90^\circ]$ is the angle in degrees between non-negative vectors $x, y \in \mathbb{R}_{\ge 0}^D$, and the $+10^\circ$ offset (Heidarian & Dinneen, 2016) prevents collinear vectors ($\theta_{xy} = 0^\circ$) with distinct magnitudes from collapsing $\sin(\theta_{xy})$—and hence $\text{TSSS}$—to zero. Because $\sin(\theta_{xy} + 10^\circ)$ vanishes at $\theta_{xy} = 170^\circ$ and turns negative for anti-parallel signed vectors ($\theta_{xy} > 170^\circ$), AutoLabeller automatically restricts `"tsss"` to strictly non-negative inputs (sparse scRNA-seq counts, raw log-expression matrices, pixel arrays, and one-hot consensus encodings, where $\theta_{xy} + 10^\circ \in [10^\circ, 100^\circ]$ guarantees $\sin \ge 0.174 > 0$) and samples from $\{\ell_2, \ell_1, \text{cosine}\}$ whenever centered scaling introduces negative coordinates. Averaging clusterings induced by this metric pool acts as a variance-reducing ensemble over local geometries: cosine ignores library-size scaling, $\ell_1$ resists heavy-tailed assay outliers, $\ell_2$ preserves isotropic Euclidean basins, and TSSS jointly penalizes magnitude and angular drift on non-negative data.
 
-### 2.3 Linear-Memory $O(N \cdot \text{iter} \cdot c)$ Consensus, Sparse `dgCMatrix` & Imbalance Handling
+#### Mixed-Unit Robust Scaling & Span-Heterogeneity Guard
+Inside dense embeddings, `local_scale_v2` provides robust median/IQR scaling with leverage clamping ($[-6, 6]$), smooth monotone log-softplus scaling (`z_soft`, which applies $\text{sign}(x)\log(1 + |x|/s)$ on heavy-skewed columns and bounds extreme leverage via $8\tanh(z/8)$), and squared Sarle bimodality weighting $b_j = (\text{skew}_j^2 + 1) / \text{kurt}_j$. For genuinely homogeneous sparse matrices (such as pixel intensities in $[0, 255]$ where many border pixels have $\text{IQR} = 0$), a global-scale guard prevents $1/\text{sd}$ noise blow-up—strictly requiring **all** column spans to be homogeneous:
 
-Instead of forming an $N \times N$ co-association matrix, AutoLabeller stores bootstrap assignments in an $N \times \text{iter}$ categorical table $T$ (with `"missing"` for unsampled rows) and resolves consensus on an $N \times (\text{iter} \cdot c)$ representation ($c \approx K$ clusters per run):
+$$\frac{\max_j \text{span}(X_{\cdot, j})}{\text{median}_j \text{span}(X_{\cdot, j})} \le 10.0$$
 
-- **Multiple Correspondence Analysis (`encode_ensemble_mca`)**: Encodes non-missing, non-noise assignments as $(1 - p_c)/\sqrt{p_c + \epsilon}$ if $T_{i,t} = c$, $-p_c/\sqrt{p_c + \epsilon}$ otherwise, and exact $0$ for `"missing"` / `"Noise"` ($\epsilon = 0.01$). This eliminates missingness attraction while automatically weighting rare populations ($p_c \ll 1$, such as `<1%` Platelets or Dendritic Cells) by $\approx 1/\sqrt{p_c}$.
-- **Vectorized One-Hot `tsss` (`encode_ensemble_matrix`)** and **Vectorized Sparse-$k$NN Co-Association (`build_sparse_coassoc_knn`)**: Provide scalable alternatives with zero $O(N)$ R loops.
-- **Native Sparse `Matrix::dgCMatrix` & `select_hvg_sparse`**: Sparse count matrices ($>97\%$ zeros) pass end-to-end through all embedders, `xgboost`, TreeSHAP, and rule induction without dense coercion. `select_hvg_sparse` executes $O(\text{nnz})$ library-size log1p normalization and dispersion-based HVG selection purely in `Matrix`.
-- **Local Scaling, Frontier Zoom & MST Cutting**: `local_scale_v2` applies median/IQR scaling with leverage clamping ($[-6, 6]$), squared Sarle bimodality weighting $b_j = (\text{skew}_j^2 + 1) / \text{kurt}_j$, and an automatic homogeneous sparse-zero guard preventing $1/\text{sd}$ noise amplification. `run_frontier_umap_v2` recursively unpacks multi-scale branches via a gap-validated priority queue, and embeddings are partitioned via `deadwood::mst(..., M)` using Gini-constrained `genieclust::gclust` (balanced cohorts) or divisive `lumbermark` (severe imbalance / `<1%` rare cells).
+Using $\max_j$ rather than a high quantile is critical in mixed clinical tables: as demonstrated empirically on Dermatology (Section 3.4), a single continuous feature (`age` in $[0, 75]$) paired with 33 ordinal biopsy scores in $[0, 3]$ yields $\max / \text{median} = 25.0 > 10.0$ (correctly triggering per-column scaling), whereas a 95th-percentile check would miss `age` and allow it to dominate distances by $> 200\times$.
 
-### 2.4 Exact $O(N \cdot \text{iter} \cdot K)$ Per-Observation Bootstrap Stability & Transition Margin
+### 2.2 Zero-Python Embedder Modularity (Unified Graph-Objective Formulation)
 
-Using only the $N \times \text{iter}$ table $T$, `compute_cluster_stability` computes exact leave-one-out co-clustering stability for every observation in $O(N \cdot \text{iter} \cdot K)$ time. Let $n_{t,\ell,c}$ be the count of sampled observations in iteration $t$ with bootstrap label $\ell$ and final cluster $c$, and let $N_{t,c} = \sum_\ell n_{t,\ell,c}$. For observation $i$ (final cluster $c_i$, sampled label $\ell_i(t)$):
+AutoLabeller dispatches manifold projection through S3 generics with **zero Python or `reticulate` dependencies**, supporting dense matrices and native sparse `Matrix::dgCMatrix` to produce an embedding matrix $Y \in \mathbb{R}^{N \times d}$ with row coordinates $y_i \in \mathbb{R}^d$:
 
-$$a_{i,c}(t) = \frac{n_{t,\ell_i(t),c} - \mathbb{I}(c = c_i)}{N_{t,c} - \mathbb{I}(c = c_i)} \quad \text{whenever } N_{t,c} - \mathbb{I}(c = c_i) > 0$$
+1. **Stochastic UMAP (`uwot::umap2`)**: Minimizes the fuzzy simplicial-set cross-entropy $\sum_{i \neq j} \bigl[w_{ij}\log(w_{ij}/q_{ij}) + (1 - w_{ij})\log((1 - w_{ij})/(1 - q_{ij}))\bigr]$, where $w_{ij} \in [0, 1]$ is the symmetrized high-dimensional fuzzy $k$NN affinity and $q_{ij} = (1 + a\|y_i - y_j\|_2^{2b})^{-1}$ is the low-dimensional Cauchy-like affinity, with randomized metrics, `min_dist`, `spread`, and `dens_scale`.
+2. **Pure-C++ Arbitrary-$d$ PaCMAP (`pacmap_core.cpp` + `rnndescent`)**: Implements PaCMAP (Wang et al., 2021) directly in C++17 for arbitrary $d = \lceil \log_2(D) \rceil$. Given multi-metric $k$NN distances $d_{ij} = d(x_i, x_j)$ from `rnndescent` and local scales $\sigma_i = \frac{1}{3}\sum_{m=4}^{6} d(x_i, x_{i,(m)})$ (mean distance to the 4th–6th nearest neighbors $x_{i,(m)}$ of $x_i$), it builds three index pair sets: **Near** pairs $\mathcal{N}$ (top locally scaled neighbors minimizing $\hat{d}_{ij}^2 = d_{ij}^2 / (\sigma_i \sigma_j)$), **Mid-Near** pairs $\mathcal{M}$ (2nd-closest of 6 random candidates per slot to anchor global topology), and **Further** pairs $\mathcal{F}$ (random non-neighbor pairs supplying repulsion). A 3-phase C++ Adam optimizer minimizes:
+   $$\mathcal{L}_{\text{PaCMAP}}(Y) = w_{\text{NB}}\!\sum_{(i,j)\in\mathcal{N}} \frac{\tilde{d}_{ij}}{10 + \tilde{d}_{ij}} + w_{\text{MN}}\!\sum_{(i,j)\in\mathcal{M}} \frac{\tilde{d}_{ij}}{10000 + \tilde{d}_{ij}} + w_{\text{FP}}\!\sum_{(i,j)\in\mathcal{F}} \frac{1}{1 + \tilde{d}_{ij}}, \qquad \tilde{d}_{ij} = 1 + \|y_i - y_j\|_2^2$$
+   where $\tilde{d}_{ij}$ is the smoothed squared Euclidean distance in the $d$-dimensional embedding $Y$, and $(w_{\text{NB}}, w_{\text{MN}}, w_{\text{FP}})$ are the phase-scheduled weights for Near, Mid-Near, and Further pairs: Phase 1 fixes $(w_{\text{NB}}, w_{\text{FP}}) = (2, 1)$ while linearly annealing $w_{\text{MN}}: 1000 \to 3$ to establish global layout, Phase 2 sets $(3, 3, 1)$ for mid-scale structure, and Phase 3 sets $(1, 0, 1)$ for sharp local separation.
+3. **Self-Tuning Lazy Diffusion Maps (`diffusion_embed` via `rnndescent` + `RSpectra`)**: Constructs a sparse self-tuning Gaussian affinity $K_{ij} = \exp(-d_{ij}^2 / (\sigma_i \sigma_j))$ (Zelnik-Manor & Perona, 2004) with diagonal degree matrix $D_{ii} = \sum_j K_{ij}$, and forms the **lazy symmetric diffusion operator**:
+   $$S_{\text{lazy}} = \frac{1}{2}\!\left(I + D^{-1/2} K D^{-1/2}\right)$$
+   **Spectral Remark**: Because $D^{-1/2} K D^{-1/2}$ is symmetric with spectrum in $[-1, 1]$, $S_{\text{lazy}}$ is strictly **positive semi-definite** with eigenvalues $0 \le \lambda_N \le \dots \le \lambda_1 = 1$ and unit-norm eigenvectors $u_1, \dots, u_N$. Laziness eliminates negative-eigenvalue oscillations and Lanczos stagnation on disconnected graphs; defining the degree-normalized eigenfunctions $\phi_m(i) = D_{ii}^{-1/2} u_{m,i}$, the top $d$ non-trivial diffusion coordinates $\psi_m(i) = \lambda_m^{t_{\text{diff}}} \phi_m(i)$ ($m = 2, \dots, d+1$, diffusion time $t_{\text{diff}} \ge 1$, computed via `RSpectra::eigs_sym`) embed the exact multi-scale diffusion distance $D_{t_{\text{diff}}}^2(i, j) = \sum_{m=2}^{d+1} \lambda_m^{2t_{\text{diff}}}(\phi_m(i) - \phi_m(j))^2 = \sum_{m=2}^{d+1} (\psi_m(i) - \psi_m(j))^2$ (Coifman & Lafon, 2006).
+4. **Hybrid Multi-Embedder Consensus (`embedder = "hybrid"`)**: Randomly draws from `{"umap", "pacmap", "diffusion"}` across bootstrap runs $t = 1, \dots, B$, fusing UMAP's sharp local separation, PaCMAP's global anchoring, and Diffusion Maps' trajectory smoothness within a single consensus table.
 
-Averaging across valid iterations yields per-observation **stability** $s_i = \bar{a}_{i, c_i} \in [0, 1]$, **strongest rival cluster** $r_i = \arg\max_{c \neq c_i} \bar{a}_{i, c}$, and **stability margin**:
+### 2.3 Linear-Memory $O(N \cdot B \cdot c)$ Consensus & Rare-Subtype Reweighting
 
-$$m_i = s_i - \max_{c \neq c_i} \bar{a}_{i, c} \in [-1, 1]$$
+Instead of materializing an $N \times N$ co-association matrix $A$, AutoLabeller stores bootstrap labels in an $N \times B$ table $T$ (with `"missing"` for unsampled rows $i \notin \mathcal{O}_t$) and constructs an $N \times (\sum_{t=1}^B c_t)$ encoded matrix $Z$ ($c_t \approx K$). Under **Multiple Correspondence Analysis (`encode_ensemble_mca`)**, for each iteration $t$ and observed cluster label $\ell \in \{1, \dots, c_t\}$ with empirical prevalence $p_{t,\ell} = |\{i \in \mathcal{O}_t : T_{it} = \ell\}| / |\mathcal{O}_t|$, the entry $Z_{i,(t,\ell)}$ is:
 
-High margins identify crisp lineage cores; low or negative margins ($m_i < 0.25$) automatically flag **transitional cells or borderline clinical samples** and identify the exact rival population they bridge toward (matching brute-force $O(N^2)$ leave-one-out co-association to $2.22 \times 10^{-16}$).
+$$Z_{i,(t,\ell)} = \begin{cases} \dfrac{1 - p_{t,\ell}}{\sqrt{p_{t,\ell} + \epsilon}}, & i \in \mathcal{O}_t \text{ and } T_{it} = \ell, \\[8pt] \dfrac{-p_{t,\ell}}{\sqrt{p_{t,\ell} + \epsilon}}, & i \in \mathcal{O}_t \text{ and } T_{it} \neq \ell, \\[8pt] 0, & i \notin \mathcal{O}_t \text{ (or Noise)}, \end{cases} \qquad (\epsilon = 0.01)$$
 
-### 2.5 Explanatory Grounding: OOF Merging, Contrastive TreeSHAP & Biomarker Rule Induction
+**Proposition 1 (Inverse-Prevalence Co-Association & Missingness Orthogonality).** *For any two observations $i, j \in \{1, \dots, N\}$, the inner product of their MCA-encoded consensus rows equals a centered, inverse-prevalence weighted co-association kernel over their jointly sampled iterations $\mathcal{O}_{ij} = \{t : i, j \in \mathcal{O}_t\}$:*
 
-AutoLabeller pairs unsupervised clustering with three interpretable models trained on the **original biological features**:
-1. **Out-of-Fold Explainability Merge (`refine_clusters_oof`)**: Uses stratified histogram XGBoost cross-validation (`tree_method = "hist"`, `max_bin = 64`, `max_oof_rows = 3000`) to compute symmetric OOF confusion $C_{ab} = \frac{1}{2}(P(b \mid a) + P(a \mid b))$, merging unexplainable splits under `estimate_k = TRUE` ($C_{ab} \ge 0.12$) or reducing over-clustered partitions cleanly to `k_final`.
-2. **Global & Contrastive Sibling TreeSHAP (`explain_clusters_shap`)**: Computes multi-class **Global TreeSHAP** drivers per cluster (Lundberg et al., 2020), then trains binary XGBoost classifiers between every nearest-neighbor cluster pair to extract **Contrastive Sibling TreeSHAP**—isolating the exact nonlinear feature interactions separating closely related sister states.
-3. **Auditable IF-THEN Rule Induction (`extract_cluster_rules`)**: Fits a shallow class-balanced binary tree (`max_depth = 2`, `scale_pos_weight = n_neg / n_pos`; densifying only top discriminative columns on `dgCMatrix` so implicit zeros evaluate as explicit numeric `0.0`), simplifies redundant bounds, and returns human-readable 1–2 feature gates (`Gene_A >= t1 AND Gene_B < t2`) with exact `Precision`, `Recall`, `F1`, and `Support`.
+$$\langle Z_{i,\cdot},\, Z_{j,\cdot} \rangle \;=\; \sum_{t \in \mathcal{O}_{ij}} \left[\frac{\mathbb{I}(T_{it} = T_{jt})}{p_{t, T_{it}} + \epsilon} - 1\right] + O(\epsilon)$$
+
+*Proof.* In any iteration $t \notin \mathcal{O}_{ij}$, at least one of $Z_{i,(t,\cdot)}$ or $Z_{j,(t,\cdot)}$ is identically zero, contributing $0$ to the inner product (exact **missingness orthogonality**, eliminating spurious attraction among unsampled rows). For $t \in \mathcal{O}_{ij}$, let $a = T_{it}$ and $b = T_{jt}$. Using $\sum_\ell p_{t,\ell} = 1$, as $\epsilon \to 0^+$:
+$$\sum_{\ell=1}^{c_t} Z_{i,(t,\ell)} Z_{j,(t,\ell)} = \sum_{\ell=1}^{c_t} \frac{(\mathbb{I}(\ell=a) - p_{t,\ell})(\mathbb{I}(\ell=b) - p_{t,\ell})}{p_{t,\ell} + \epsilon} = \frac{\mathbb{I}(a = b)}{p_{t,a}} - \frac{p_{t,a}}{p_{t,a}} - \frac{p_{t,b}}{p_{t,b}} + \sum_{\ell=1}^{c_t} p_{t,\ell} + O(\epsilon) = \frac{\mathbb{I}(a = b)}{p_{t,a}} - 1 + O(\epsilon). \quad \square$$
+
+Proposition 1 explains two key empirical properties: (1) storage drops from $O(N^2)$ to $O(N \cdot B \cdot c)$ (e.g., $31.29\text{ GiB}$ vs. $3.2\text{ PB}$ at $N = 20\text{M}$), and (2) co-clustering inside a rare population ($p_c = 0.01$, such as Platelets or Dendritic Cells) receives weight $\approx 1 / p_c \approx 100\times$ higher than co-clustering inside a dominant cluster, preventing rare lineages from being drowned out during consensus embedding.
+
+### 2.4 Pluggable Stage-1 Cutters (`Genie`, `Lumbermark`, `HDBSCAN`, `Leiden`) & C++17 LCA Barriers
+
+On both bootstrap embeddings and the final consensus embedding, AutoLabeller's default MST path constructs a mutual-reachability minimum spanning tree using $k$-th core distance $\text{core}_M(i)$:
+
+$$d_{\text{mreach}}(i, j) = \max\!\bigl(\text{core}_M(i),\; \text{core}_M(j),\; \|y_i - y_j\|_2\bigr)$$
+
+which pushes low-density bridge noise apart before MST construction. Because AutoLabeller decouples **Stage-1 bootstrap replicate partitioning** from **Stage-2 consensus resolution** (Section 2.3 & 2.6), `embedder_spec_v2()` and `autolabeller()` support four modular, zero-Python cutters spanning MST, density, and graph-modularity paradigms:
+- **Gini-Constrained Single Linkage (`cutter = "genie"`, default; `genieclust`, Gagolewski 2021)**: At each merge step, greedily merges the shortest MST edge unless the active cluster-size Gini index exceeds threshold $g \in (0, 1]$:
+  $$G(s_1, \dots, s_m) = \frac{\sum_{a < b} |s_a - s_b|}{(m - 1)\sum_{a=1}^m s_a} \le g$$
+  When violated, `Genie` merges the smallest cluster with its nearest neighbor—preventing single-linkage chaining while maintaining balanced macro partitions in near-$O(N \log N)$ time.
+- **Divisive Minimum-Edge Cutting (`cutter = "lumbermark"`, opt-in; Gagolewski 2026a)**: Removes the longest MST edges subject only to a minimum cluster size floor, preserving `< 1%` minority pockets (such as Platelets in PBMC 3k or 20:1 imbalanced benchmarks) that Gini regularization would prematurely absorb.
+- **Stage-1 Density Clustering (`cutter = "hdbscan"`, opt-in; `dbscan`, Campello et al. 2013; Hahsler et al. 2019)**: Runs HDBSCAN on each low-dimensional ($d = \lceil \log_2(D) \rceil$) bootstrap manifold embedding with randomized `minPts` around `min_pts = 8`, letting each replicate discover its intrinsic density modes without fixing $K$. Crucially, HDBSCAN's noise assignments (`0` $\to$ `"Noise"`) feed directly into **Proposition 1 (missingness orthogonality)**—mapping ambiguous boundary/bridge points to the zero vector in MCA rather than corrupting cluster centroids—while Stage-2 consensus (`Genie` / `SWS Auto-K`) resolves the final partition cleanly. Note that `dbscan 1.3.1` executes mutual-reachability Prim's MST in $O(N)$ RAM (avoiding dense `dist()` OOM) but $O(N^2)$ time, making it ideal for $N \le 10{,}000$.
+- **Stage-1 SNN Modularity (`cutter = "leiden"`, opt-in; `rnndescent` + `igraph`, Traag et al. 2019)**: Builds an $O(N \cdot k)$ Jaccard SNN graph on each $d$-dimensional replicate embedding and runs Leiden with randomized resolution `res ~ U(0.5, 1.5)` across bootstrap iterations (eliminating single-resolution tuning), pairing linear time/memory scaling with Stage-2 `SWS` consensus resolution.
+
+For out-of-sample deployment (`predict(fit, newdata)`), AutoLabeller's C++17 bridge (`manifold_bridge.cpp`) stores a `saveRDS`-safe deterministic mixed-type NN-Descent CSR graph, UMAP local connectivity $(\rho_i, \sigma_i)$, and a binary-lifting **Lowest Common Ancestor (LCA)** table over the $2N - 1$ Genie dendrogram nodes, answering inter-cluster minimax barrier heights $B(u, v) = \min_{\text{path } P: u \leadsto v} \max_{e \in P} w(e)$ in $O(\log N)$ time and projecting unseen queries inductively with OOD core/bridge scores.
+
+### 2.5 Exact $O(N \cdot B \cdot K)$ Per-Observation Bootstrap Stability & Transition Margin
+
+Given final cluster assignments $c_1, \dots, c_N \in \{1, \dots, K\}$ and the $N \times B$ ensemble table $T$, let $C_c^{(t)} = \{j \in \mathcal{O}_t : c_j = c\}$ denote the sampled members of final cluster $c$ in iteration $t$, $N_{t,c} = |C_c^{(t)}|$, and $n_{t,\ell,c} = |\{j \in C_c^{(t)} : T_{jt} = \ell\}|$.
+
+**Proposition 2 (Exact Linear-Time Leave-One-Out Co-Association Identity).** *For any observation $i \in \mathcal{O}_t$ with bootstrap label $\ell = T_{it}$ and any final cluster $c \in \{1, \dots, K\}$ with $|C_c^{(t)} \setminus \{i\}| > 0$, the exact leave-one-out average co-association between $i$ and cluster $c$ in iteration $t$ satisfies:*
+
+$$a_{i,c}(t) \;:=\; \frac{1}{|C_c^{(t)} \setminus \{i\}|} \sum_{j \in C_c^{(t)} \setminus \{i\}} \mathbb{I}(T_{it} = T_{jt}) \;\equiv\; \frac{n_{t,\ell,c} - \mathbb{I}(c = c_i)}{N_{t,c} - \mathbb{I}(c = c_i)}$$
+
+*Proof.* Since $i \in \mathcal{O}_t$ has $T_{it} = \ell$, observation $i$ belongs to $C_c^{(t)}$ if and only if $c = c_i$, in which case $i$ contributes exactly $1$ to both $n_{t,\ell,c}$ and $N_{t,c}$; subtracting $\mathbb{I}(c = c_i)$ from numerator and denominator removes the self-pair $(i, i)$ exactly. Evaluating across all $i = 1, \dots, N$, $t = 1, \dots, B$, and $c = 1, \dots, K$ requires $O(N \cdot B \cdot K)$ operations and $O(B \cdot K \cdot c_{\max})$ scratch space instead of $O(N^2 \cdot B)$. $\square$
+
+Averaging $a_{i,c}(t)$ over valid iterations $\mathcal{T}_{i,c} = \{t : i \in \mathcal{O}_t,\, N_{t,c} - \mathbb{I}(c = c_i) > 0\}$ gives per-observation **stability** $s_i = \bar{a}_{i, c_i} \in [0, 1]$, **strongest rival** $r_i^* = \arg\max_{c \neq c_i} \bar{a}_{i, c}$ with rival affinity $r_i = \bar{a}_{i, r_i^*}$, **raw margin** $m_i = s_i - r_i \in [-1, 1]$, and **scale-invariant normalized margin**:
+
+$$\tilde{m}_i = \frac{s_i - r_i}{s_i + r_i + \varepsilon} \in [-1, 1]$$
+
+Empirically, Proposition 2 matches brute-force $O(N^2 \cdot B)$ leave-one-out co-association to machine epsilon ($2.22 \times 10^{-16}$). Low margins ($m_i < 0.25$) automatically flag transitional cells or borderline clinical biopsies and identify the exact rival entity $r_i^*$ they bridge toward.
+
+### 2.6 Parameter-Free Stability-Weighted Silhouette (`SWS`) Auto-K
+
+Choosing the cluster count $K \in \{2, \dots, k_{\max}\}$ without ground truth faces a fundamental asymmetry:
+- **Pure geometric criteria on UMAP embeddings over-split**: Because consensus UMAP (`min_dist = 0`) contracts local neighborhoods tightly, raw Silhouette $\overline{\text{Sil}}_{\text{emb}}(K)$ (Rousseeuw, 1987) frequently increases monotonically up to $k_{\max}$.
+- **Pure normalized stability margin under-splits**: Merging two well-separated true modes into one macro-cluster ($K < K^*$) yields zero cross-cluster leakage ($r_i = 0 \implies \tilde{m}_i = 1$), always favoring $K = 2$.
+- **Pure supervised OOF confusion (`refine_clusters_oof`) over-splits continuous clouds**: An XGBoost classifier can separate two arbitrary halves of a unimodal Gaussian or clinical cloud with $< 5\%$ OOF error, confusing feature separability with density separation.
+
+To resolve all three failure modes without any tunable penalty constants, AutoLabeller sweeps cuts $C^{(K)}$ for $K = 2, \dots, k_{\max}$ along the already-constructed consensus MST dendrogram (subject to minimum valid cluster size $\min_c |C_c^{(K)}| \ge \max(n_{\min}, \lfloor 0.01 N \rfloor)$) and maximizes the **Stability-Weighted Silhouette (`SWS`)**:
+
+$$\text{SWS}(K) = \max\!\bigl(0,\; \overline{\text{Sil}}_{\text{emb}}(K)\bigr) \;\cdot\; \max\!\bigl(0,\; \overline{\tilde{m}}_{\text{LOO}}(K)\bigr) \;\in\; [0, 1], \qquad K^* = \arg\max_{K \in \mathcal{K}_{\text{valid}}} \text{SWS}(K)$$
+
+Why $\text{SWS}(K)$ works:
+1. **Scale invariance to replicate resolution**: Because bootstrap replicates are cut at $k_{\max} \ge K$, a true cluster $C_c$ may be sub-divided into $m$ pieces within each replicate ($s_i \approx 1/m$). Raw margin $s_i - r_i$ scales down by $1/m$, whereas normalized margin $\tilde{m}_i = (s_i - r_i)/(s_i + r_i + \varepsilon)$ remains $\approx 1$ whenever inter-cluster leakage $r_i \approx 0$—and collapses sharply the instant $K > K^*$ slices inside a coherent mode where bootstrap replicates straddle the artificial cut.
+2. **Minimax balance**: Under-splitting ($K < K^*$) merges separated consensus blobs and depresses $\overline{\text{Sil}}_{\text{emb}}(K)$, while over-splitting ($K > K^*$) inflates cross-cut leakage and collapses $\overline{\tilde{m}}_{\text{LOO}}(K)$. Their dimensionless product peaks sharply at $K^*$.
+3. **Linear-time scaling**: $\overline{\tilde{m}}_{\text{LOO}}(K)$ uses Proposition 2 in $O(N \cdot B \cdot K)$, and $\overline{\text{Sil}}_{\text{emb}}(K)$ computes exact pairwise silhouette for $N \le 1{,}500$ (or deterministic cluster-stratified $1{,}500$-row silhouette for larger $N$), adding $< 0.1\text{s}$ total with zero extra embeddings.
+
+### 2.7 Explanatory Grounding: Calibrated OOF Pruning, Contrastive TreeSHAP & Cliff-Audited Rules
+
+AutoLabeller grounds every partition in original biological units via three interlocking statistical modules:
+1. **Replicate-Safe, Temperature-Calibrated OOF Refinement (`refine_clusters_oof`)**: Uses C++17 entity-replicate detection (`cpp_detect_entity_clusters`) to prevent technical-replicate leakage across CV folds, fits histogram XGBoost (`tree_method = "hist"`), applies Laplace-smoothed out-of-fold temperature scaling (`fit_temp_scale_oof`, minimizing NLL on calibrated logits $\beta^* z_i$), and merges unexplainable splits whose symmetric confusion $C_{ab} = \frac{1}{2}(P(b \mid a) + P(a \mid b)) \ge \tau$ (default $\tau = 0.12$ under `estimate_k = TRUE`).
+2. **Global & Contrastive Sibling TreeSHAP (`explain_clusters_shap`)**: Computes multi-class Global TreeSHAP drivers $\phi_j^{(c)}(x_i)$ satisfying exact Shapley additivity $\sum_j \phi_j^{(c)}(x_i) = f_c(x_i) - \mathbb{E}[f_c]$ (Lundberg et al., 2020), then trains binary classifiers between every nearest-neighbor cluster pair $(a, b)$ to extract **Contrastive Sibling TreeSHAP**—isolating the minimal nonlinear feature shifts distinguishing sister states (e.g., NK vs. cytotoxic CD8 T cells, or seborrheic dermatitis vs. pityriasis rosea).
+3. **Cliff-Audited IF-THEN Biomarker Rule Induction (`extract_cluster_rules`)**: Fits a class-balanced depth-2 binary tree (`scale_pos_weight = n_neg / n_pos`) on original features—incorporating **exact 1D Fisher optimal categorical subset splits** (sorting nominal categories by target log-odds and scanning exact contiguous subsets) and densifying only top discriminative columns on `dgCMatrix`. Every numeric threshold $t^*$ is then audited out-of-fold (`audit_rule_cliff`) across 5 folds by comparing the local log-odds step right across the boundary $\Delta_{\text{local}}$ against the far-tail drift $\Delta_{\text{global}}$, yielding `cliff_ratio` and boolean `is_sharp_cliff` alongside `Precision`, `Recall`, `F1`, `Support`, and `fold_support`. This separates genuine biological switch-like gates (`cliff_ratio = 6.25–18.00`) from arbitrary thresholds cut across smooth continuums (`cliff_ratio <= 2.07`).
 
 ---
 
-## 3. Biological & Biomedical Evaluation
+## 3. Biomedical & Clinical Evaluation
 
-All biological benchmarks were executed end-to-end in R (`R 4.6.2`, `uwot 0.2.5`, `rnndescent 0.3.0`, `RSpectra 0.16-2`, `deadwood`, `genieclust 1.3.0`, `lumbermark 0.9.1`, `igraph 2.3.4`, `xgboost`) under strict zero-warning verification (`Total warnings: 0`).
+### 3.1 Benchmark Methodology: Why We Do Not Rely on Plain Mean ARI
 
-### 3.1 Single-Cell Transcriptomics: 10x Genomics PBMC 3k (`benchmark_pbmc3k.R`, `benchmark_embedders.R`)
+A recurring methodological flaw in clustering benchmarks is summarizing heterogeneous datasets solely by arithmetic mean ARI. As established by Demšar (2006), Vinh et al. (2010), and Gagolewski (2022):
+1. **Incommensurability across $(N, K, \text{overlap})$**: A `+0.10` ARI gain on an overlapping 8-class proteomics cohort (`0.20 -> 0.30`) is not linearly comparable to `+0.10` on a crisp 2-class cytology cohort (`0.85 -> 0.95`).
+2. **Quadratic pair-counting blindness to rare subtypes**: Because ARI counts pairs $\binom{n_{ij}}{2}$, a cluster of size $n_k$ contributes weight $\propto n_k^2$. Deleting a `0.7%` platelet population alters ARI by `< 0.005`.
+3. **Inapplicability of geometric/harmonic means to ARI**: Because $\text{ARI} \in [-1, 1]$ regularly takes zero or negative values (worse than chance), geometric and harmonic means across datasets are mathematically undefined or collapse to zero.
 
-Raw 10x Genomics PBMC 3k counts (`2,700 cells x 32,738 genes`, `97.41%` sparse) were filtered by standard QC (`200 <= n_genes <= 2500`, `pct_mt < 5%` $\rightarrow 2{,}638$ cells) and reduced via `select_hvg_sparse` to `2,004` highly variable genes (`98.35%` sparse `dgCMatrix`). Clustering quality was evaluated objectively against canonical marker-gated masks across 8 immune lineages, including rare **Dendritic Cells (`FCER1A+ CST3+`, `1.29%`, $n=34$)** and **Platelets (`PPBP+ PF4+`, `0.72%`, $n=19$)**:
+Following Demšar (2006) and Vinh et al. (2010), we therefore evaluate every dataset with a complementary quartet—**ARI**, exact hypergeometric **AMI** (chance-corrected information-theoretic agreement), **1-to-1 Hungarian Macro-F1** (equal per-class harmonic mean of precision and recall, directly fixing ARI's $n_k^2$ bias), and **Minority-Class F1**—plus **Unsupervised Margin Triage AUROC** (Mann–Whitney AUROC of $-m_i$ for predicting misclassified observations strictly before inspecting labels). Across datasets, we aggregate via **Mean Rank** (invariant to scale, $N$, $K$, and negative values; paired with Friedman $\chi^2$), **Median (IQR)**, and **Mean Gap-to-Best (Regret)** $\frac{1}{M}\sum_{d=1}^M (\max_m s_{d,m} - s_{d,\text{method}})$, reporting arithmetic mean only as a secondary reference.
 
-#### Lineage Recovery Comparison (Direct Sparse `dgCMatrix`, `Total warnings: 0`)
-| Method | `K_pred` | Mean F1 (8 lineages) | Rare Pop F1 (`Plt` + `DC`) | Platelet F1 (`0.72%`) | DC F1 (`1.29%`) | B-cell F1 | NK F1 |
+All benchmarks executed under `AutoLabeller v0.2.2` (`R 4.6.2`, `uwot 0.2.5`, `rnndescent 0.3.0`, `RSpectra 0.16-2`, `deadwood 0.9.2`, `genieclust 1.3.0`, `lumbermark 0.9.1`, `igraph 2.3.4`, `dbscan 1.3.1`, `mclust 6.1.4`, `xgboost`) with strict zero-warning enforcement (`Total warnings: 0`).
+
+---
+
+### 3.2 Single-Cell Transcriptomics: 10x Genomics PBMC 3k (`benchmark_pbmc3k.R`, `benchmark_embedders.R`)
+
+Raw 10x Genomics PBMC 3k counts (`2,700 cells × 32,738 genes`, `97.41%` sparse) were filtered by standard QC (`200 <= n_genes <= 2500`, `pct_mt < 5%` $\rightarrow 2{,}638$ cells) and reduced via `select_hvg_sparse` to `2,004` highly variable genes (`98.35%` sparse `dgCMatrix`). Clustering quality was evaluated against canonical marker-gated masks across 8 immune lineages, including rare **Dendritic Cells (`FCER1A+ CST3+`, `1.29%`, $n=34$)** and **Platelets (`PPBP+ PF4+`, `0.72%`, $n=19$)**:
+
+| Method (Direct Sparse `dgCMatrix`, `Total warnings: 0`) | `K_pred` | Mean F1 (8 lineages) | Rare Pop F1 (`Plt + DC`) | Platelet F1 (`0.72%`) | DC F1 (`1.29%`) | B-cell F1 | NK F1 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | PCA(30) + SNN + Leiden (`res=0.5`) | 6 | 0.6069 | 0.4782 | 0.1310 | 0.8254 | 0.8740 | 0.4860 |
 | **PCA(30) + SNN + Leiden (`res=1.0`)** | 9 | **0.7601** | **0.8062** | 0.8000 | 0.8125 | 0.8740 | 0.8961 |
@@ -114,13 +214,10 @@ Raw 10x Genomics PBMC 3k counts (`2,700 cells x 32,738 genes`, `97.41%` sparse) 
 | AutoLabeller (Sparse PaCMAP + Lumbermark, `K=9`) | 9 | 0.6400 | 0.6692 | 0.5098 | **0.8286** | **0.8849** | 0.9167 |
 | **AutoLabeller (Sparse Hybrid + Lumbermark, `K=9`)** | 9 | **0.7440** | 0.7321 | **0.8125** | 0.6517 | 0.8804 | **0.9226** |
 
-`Hybrid` multi-embedder consensus (`UMAP + PaCMAP + Lazy Diffusion`) improves overall PBMC 3k recovery over every single embedder (`0.7440` vs UMAP `0.6898`, PaCMAP `0.6400`, Diffusion `0.5995`), beating tuned `Leiden (res = 1.0)` on rare Platelets (`0.8125` vs `0.8000`), B cells (`0.8804` vs `0.8740`), and NK cells (`0.9226` vs `0.8961`), whereas `Leiden (res = 0.5)` misses Platelets (`0.1310`) and NK cells (`0.4860`).
+`Hybrid` multi-embedder consensus outperforms every single embedder (`0.7440` vs. UMAP `0.6837`, PaCMAP `0.6400`, Diffusion `0.5995`), beating tuned `Leiden (res = 1.0)` on `< 1%` Platelets (`0.8125` vs. `0.8000`), B cells (`0.8804` vs. `0.8740`), and NK cells (`0.9226` vs. `0.8961`).
 
 #### Integrated Stability, Contrastive TreeSHAP & Induced 1–2 Gene Gating Rules (Sparse Lumbermark, `K = 9`)
-
-Running AutoLabeller's explanatory modules (`compute_cluster_stability`: `0.177s`; `explain_clusters_shap`: `4.33s`; `extract_cluster_rules`: `0.17s`) yields an end-to-end biological profile in log-normalized gene units:
-
-| Cluster ($n$) | Dominant Lineage | Stability | Median Margin | `% Trans.` | Top Rival | Global SHAP Top-3 Genes | Induced 1–2 Gene Gating Rule | Rule Precision / Recall / F1 |
+| Cluster ($n$) | Dominant Lineage | Stability | Median Margin | `% Trans.` | Top Rival | Global SHAP Top-3 Genes | Induced 1–2 Gene Gating Rule | Rule Prec / Rec / F1 |
 | :---: | :--- | :---: | :---: | :---: | :---: | :--- | :--- | :---: |
 | **1** (`344`) | `B_cell` | 0.9137 | **0.7385** | 2.3% | 5 | `CD79A`, `MS4A1`, `CD79B` | `CD79A >= 1.69 AND HLA-DRA >= 1.72` | `0.967 / 0.930 / 0.948` |
 | **2** (`12`) | `Platelet_rare` (`0.45%`) | 0.9247 | **0.7519** | 8.3% | 5 | `PDLIM1`, `PF4`, `CCL5` | `PF4 >= 4.57` | **`1.000 / 0.917 / 0.957`** |
@@ -132,75 +229,92 @@ Running AutoLabeller's explanatory modules (`compute_cluster_stability`: `0.177s
 | **8** (`62`) | `Memory CD4_T` | 0.9559 | 0.1808 | 100.0% | 5 (`CD4_T`) | `IL7R`, `LGALS1`, `S100A4` | `IL7R >= 1.37 AND S100A4 >= 2.57` | `0.096 / 0.903 / 0.174` |
 | **9** (`56`) | `GZMK+ Trans. T` | 0.8342 | 0.0581 | 100.0% | 7 (`CD8_T`) | `CCL5`, `NKG7`, `IL7R` | `CCL5 >= 1.79 AND CST7 < 2.33` | `0.138 / 0.893 / 0.239` |
 
-Three research-relevant behaviors emerge immediately:
-1. **Separating discrete cell types from continuous activation gradients**: Discrete lineages (`B cells`, `Platelets`, `NK cells`, `Monocytes`) pair high stability margins (`0.26–0.75`) with crisp 1–2 gene gates (`F1 = 0.845–0.965`), including a **100% precision single-gene rule (`PF4 >= 4.57`)** for the 12-cell (`0.45%`) Platelet cluster and the textbook **`GNLY+ CD3D-`** gate for NK cells. By contrast, Clusters `8` and `9` are jointly flagged by `compute_cluster_stability` (`100%` transitional, margins `0.06–0.18`, top rivals = parent clusters `5` and `7`) and low 2-gene rule precision (`0.10–0.14`) as continuous T-cell transition states rather than discrete cell types.
-2. **Contrastive Sibling TreeSHAP pinpoints sister-state differences**: Nearest-neighbor binary SHAP identifies **`GNLY`, `CD3D`, `FCER1G`** (`NK vs Cytotoxic CD8 T`), **`HLA-DQA1`, `CFD`, `AIF1`** (`DC vs Monocyte`), **`S100A4`, `LGALS1`, `IL7R`** (`CD4 T vs Memory CD4 T`), and **`NKG7`, `GZMK`, `CTSW`** (`Cytotoxic CD8 T vs GZMK+ T`).
-3. **Top-rival stability mirrors hematopoietic proximity**: Every cluster's `top_rival` aligns with known lineage adjacency (`DC <-> Monocyte`, `NK <-> Cytotoxic CD8 T`, `CD4 T <-> Memory CD4 T`, `CD8 T <-> GZMK+ T`).
+Discrete lineages (`B_cell`, `Platelet`, `NK_cell`, `Monocyte`) pair high margins (`0.26–0.75`) with textbook 1–2 gene gates (`PF4 >= 4.57` at `100%` precision; `GNLY+ CD3D-` for NK cells), whereas Clusters `8` and `9` are jointly flagged by stability (`100%` transitional) and low rule precision (`0.10–0.14`) as continuous T-cell activation states. Contrastive Sibling TreeSHAP pinpoints **`GNLY, CD3D, FCER1G`** (`NK vs CD8 T`) and **`HLA-DQA1, CFD, AIF1`** (`DC vs Monocyte`).
 
-### 3.2 Pan-Cancer Bulk Transcriptomics: TCGA Pan-Cancer RNA-Seq (`benchmark_biology_suite.R`)
+---
 
-Evaluated on **801 human cancer patients $\times$ 20,531 RNA-Seq genes** (UCI #401; top `2,000` unsupervised high-variance genes shared identically across all methods) spanning 5 histopathological tumor types: `BRCA` (`300`), `KIRC` (`146`), `LUAD` (`141`), `PRAD` (`136`), and `COAD` (`78`):
+### 3.3 Five Labeled Clinical & Multi-Omics Cohorts — Default `Genie` Cutter (`benchmark_medical_expanded.R`)
 
-| Method | `K_pred` (`K=5`) | ARI | NMI | 1-to-1 Accuracy | Minority F1 (`COAD`) | Time (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **AutoLabeller (UMAP)** | **5** | **1.0000** | **1.0000** | **100.00%** | **1.0000** | 11.73 |
-| Direct Genie (Z) | 5 | 0.9963 | 0.9948 | 99.88% | 1.0000 | 0.59 |
-| **AutoLabeller (Hybrid)** | **5** | **0.9925** | **0.9907** | **99.75%** | **1.0000** | 8.38 |
-| PCA(30) + K-Means (Z) | 5 | 0.9869 | 0.9808 | 99.50% | 0.9935 | 0.13 |
-| PCA(30) + SNN + Leiden (`res=1.0` / `tuned-K`) | 6 | 0.8878 | 0.9410 | 93.76% | 1.0000 | 0.22 |
-| AutoLabeller (PaCMAP C++) | 5 | 0.8554 | 0.9043 | 93.76% | 0.7573 | 11.11 |
+We evaluate nine uniform, zero-cherry-picking fixed-$K$ methods across five distinct labeled biomedical modalities (`iter = 25`, `Total warnings: 0`)—spanning centroid (`PCA + K-Means`), agglomerative (`PCA + Ward.D2`, Ward 1963), probabilistic model-based (`PCA + GMM / mclust`, Scrucca et al. 2023), direct MST (`Direct Genie`), graph-modularity (`PCA + SNN + Leiden`), and AutoLabeller (`UMAP`, `PaCMAP C++`, `Hybrid`) holding AutoLabeller's **default MST cutter (`cutter = "genie"`)** fixed identically across all five cohorts (a complete 4-cutter ablation comparing `Genie`, `Lumbermark`, `Stage1-HDBSCAN`, and `Stage1-Leiden` is reported immediately below):
+1. **TCGA Pan-Cancer Bulk RNA-Seq** (Weinstein et al., 2013; UCI #401): $N = 801 \times 20{,}531$ genes (top `2,000` unsupervised HVGs), $K = 5$ tumors (`BRCA, KIRC, LUAD, PRAD, COAD`).
+2. **Breast Cancer Wisconsin FNA Cytology** (UCI #17): $N = 569 \times 30$ nuclear morphology features, $K = 2$ (`Benign = 357, Malignant = 212`).
+3. **Clinical Dermatology & Histopathology** (Güvenir et al., 1998; UCI #33): $N = 366 \times 34$ clinical + microscopic biopsy features (`8` real missing ages), $K = 6$ overlapping erythemato-squamous diseases including rare `5.5%` *Pityriasis Rubra Pilaris* ($n = 20$).
+4. **Neuroscience Cortex Proteomics** (Higuera et al., 2015; UCI #342): $N = 1{,}080 \times 77$ nuclear proteins with `1,396` real missing assays, $K = 8$ Down-syndrome / Memantine / learning cohorts.
+5. **Obstetric Cardiotocography Fetal Monitoring** (Ayres-de-Campos et al., 2000; UCI #193): $N = 2{,}126 \times 21$ fetal heart-rate & uterine-contraction telemetry features, $K = 3$ severely imbalanced clinical states (`Normal 77.8%`, `Suspect 13.9%`, `Pathologic 8.3%`).
 
-`AutoLabeller (UMAP)` recovers **all 801/801 human tumors with zero errors (`ARI = 1.0000`)** and `AutoLabeller (Hybrid)` hits `99.75%` (`ARI = 0.9925`), whereas `PCA(30) + SNN + Leiden` over-splits into `K = 6` (`93.76%`) even across the resolution grid. Mean unsupervised bootstrap margin is **`0.9027`** (`0.0%` transitional in 4 of 5 tumor types), and `extract_cluster_rules` induces concise 1–2 gene tumor signatures with **`F1 = 0.982–0.997`** across all five cancers (`PRAD`: `gene_203 >= 10.3`, Precision = `1.000`, F1 = `0.996`; `KIRC`: `gene_12983 >= 8.89 AND gene_18 >= 1.37`, Precision = `1.000`, F1 = `0.997`; `COAD`: `gene_3523 >= 7.04 AND gene_30 >= 0.294`, Precision = `1.000`, F1 = `0.994`; `BRCA`: F1 = `0.986`; `LUAD`: F1 = `0.982`).
+#### Per-Dataset Fixed-$K$ Performance (ARI / AMI / Macro-F1)
 
-### 3.3 Clinical Cancer Cytology: Breast Cancer Wisconsin FNA Biopsies (`benchmark_biology_suite.R`)
+| Dataset (`N, P, K`) | `PCA+KMeans` | `PCA+Ward.D2` | `PCA+mclust` | `Direct Genie` | `Leiden (res=1.0)` | `Leiden (tuned-K)` | `AutoLabeller (UMAP)` | `AutoLabeller (PaCMAP)` | `AutoLabeller (Hybrid)` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TCGA Pan-Cancer** (`801, 2000, 5`) | `0.9869` / `0.9806` / `0.9949` | `0.9925` / `0.9906` / `0.9979` | `0.8268` / `0.8915` / `0.9502` | `0.9963` / `0.9947` / `0.9990` | `0.8878` / `0.9405` / `0.9812` (`K=6`) | `0.8878` / `0.9405` / `0.9812` (`K=6`) | **`1.0000` / `1.0000` / `1.0000`** | `0.9887` / `0.9853` / `0.9969` | `0.9925` / `0.9906` / `0.9979` |
+| **Dermatology** (`366, 34, 6`) | `0.7054` / `0.8507` / `0.7428` | `0.7561` / `0.8712` / `0.7625` | `0.6776` / `0.7113` / `0.6743` | `0.7412` / `0.8240` / `0.8484` | `0.8275` / `0.8901` / `0.7772` (`K=5`) | `0.8842` / `0.8901` / `0.9391` | **`0.9447` / `0.9446` / `0.9636`** | `0.9407` / `0.9354` / `0.9604` | `0.9407` / `0.9368` / `0.9605` |
+| **Breast Cancer** (`569, 30, 2`) | `0.6707` / `0.5540` / `0.9018` | `0.5750` / `0.4562` / `0.8683` | `0.2075` / `0.1300` / `0.7005` | `0.4302` / `0.4302` / `0.7969` | `0.2965` / `0.4132` / `0.6409` (`K=6`) | `0.6950` / `0.5717` / `0.9112` | **`0.7682` / `0.6729` / `0.9354`** | `0.6718` / `0.5485` / `0.9044` | `0.6544` / `0.5296` / `0.8985` |
+| **Mice Proteomics** (`1080, 77, 8`) | `0.1312` / `0.2369` / `0.3165` | `0.1664` / `0.2906` / `0.2954` | `0.1203` / `0.2868` / `0.3636` | **`0.3114` / `0.5187`** / `0.4602` | `0.2139` / `0.4060` / `0.4180` (`K=9`) | `0.2468` / `0.4327` / `0.3982` (`K=9`) | `0.2750` / `0.4509` / **`0.4665`** (`MinF1=0.413`) | `0.1850` / `0.3785` / `0.3455` | `0.2149` / `0.3987` / `0.4325` |
+| **Cardiotocography** (`2126, 21, 3`) | **`0.1716` / `0.2001` / `0.5701`** | `0.1110` / `0.1554` / `0.5305` | `0.0897` / `0.0997` / `0.4942` | `0.0318` / `0.0104` / `0.3531` | `0.0291` / `0.1472` / `0.4027` (`K=12`) | `0.0092` / `0.0105` / `0.3304` | `0.0591` / `0.0732` / `0.3845` | `-0.0585` / `0.0476` / `0.3257` | `0.0575` / `0.0916` / `0.3517` |
 
-Evaluated on **569 fine-needle aspirate (FNA) breast mass biopsies $\times$ 30 named nuclear morphology features** (`Benign = 357`, `Malignant = 212`):
+#### Cross-Modality Aggregation: Mean Rank, Median (IQR), and Mean Gap-to-Best (Regret)
+Across all 9 fixed-$K$ methods and 5 labeled biomedical cohorts (including the hard `Cardiotocography` cohort; Friedman $\chi^2_{\text{ARI}} = 14.53, p = 0.0691$; $\chi^2_{\text{MacroF1}} = 11.56, p = 0.172$):
 
-| Method | `K_pred` (`K=2`) | ARI | NMI | 1-to-1 Accuracy | Minority F1 (`Malignant`) | Time (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **AutoLabeller (UMAP)** | **2** | **0.8120** | **0.7168** | **95.08%** | **0.9361** | 9.59 |
-| PCA(30) + SNN + Leiden (`tuned-K`) | 2 | 0.6950 | 0.5723 | 91.74% | 0.8878 | 0.13 |
-| PCA(30) + K-Means (Z) | 2 | 0.6707 | 0.5546 | 91.04% | 0.8728 | 0.01 |
-| AutoLabeller (Hybrid) | 2 | 0.6045 | 0.4870 | 88.93% | 0.8565 | 4.35 |
-| AutoLabeller (PaCMAP C++) | 2 | 0.4654 | 0.4582 | 84.53% | 0.7381 | 2.33 |
-| Direct Genie (Z) | 2 | 0.4302 | 0.4311 | 83.30% | 0.7112 | 0.03 |
-| PCA(30) + SNN + Leiden (`res=1.0`) | 6 | 0.2965 | 0.4154 | 45.34% | 0.7381 | 0.03 |
+| Method | **ARI Mean Rank** | **ARI Median (IQR)** | **ARI Mean Regret** | ARI Mean | **AMI Mean Rank** | **AMI Median (IQR)** | **AMI Mean Regret** | **Macro-F1 Mean Rank** | **Macro-F1 Median** | **Min-F1 Mean Rank** | **Min-F1 Median** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **AutoLabeller (UMAP)** | **1.8** (`4/5` Top-2) | **0.7682** (0.670) | **0.0298** | **0.6094** | **2.2** | **0.6729** (0.494) | **0.0389** | **1.8** | **0.9354** | **3.8** | **0.9213** |
+| **AutoLabeller (Hybrid)** | 4.0 | 0.6544 (0.726) | 0.0672 | 0.5720 | 4.1 | 0.5296 (0.538) | 0.0778 | 4.1 | 0.8985 | 4.8 | 0.8726 |
+| Direct Genie (Z) | 4.6 | 0.4302 (0.430) | 0.1370 | 0.5022 | 5.4 | 0.5187 (0.394) | 0.1117 | 4.4 | 0.7969 | 5.2 | 0.7112 |
+| PCA(30) + SNN + Leiden (`tuned-K`) | 4.9 | 0.6950 (0.637) | 0.0946 | 0.5446 | 5.0 | 0.5717 (0.457) | 0.0982 | 5.3 | 0.9112 | 5.6 | 0.8878 |
+| PCA(30) + Ward.D2 (Z) | 4.9 | 0.5750 (0.590) | 0.1190 | 0.5202 | 4.9 | 0.4562 (0.581) | 0.1145 | 5.5 | 0.7625 | 5.2 | 0.8283 |
+| AutoLabeller (PaCMAP C++) | 5.1 | 0.6718 (0.756) | 0.0936 | 0.5455 | 5.0 | 0.5485 (0.557) | 0.0882 | 5.4 | 0.9044 | 4.8 | 0.8806 |
+| PCA(30) + K-Means (Z) | 5.4 | 0.6707 (0.534) | 0.1060 | 0.5332 | 5.2 | 0.5540 (0.614) | 0.1028 | 5.4 | 0.7428 | 4.7 | 0.8728 |
+| PCA(30) + SNN + Leiden (`res=1.0`) | 6.5 | 0.2965 (0.614) | 0.1882 | 0.4510 | 5.4 | 0.4132 (0.484) | 0.1079 | 6.1 | 0.6409 | 5.4 | 0.7381 |
+| PCA(30) + GMM / `mclust` (Fixed-$K$) | 7.8 | 0.2075 (0.557) | 0.2548 | 0.3844 | 7.8 | 0.2868 (0.581) | 0.2434 | 7.0 | 0.6743 | 5.5 | 0.5108 |
 
-Two clinical research findings stand out:
-1. **Unsupervised Stability-vs-Error Triage**: Computed strictly before inspecting ground-truth pathology labels, the 541 correctly clustered biopsies carried a mean bootstrap margin of **`0.5483`**, whereas the 28 misclassified biopsies carried a **`3.16x` lower mean margin of `0.1736`**—demonstrating that `compute_cluster_stability` automatically flags ambiguous, borderline biopsies for pathologist review.
-2. **Clinically Auditable Diagnostic Rules**: Contrastive TreeSHAP ranked `perimeter_worst`, `concave_points_worst`, and `concave_points_mean` as the top malignancy drivers, and `extract_cluster_rules` distilled two transparent cytology rules directly in raw measurement units:
-   - `Malignant`: `concave_points_worst >= 0.11 AND radius_worst >= 14.2` (`Precision = 0.918, Recall = 0.947, F1 = 0.932`)
-   - `Benign`: `concave_points_worst < 0.11 AND radius_mean < 15.7` (`Precision = 0.987, Recall = 0.875, F1 = 0.927`)
+**Why Rank, Median, and Regret Matter**: Across all nine paradigms, `AutoLabeller (UMAP)` achieves a commanding **#1 across every single metric** (`Mean Rank 1.8`, **`3.2×` lower ARI regret (`0.0298` vs. `0.0946`)** than resolution-tuned Leiden, **`4.0×` lower than `Ward.D2` (`0.1190`)**, and **`8.6×` lower than `mclust` GMM (`0.2548`)**), with `AutoLabeller (Hybrid)` taking `#2` on ARI, AMI, and Macro-F1. `mclust` GMM ranks last (`#9/9`) on ARI, AMI, and Macro-F1 because heavy-tailed, non-Gaussian clinical manifolds (`Breast Cancer 0.2075`, `Mice 0.1203`) violate Gaussian component assumptions. Crucially, on Minority-F1, `PCA + K-Means` achieves the highest raw arithmetic mean (`0.7536` vs. UMAP `0.7006`) solely due to the single `Cardiotocography` outlier (`0.5561` vs. `0.1688`), even though K-Means trails `AutoLabeller (UMAP)` in `Mean Rank` (`4.7` vs. `3.8`) and `Median` (`0.8728` vs. `0.9213`)—directly illustrating why arithmetic averaging across heterogeneous biomedical cohorts misleads.
 
-### 3.4 Neuroscience Cortex Proteomics with Real Missingness (`benchmark_biology_suite.R`)
+#### Fixed-$K$ Four-Cutter Ablation Across All 5 Cohorts (`Genie` vs. `Lumbermark` vs. `Stage1-HDBSCAN` vs. `Stage1-Leiden`)
+To verify there is no per-dataset cutter cherry-picking and test cutter modularity, we evaluated all four Stage-1 cutters identically across all five labeled cohorts (`iter = 25`):
+- **Default `Genie` wins Fixed-$K$ (`5/5` over `Lumbermark`)**: Under `UMAP`, `Genie` achieves **Median ARI `0.7682`** (Mean `0.6094`, Median Macro-F1 `0.9354`) vs. `Lumbermark` **Median ARI `0.1869`** (Mean `0.4136`, Median Macro-F1 `0.3802`)—matching closely on crisp separated cohorts (`TCGA 0.9963` vs. `1.0000`; `Dermatology 0.9407` vs. `0.9447`), but peeling peripheral outliers on overlapping clinical tables (`Breast Cancer -0.0107`, `Mice 0.1869`, `CTG -0.0450`; `Hybrid + Lumbermark` Median ARI `0.0787`).
+- **Non-Gagolewski Stage-1 cutters (`HDBSCAN`, `Leiden`)**: Under Fixed-$K$, `Hybrid + Stage1-HDBSCAN` reaches **`#2` overall (`Median ARI = 0.7020`, `Mean ARI = 0.5378`, `Median AMI = 0.6233`, `Median Macro-F1 = 0.9161`, `Median Min-F1 = 0.9000`)**—routing `16.5%` ambiguous points to MCA zero via Proposition 1—and `Hybrid + Stage1-Leiden` reaches `Median ARI = 0.6271` (`Median Macro-F1 = 0.8920`, `Dermatology 0.9343 / MinF1 = 1.000`). Both trail `UMAP + Genie` when true $K$ is known because $K$-agnostic Stage-1 cutters split `TCGA` into `6–12` sub-pockets (`0.8356` vs. `1.0000`), whereas under **blind unknown-$K$ discovery** (Section 3.5) that same adaptive granularity becomes a decisive advantage. Meanwhile, on sparse scRNA-seq (`PBMC 3k`, `0.72%` Platelets) or 20:1 imbalanced manifolds (`sipu/unbalance`, Appendix A.2) where `< 1%` true rare populations fall below `Genie`'s Gini floor, opt-in `Lumbermark` remains decisive (`Platelet F1 = 0.8125` vs. `0.0222`).
 
-Evaluated on **1,080 mouse cortex samples $\times$ 77 named nuclear proteins** containing **`1,396` real missing protein assays** (Higuera, Gardiner & Cios, *PLOS ONE* 2015; median-imputed identically for all methods) across 8 experimental cohorts (Control vs. Ts65Dn Down-syndrome trisomy $\times$ Memantine drug vs. Saline $\times$ Context-Shock vs. Shock-Context learning):
+---
 
-| Method | `K_pred` (`K=8`) | ARI | NMI | 1-to-1 Accuracy | Minority F1 (`t-CS-s`) | Time (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Direct Genie (Z) | 8 | **0.3114** | **0.5242** | **46.57%** | 0.3529 | 0.06 |
-| PCA(30) + SNN + Leiden (`tuned-K`) | 9 | 0.2508 | 0.4487 | 42.13% | 0.2968 | 0.19 |
-| **AutoLabeller (PaCMAP C++)** | **8** | **0.2365** | **0.4403** | 36.94% | 0.3352 | 5.06 |
-| AutoLabeller (Hybrid) | 8 | 0.2139 | 0.4215 | 43.15% | 0.3947 | 8.45 |
-| PCA(30) + SNN + Leiden (`res=1.0`) | 9 | 0.2139 | 0.4135 | 40.56% | 0.2941 | 0.05 |
-| **AutoLabeller (UMAP)** | **8** | 0.1953 | 0.4104 | 44.63% | **0.4938** | 11.69 |
-| PCA(30) + K-Means (Z) | 8 | 0.1312 | 0.2458 | 30.09% | 0.3455 | 0.11 |
+### 3.4 Clinical Interpretability, Unsupervised Triage AUROC & Negative Boundary Analysis
 
-Because the 8 experimental conditions overlap heavily across genotype, drug, and behavioral axes, unsupervised ARI stays modest for all algorithms—yet `AutoLabeller (UMAP)` achieves the highest Minority F1 (`0.4938` vs tuned Leiden `0.2968`) and `AutoLabeller (PaCMAP C++)` reaches `ARI = 0.2365`. Crucially, unsupervised stability again separated correct (`mean margin = 0.2666`) from misclassified (`0.2141`) cohorts, and Global + Contrastive Sibling TreeSHAP rediscovered canonical Down-syndrome and synaptic-plasticity signaling proteins reported by Higuera et al.—including **`SOD1_N`** (encoded on mouse chromosome 16 / human chromosome 21 trisomy), **`pERK_N`**, **`pCAMKII_N`**, **`CaNA_N`**, **`pPKCAB_N`**, **`Tau_N`**, **`pNUMB_N`**, **`Ubiquitin_N`**, and **`AcetylH3K9_N`**—inducing 2-protein cohort rules up to `F1 = 0.888` (`Tau_N >= 0.249 AND pNUMB_N < 0.342` for `t-SC-s`; `CaNA_N < 1.01 AND SHH_N >= 0.233` for `c-SC-s`).
+#### Unsupervised Stability-Margin Triage AUROC (Computed Strictly Before Seeing Ground Truth)
+| Biomedical Cohort | Method | Correct ($n$) Mean Margin | Misclassified ($n$) Mean Margin | Margin Ratio | **Triage AUROC** | Cliff-Audited Rule Verdict |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **TCGA Pan-Cancer** | `Hybrid` (`PaCMAP`) | `0.8785` (`0.8740`) | `0.4149` (`0.4050`) | `2.12×` (`2.16×`) | **`0.9931`** (`0.9198`) | 5/5 `is_sharp_cliff = TRUE` (`cliff = 3.89–18.00`) |
+| **Dermatology** | `PaCMAP` (`Hybrid` / `UMAP`) | `0.6062` (`0.6234` / `0.5669`) | `0.1716` (`0.2303` / `0.1273`) | `3.53×` (`2.71×` / **`4.45×`**) | **`0.9612`** (`0.9451` / `0.9334`) | 4 crisp `TRUE` (`6.25–12.68`), overlapping pair lowest (`1.85–2.95`) |
+| **Breast Cancer** | `Hybrid` (`PaCMAP` / `UMAP`) | `0.5713` (`0.6692` / `0.5852`) | `-0.1327` (`0.2960` / `0.2080`) | *(neg. err)* (`2.26×` / `2.81×`) | **`0.9256`** (`0.9152` / `0.8653`) | `concave_points_worst >= 0.11 AND radius_worst >= 14.2` (`F1 = 0.953`, `5/5` folds) |
+| **Mice Proteomics** | `UMAP` (`Hybrid`) | `0.3439` (`0.3694`) | `0.2080` (`0.2561`) | `1.65×` (`1.44×`) | `0.6783` (`0.6477`) | 3/8 `TRUE` (`2.18–5.89`), 5/8 overlapping `FALSE` |
+| **Cardiotocography** *(negative)* | `UMAP` (`Hybrid`) | `0.2948` (`0.1801`) | `0.3945` (`0.2829`) | `0.75×` (`0.64×`) | `0.3367` (`0.2597`) | `Normal` & `Pathologic` rules `FALSE` (`cliff = 0.65–0.78`) |
 
-### 3.5 Cross-Modality Biomedical Summary & Ecological Morphology
+Four domain-specific scientific findings emerge across the five cohorts:
+1. **Dermatology Histopathology (Textbook Biopsy Gates & Live Diagnostic Debugging)**: All three AutoLabeller variants sweep `#1–#3` (`UMAP`: `96.72%` accuracy, `ARI = 0.9447`, `100%` recovery of rare `5.5%` *Pityriasis Rubra Pilaris*). AutoLabeller induces four `100%`-precision, `5/5`-fold cliff-verified biopsy rules: *Lichen Planus* (`band_like_infiltrate >= 2 AND vacuolisation_basal_layer >= 1`, `F1 = 0.993, cliff = 8.72`), *Chronic Dermatitis* (`fibrosis_papillary_dermis >= 1 AND band_like_infiltrate < 1`, `F1 = 0.990, cliff = 12.68`), *Pityriasis Rubra Pilaris* (`perifollicular_parakeratosis >= 1 AND itching < 2`, `F1 = 0.974, cliff = 6.25`), and *Psoriasis* (`thinning_suprapapillary_epidermis >= 1 AND clubbing_rete_ridges >= 1`, `F1 = 0.968, cliff = 9.66`). Simultaneously, it flags the notorious differential-diagnosis pair (*Seborrheic Dermatitis* vs. *Pityriasis Rosea*) with the lowest stability margins (`0.238 / 0.251`, `49.2% / 36.7%` transitional) and mutual `top_rival`, while Contrastive Sibling TreeSHAP isolates `PNL_infiltrate`, `koebner_phenomenon`, and `eosinophils_infiltrate`. Furthermore, during initial development when `is_homogeneous_sparse` checked the 95th percentile of column spans, TreeSHAP immediately caught that `age` dominated 4/6 clusters—illustrating explainability as an active safeguard against preprocessing bugs.
+2. **TCGA Pan-Cancer & Breast Cancer Cytology**: On TCGA, `AutoLabeller (UMAP)` recovers all `801/801` tumors (`ARI = 1.0000`, `cliff = 3.89–18.00`, `F1 = 0.982–0.997`), while on `Hybrid` (`799/801`) the two misclassified tumors rank at the bottom of unsupervised stability (**`Triage AUROC = 0.9931`**). On Breast Cancer, `UMAP` ranks `#1` (`93.85%`, `ARI = 0.7682`) and induces clinically transparent cytology rules (`concave_points_worst >= 0.11 AND radius_worst >= 14.2`, `Prec = 0.953, F1 = 0.953`; Benign `Prec = 0.993, F1 = 0.940`), with unsupervised stability flagging misclassified biopsies at **`Triage AUROC = 0.8653–0.9256`** (`Hybrid` misclassified biopsies carry *negative* mean margin `-0.1327` vs. `+0.5713` for correct biopsies).
+3. **Neuroscience Proteomics with 1,396 Missing Assays**: `AutoLabeller (UMAP)` achieves `#1` Macro-F1 (`0.4665`) and `#1` Minority-F1 (`0.4128` vs. tuned Leiden `0.2848`) across all seven methods (`Triage AUROC = 0.6783`), while Global & Contrastive TreeSHAP rediscover canonical Down-syndrome trisomy and synaptic-plasticity proteins reported by Higuera et al. (`SOD1_N`, `DYRK1A_N`, `DSCR1_N`, `BRAF_N`, `pPKCG_N`, `CaNA_N`, `Tau_N`, `pERK_N`, `Ubiquitin_N`, `AcetylH3K9_N`).
+4. **Honest Negative Boundary on Cardiotocography**: All manifold/graph algorithms (`Leiden tuned-K = 0.0092`, `Direct Genie = 0.0318`, `AutoLabeller UMAP = 0.0591`) score low against the 3 clinician-graded risk states (`Normal / Suspect / Pathologic`). TreeSHAP and rule induction reveal *why* immediately: unsupervised manifold density separates physiological fetal movement (`fetal_movement >= 0.0045`, stability `0.853`)—an axis orthogonal to obstetric severity grading. Crucially, `Triage AUROC = 0.337` confirms an essential scientific boundary: **bootstrap stability quantifies geometric cluster coherence, not alignment with an external clinical label axis**, while `audit_rule_cliff` simultaneously warns that the `Normal` and `Pathologic` splits are not sharp cliffs (`cliff_ratio = 0.65–0.78`).
 
-Averaging across the three labeled biomedical cohorts (TCGA Pan-Cancer RNA-Seq, Mice Cortex Proteomics, and Breast Cancer Cytology; `Total warnings: 0`):
+---
 
-| Method | Mean ARI | Mean NMI | Mean 1-to-1 Accuracy | Mean Minority F1 | Mean Time (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **AutoLabeller (UMAP)** | **0.6691** | **0.7091** | **79.90%** | **0.8100** | 11.00 |
-| PCA(30) + SNN + Leiden (`tuned-K`) | 0.6112 | 0.6540 | 75.88% | 0.7282 | 0.18 |
-| **AutoLabeller (Hybrid)** | 0.6036 | 0.6331 | 77.28% | 0.7504 | 7.06 |
-| PCA(30) + K-Means (Z) | 0.5963 | 0.5937 | 73.54% | 0.7373 | 0.08 |
-| Direct Genie (Z) | 0.5793 | 0.6500 | 76.58% | 0.6880 | 0.23 |
-| AutoLabeller (PaCMAP C++) | 0.5191 | 0.6009 | 71.74% | 0.6102 | 6.17 |
-| PCA(30) + SNN + Leiden (`res=1.0`) | 0.4661 | 0.5900 | 59.89% | 0.6774 | 0.08 |
+### 3.5 Blind Unknown-$K$ Discovery: Stability-Weighted Silhouette (`SWS`) Auto-K (`benchmark_medical_autok.R`)
+
+To evaluate realistic discovery where true $K$ is unknown, we supply every AutoLabeller Auto-K run a single fixed, dataset-agnostic ceiling `k_max = 12` (`estimate_k = TRUE`, zero access to true $K$) and benchmark against three canonical non-Gagolewski unknown-$K$ paradigms—default **`PCA(30) + SNN + Leiden (res = 1.0)`**, **`PCA(30) + GMM / mclust (BIC, G = 2..12)`**, and **`PCA(30) + HDBSCAN (minPts = 10)`**—as well as AutoLabeller's opt-in Stage-1 **`HDBSCAN`** and **`Leiden`** cutters:
+
+| Dataset (`True K`) | `Leiden (res=1.0)` | `mclust (BIC)` | `HDBSCAN (minPts=10)` | **SWS (`UMAP+OOF`, Genie)** | **SWS (`Hybrid+OOF`, Genie)** | **SWS (`Hybrid + Stage1-HDBSCAN`)** | **SWS (`Hybrid + Stage1-Leiden`)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TCGA Pan-Cancer** (`5`) | `6` / `0.8878` / `0.9812` | `9` / `0.7156` / `0.7839` | **`5`** / `0.9760` / `0.9882` | `7` / `0.8384` / `0.9327` | **`5`** / `0.8554` / `0.9326` | **`5` / `0.9925` / `0.9979`** | **`5`** / `0.8356` / `0.9535` |
+| **Dermatology** (`6`) | `5` / `0.8275` / `0.7772` | `7` / `0.7374` / **`0.8149`** | `3` / `0.2400` / `0.4530` | `5` / `0.8629` / `0.7837` | `5` / `0.8413` / `0.7780` | `4` / `0.8150` / `0.5883` | **`5` / `0.8638`** / `0.7833` |
+| **Breast Cancer** (`2`) | `6` / `0.2965` / `0.6409` | `5` / `0.1094` / `0.5282` | `0` / `0.0000` / `0.3855` *(100% noise)* | **`2`** / `0.7483` / `0.9264` | **`2`** / `0.7239` / `0.9187` | **`2` / `0.7732` / `0.9345`** | `4` / `0.5240` / `0.8053` |
+| **Mice Proteomics** (`8`) | `9` / `0.2139` / **`0.4180`** | `9` / `0.1358` / `0.3798` | `2` / `0.0128` / `0.0908` | `4` / `0.2032` / `0.2227` | `5` / `0.1814` / `0.2933` | `7` / **`0.2462`** / `0.4040` | **`8`** / `0.2383` / `0.3850` |
+| **Cardiotocography** (`3`) | `12` / `0.0344` / `0.4151` | `12` / `0.0507` / `0.3658` | **`3` / `0.1596`** / `0.4067` | `5` / `-0.0036` / **`0.4303`** | `2` / `0.1324` / `0.3931` | **`3`** / `0.0536` / `0.3747` | **`3`** / `0.0682` / `0.3823` |
+| **Exact $K$ / Mean $\|\Delta K\|$** | `0/5` / `3.20` | `0/5` / `3.60` | `2/5` / `2.20` | `1/5` / `1.80` | `2/5` / `1.00` | **`3/5` / `0.60`** | **`3/5` / `0.60`** |
+| **Med ARI / Med AMI** | `0.2965` / `0.4132` | `0.1358` / `0.3181` | `0.1596` / `0.0957` | `0.7483` / `0.6540` | `0.7239` / `0.6227` | **`0.7732` / `0.6785`** | `0.5240` / `0.5044` |
+| **Med MF1 / Mean ARI** | `0.6409` / `0.4520` | `0.5282` / `0.3498` | `0.4067` / `0.2777` | **`0.7837`** / `0.5298` | `0.7780` / `0.5469` | `0.5883` / **`0.5761`** | `0.7833` / `0.5060` |
+
+**Takeaways**:
+- **Outperforming all three classical unknown-$K$ paradigms (`Leiden`, `mclust` BIC, standalone `HDBSCAN`)**: `mclust` BIC systematically over-splits non-Gaussian biological modes (`0/5` exact $K$, `Mean |ΔK| = 3.60`, `Med ARI = 0.1358`), standalone `PCA + HDBSCAN` excels on well-separated bulk RNA-seq (`TCGA 5/5, ARI = 0.9760`) but collapses on overlapping 30D clinical manifolds (`Breast Cancer K = 0` with `100%` noise, `Mice K = 2/8, ARI = 0.0128`), and `Leiden (res = 1.0)` over-fragments (`0/5` exact $K$, `Mean |ΔK| = 3.20`, `Med ARI = 0.2965`). By contrast, default **`SWS Auto-K (Hybrid + OOF, Genie)`** cuts `Mean |ΔK|` to **`1.00`** (`Exact K = 2/5`, `Med ARI = 0.7239`, `Mean ARI = 0.5469`), and **`SWS Auto-K (UMAP + OOF, Genie)`** achieves **`Med Macro-F1 = 0.7837`** and `Med ARI = 0.7483`.
+- **Breakthrough synergy of `Stage1-HDBSCAN` + Proposition 1 + `SWS` Auto-$K$**: Moving HDBSCAN from raw 30D PCA *inside* AutoLabeller's $d$-dimensional manifold replicates turns its noise output from a failure mode into an automatic boundary denoiser (`~16.4%` ambiguous bridge points mapped cleanly to MCA zero via Proposition 1). **`Hybrid + Stage1-HDBSCAN`** achieves **`Exact K = 3/5`** (`TCGA 5/5` at **`0.9925` ARI / `0.9979` MF1**, `Breast Cancer 2/2` at **`0.7732` ARI / `0.9345` MF1**, `CTG 3/3`), **`Mean |ΔK| = 0.60`** (`5.3×` lower than `Leiden`, `6.0×` lower than `mclust`), **`Med ARI = 0.7732`**, **`Med AMI = 0.6785`**, and **`Mean ARI = 0.5761`** (`+0.298` over standalone HDBSCAN).
+- **Linear-time non-Gagolewski Stage-1 option (`Stage1-Leiden`)**: **`Hybrid + Stage1-Leiden`** matches **`Exact K = 3/5`** and **`Mean |ΔK| = 0.60`**—recovering **exact `K = 8/8` on Mice Proteomics** (`0.2383` ARI, `0.4307` AMI) and **`K = 5/6` on Dermatology** (`0.8638` ARI, `MinF1 = 1.000`, `Med MF1 = 0.7833`)—while retaining strict $O(N \cdot k)$ time and RAM scaling for datasets beyond `dbscan::hdbscan`'s $O(N^2)$ Prim MST regime.
+- **Value of `oof_refine` and `Lumbermark` Auto-$K$ ablation**: Removing `oof_refine` from `Hybrid (Genie)` degrades `Mean |ΔK|` from `1.00` to `2.40` and `Med ARI` from `0.7239` to `0.2116` (`Breast Cancer K = 8 -> 2`, `Exact K = 1/5`, `Mean ARI = 0.4056`). Similarly, repeating blind `SWS + OOF` with `cutter = "lumbermark"` rescues `Lumbermark` from Fixed-$K$ outlier peeling—lifting `Hybrid + Lumbermark` from Fixed-$K$ `Med ARI 0.0787` to **`0.6164`** (`Exact K = 1/5`, `Mean |ΔK| = 1.60`, `Med MF1 = 0.7813`, `Mean ARI = 0.5291`, still beating `Leiden res = 1.0`, `mclust`, and standalone `HDBSCAN`), while confirming `Genie`, `Stage1-HDBSCAN`, and `Stage1-Leiden` lead under Auto-$K$ on dense clinical tables.
 
 On ecological mixed-unit morphology (**`PalmerPenguins`**, $N=344, P=4$ in millimeters vs. grams with real `NA`s; Appendix A.4), `AutoLabeller-Zoom` similarly achieved **`0.9387` ARI** (`0.9394` MinF1) at `iter = 20` without manual unit scaling.
 
@@ -208,42 +322,56 @@ On ecological mixed-unit morphology (**`PalmerPenguins`**, $N=344, P=4$ in milli
 
 ## 4. Discussion, Broader Feasibility & Limitations
 
-### 4.1 Role as an Aid to Biological Research
-AutoLabeller is designed not merely as another clusterer, but as a **hypothesis-generation and verification pipeline** for experimental and computational biologists:
-- **Zero-Python accessibility in R**: Native C++ `uwot`, `pacmap_core.cpp`, `rnndescent`, `RSpectra`, `deadwood`, and `xgboost` eliminate `reticulate`/conda maintenance across dense tables and `>98%` sparse `dgCMatrix` scRNA-seq matrices.
-- **Built-in falsifiability and triage**: Combining `oof_refine` (pruning unexplainable tears) with `compute_cluster_stability` (separating discrete lineages from T-cell continuums and flagging misclassified breast biopsies at `3.16x` lower margins) gives researchers an objective check against over-clustering.
-- **From clusters to testable wet-lab panels**: Contrastive Sibling TreeSHAP and `0.17s` depth-2 rule induction translate high-dimensional embeddings directly into 1–2 gene or protein gating rules (`PF4 >= 4.57`, `FCER1A >= 0.815 AND CST3 >= 2.09`, `GNLY >= 2.47 AND CD3D < 2.61`, `concave_points_worst >= 0.11 AND radius_worst >= 14.2`).
+### 4.1 Role as an Aid to Quantitative Biological & Clinical Research
+AutoLabeller is designed as an **end-to-end hypothesis-generation and falsification pipeline**:
+- **Zero-Python accessibility in R**: Native C++17 `manifold_bridge.cpp`, `pacmap_core.cpp`, `uwot`, `rnndescent`, `RSpectra`, `deadwood`, and `xgboost` integrate directly with `Seurat` (`autolabeller_seurat()`) and `SingleCellExperiment` (`autolabeller_sce()`), plus interactive offline HTML exploration (`autolabeller_report()`).
+- **Built-in falsifiability and clinical triage**: Combining `SWS Auto-K`, `compute_cluster_stability` (`Triage AUROC = 0.869–1.000` on aligned cohorts), `oof_refine`, and `audit_rule_cliff` warns researchers against over-clustering, separates discrete lineages from continuous transitions, and flags non-cliff splits (`Cardiotocography`, overlapping dermatoses).
+- **Actionable experimental panels**: Contrastive Sibling TreeSHAP and depth-2 cliff-audited gates translate high-dimensional manifolds into testable 1–2 feature wet-lab or pathology rules (`PF4 >= 4.57`, `GNLY >= 2.47 AND CD3D < 2.61`, `band_like_infiltrate >= 2 AND vacuolisation_basal_layer >= 1`).
 
 ### 4.2 Broader Cross-Domain Feasibility
-Although motivated here by biological discovery, the underlying $O(N \cdot \text{iter} \cdot c)$ consensus scaling (Appendix A.1: $31.29\text{ GiB}$ at $N = 20\text{M}$ vs $\approx 3.2\text{ PB}$ for $N \times N$ dissimilarity) and class-balanced rule induction make AutoLabeller directly feasible in non-biological domains requiring interpretable rare-regime discovery—including **industrial and aerospace telemetry fault diagnosis** (Appendix A.4), **automated rule discovery for anomaly and fraud/risk detection**, **large-scale behavioral segmentation**, and **astronomical or materials catalog discovery**.
+Although motivated by biological discovery, the $O(N \cdot B \cdot c)$ consensus scaling (Appendix A.1: $31.29\text{ GiB}$ at $N = 20\text{M}$ vs. $\approx 3.2\text{ PB}$ for $N \times N$ matrices), exact 1D Fisher categorical subset splits, and cliff-audited rule induction make AutoLabeller directly feasible in non-biological domains requiring interpretable rare-regime discovery—including **industrial and aerospace telemetry fault diagnosis** (Appendix A.4), **automated rule discovery for anomaly and fraud/risk detection**, **large-scale behavioral segmentation**, and **astronomical or materials catalog discovery**.
 
-### 4.3 Limitations & Guidance
-1. **Compute trade-off**: Running `iter = 12–25` manifold embeddings is slower than a single `PCA + SNN + Leiden` pass (`11s` vs `0.2s` on $N \approx 1{,}000$). When rapid interactive exploration on clean, well-scaled low-D data is the primary goal and resolution tuning is acceptable, `PCA + SNN + Leiden` remains faster.
-2. **Mode & embedder selection**: Use `AutoLabeller (UMAP)` or `AutoLabeller-Flat` on balanced high-D transcriptomic/image manifolds (`TCGA`, `BreastCancer`, `MNIST`); use `Lumbermark` + `MCA` + `Hybrid` on sparse single-cell data with `<1%` rare populations (`PBMC 3k`) or extreme imbalance (`sipu/unbalance`); and use pure-C++ `PaCMAP` when smooth interlocking topology or global geometry dominates (`fcps/chainlink`, `Mice_Proteomics`, Appendix A.3).
+### 4.3 Limitations & Practical Guidance
+1. **Compute trade-off**: Running `iter = 20–25` stochastic manifold embeddings is slower than a single `PCA + SNN + Leiden` pass (`7–14s` vs. `0.1–0.3s` on $N \approx 1{,}000$). For rapid interactive exploration when resolution tuning is acceptable, `PCA + SNN + Leiden` remains faster; AutoLabeller shines when reproducibility, Auto-$K$, uncertainty triage, and biomarker rules justify seconds of compute.
+2. **Geometric vs. external-label alignment**: As `Cardiotocography` demonstrates, unsupervised clustering recovers *intrinsic geometric modes*, which may be orthogonal to an external clinical risk grading. In such settings, high bootstrap stability reflects geometric coherence rather than label accuracy; checking induced TreeSHAP drivers and `is_sharp_cliff` flags immediately exposes the mismatch.
+3. **Mode, embedder & cutter selection**: Use `AutoLabeller (UMAP, cutter = "genie")` as the strong default for fixed-$K$ discovery across dense clinical/omics tables (`#1` across all 9 methods: ARI `Mean Rank 1.8`, AMI `2.2`, Macro-F1 `1.8`, Min-F1 `3.8`); use `AutoLabeller (Hybrid)` with **`cutter = "hdbscan"`** (for $N \le 10{,}000$; `Exact K = 3/5`, `Mean |ΔK| = 0.60`, `Med ARI = 0.7732`) or **$O(N \cdot k)$ `cutter = "leiden"`** (or default `"genie"`) for blind `SWS Auto-K`; use sparse `Hybrid + cutter = "lumbermark"` for `< 1%` rare populations (`PBMC 3k`) or extreme 20:1 imbalance (`sipu/unbalance`); and use pure-C++ `PaCMAP` when smooth interlocking topology dominates (`fcps/chainlink`, Appendix A.3).
 
 ---
 
 ## 5. Software Availability & Reproducibility
 
-All source code and zero-warning benchmark scripts are self-contained, zero-Python R/C++ files:
-- Core engine, stability, SHAP, and rule induction: [Consensus_with_UMAP_v2.R](file:///Users/tano/git/AutoLabeller/Consensus_with_UMAP_v2.R), [Consensus_with_UMAP_sod.R](file:///Users/tano/git/AutoLabeller/Consensus_with_UMAP_sod.R)
-- Pure-C++ PaCMAP & Self-Tuning Lazy Diffusion embedders: [pacmap_core.cpp](file:///Users/tano/git/AutoLabeller/pacmap_core.cpp), [embedders_native.R](file:///Users/tano/git/AutoLabeller/embedders_native.R)
-- Biological benchmarks (Main Section 3): [benchmark_pbmc3k.R](file:///Users/tano/git/AutoLabeller/benchmark_pbmc3k.R), [benchmark_biology_suite.R](file:///Users/tano/git/AutoLabeller/benchmark_biology_suite.R)
-- Scalability & non-biological benchmarks (Appendix A): [benchmark_mnist_60k.R](file:///Users/tano/git/AutoLabeller/benchmark_mnist_60k.R), [benchmark_mnist_60k_autok.R](file:///Users/tano/git/AutoLabeller/benchmark_mnist_60k_autok.R), [benchmark_gagolewski_leiden.R](file:///Users/tano/git/AutoLabeller/benchmark_gagolewski_leiden.R), [benchmark_embedders.R](file:///Users/tano/git/AutoLabeller/benchmark_embedders.R), [benchmark_external.R](file:///Users/tano/git/AutoLabeller/benchmark_external.R), [benchmark_iteration_progress.R](file:///Users/tano/git/AutoLabeller/benchmark_iteration_progress.R)
+`AutoLabeller v0.2.2` is archived on Zenodo ([10.5281/zenodo.25393517](https://doi.org/10.5281/zenodo.25393517)) and openly available as an installable zero-Python R/C++17 package at `https://github.com/tanopereira/AutoLabeller` (and R-universe `https://tanopereira.r-universe.dev`):
+- **Core R/C++17 package**: [R/api.R](file:///Users/tano/git/AutoLabeller/R/api.R), [R/core.R](file:///Users/tano/git/AutoLabeller/R/core.R), [R/embedders.R](file:///Users/tano/git/AutoLabeller/R/embedders.R), [R/bio_adapters.R](file:///Users/tano/git/AutoLabeller/R/bio_adapters.R), [R/visualize.R](file:///Users/tano/git/AutoLabeller/R/visualize.R), [src/pacmap_core.cpp](file:///Users/tano/git/AutoLabeller/src/pacmap_core.cpp), [src/manifold_bridge.cpp](file:///Users/tano/git/AutoLabeller/src/manifold_bridge.cpp)
+- **Biomedical benchmarks (Section 3)**: [benchmark_pbmc3k.R](file:///Users/tano/git/AutoLabeller/benchmark_pbmc3k.R), [benchmark_medical_expanded.R](file:///Users/tano/git/AutoLabeller/benchmark_medical_expanded.R), [benchmark_medical_autok.R](file:///Users/tano/git/AutoLabeller/benchmark_medical_autok.R)
+- **Scalability & non-biological benchmarks (Appendix A)**: [benchmark_mnist_60k.R](file:///Users/tano/git/AutoLabeller/benchmark_mnist_60k.R), [benchmark_mnist_60k_autok.R](file:///Users/tano/git/AutoLabeller/benchmark_mnist_60k_autok.R), [benchmark_gagolewski_leiden.R](file:///Users/tano/git/AutoLabeller/benchmark_gagolewski_leiden.R), [benchmark_embedders.R](file:///Users/tano/git/AutoLabeller/benchmark_embedders.R), [benchmark_external.R](file:///Users/tano/git/AutoLabeller/benchmark_external.R), [benchmark_iteration_progress.R](file:///Users/tano/git/AutoLabeller/benchmark_iteration_progress.R)
 
 ---
 
 ## References
 
+- Ayres-de-Campos, D., Bernardes, J., Garrido, A., Marques-de-Sá, J., & Pereira-Leite, L. (2000). *SisPorto 2.0: a program for automated analysis of cardiotocograms*. Journal of Maternal-Fetal Medicine, 9(5), 311–318 (UCI #193).
+- Campello, R. J. G. B., Moulavi, D., & Sander, J. (2013). *Density-based clustering based on hierarchical density estimates*. In *PAKDD 2013*, Lecture Notes in Computer Science, 7819, 160–172.
+- Coifman, R. R., & Lafon, S. (2006). *Diffusion maps*. Applied and Computational Harmonic Analysis, 21(1), 5–30.
+- Demšar, J. (2006). *Statistical comparisons of classifiers over multiple data sets*. Journal of Machine Learning Research, 7, 1–30.
 - Gagolewski, M. (2021). *genieclust: Fast and robust hierarchical clustering*. SoftwareX, 15, 100722.
 - Gagolewski, M. (2022). *A framework for benchmarking clustering algorithms*. SoftwareX, 20, 101270 (`clustering-data-v1` v1.2.0).
-- Higuera, C., Gardiner, K. J., & Cios, K. J. (2015). *Self-organizing feature maps identify proteins critical to learning in a mouse model of Down syndrome*. PLOS ONE, 10(6), e0129126.
+- Gagolewski, M. (2026a). *lumbermark: Resistant Clustering via Chopping Up Mutual Reachability Minimum Spanning Trees*. R package version 0.9.1. `doi:10.32614/CRAN.package.lumbermark`.
+- Gagolewski, M. (2026b). *deadwood: Outlier Detection via Pruning Mutual Reachability Minimum Spanning Trees*. R package version 0.9.2. `doi:10.32614/CRAN.package.deadwood`.
+- Güvenir, H. A., Demiröz, G., & İlter, N. (1998). *Learning differential diagnosis of erythemato-squamous diseases using voting feature intervals*. Artificial Intelligence in Medicine, 13(3), 147–165 (UCI #33).
+- Hahsler, M., Piekenbrock, M., & Doran, D. (2019). *dbscan: Fast density-based clustering with R*. Journal of Statistical Software, 91(1), 1–30. `doi:10.18637/jss.v091.i01`.
+- Heidarian, A., & Dinneen, M. J. (2016). *A hybrid geometric approach for measuring similarity level among documents and document clustering*. In *IEEE Second International Conference on Big Data Computing Service and Applications (BigDataService)* (pp. 142–151).
+- Higuera, C., Gardiner, K. J., & Cios, K. J. (2015). *Self-organizing feature maps identify proteins critical to learning in a mouse model of Down syndrome*. PLOS ONE, 10(6), e0129126 (UCI #342).
 - Lundberg, S. M., et al. (2020). *From local explanations to global understanding with explainable AI for trees*. Nature Machine Intelligence, 2(1), 56–67.
 - McInnes, L., Healy, J., & Melville, J. (2018). *UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction*. arXiv:1802.03426.
+- Rousseeuw, P. J. (1987). *Silhouettes: a graphical aid to the interpretation and validation of cluster analysis*. Journal of Computational and Applied Mathematics, 20, 53–65.
+- Scrucca, L., Fraley, C., Murphy, T. B., & Raftery, A. E. (2023). *Model-Based Clustering, Classification, and Density Estimation Using mclust in R*. Chapman and Hall/CRC. `doi:10.1201/9781003277965`.
 - Traag, V. A., Waltman, L., & van Eck, N. J. (2019). *From Louvain to Leiden: guaranteeing well-connected communities*. Scientific Reports, 9, 5233.
+- Vinh, N. X., Epps, J., & Bailey, J. (2010). *Information theoretic measures for clusterings comparison: Variants, properties, normalization and correction for chance*. Journal of Machine Learning Research, 11, 2837–2854.
 - Wang, Y., Huang, H., Rudin, C., & Shaposhnik, Y. (2021). *Understanding how dimension reduction tools work: An empirical approach to deciphering t-SNE, UMAP, TriMap, and PaCMAP for data visualization*. Journal of Machine Learning Research, 22(201), 1–73.
+- Ward, J. H., Jr. (1963). *Hierarchical grouping to optimize an objective function*. Journal of the American Statistical Association, 58(301), 236–244.
 - Weinstein, J. N., et al. (2013). *The Cancer Genome Atlas Pan-Cancer analysis project*. Nature Genetics, 45(10), 1113–1120 (UCI #401).
-- 10x Genomics (2016). *3k PBMCs from a Healthy Donor*. Public single-cell dataset.
+- Zelnik-Manor, L., & Perona, P. (2004). *Self-tuning spectral clustering*. Advances in Neural Information Processing Systems, 17, 1601–1608.
+- 10x Genomics (2016). *3k PBMCs from a Healthy Donor*. Public single-cell transcriptomics dataset.
 
 ---
 
@@ -295,9 +423,9 @@ Evaluated in [benchmark_gagolewski_leiden.R](file:///Users/tano/git/AutoLabeller
 | `uci/wdbc` (`569, 30, 2`) | 0.6707 | 0.4302 | 0.0097 | 0.3030 (`K=6`) | **0.7008** (`K=2`) | 0.4059 | -0.0321 |
 | `uci/statlog` (`2310, 18, 7`) | **0.4639** | 0.4386 | 0.0010 | 0.4368 (`K=19`) | 0.3246 (`K=7`) | 0.3200 | 0.2677 (`MinF1=0.531`) |
 | `Nested_Micro` (`1000, 18, 5`) | 0.0240 | 0.0948 | -0.0060 | 0.0340 (`K=6`) | 0.0377 (`K=6`) | 0.4667 | **0.9033** |
-| **Overall Mean ARI (7 sets)** | 0.3985 | 0.6126 | 0.4292 | 0.2711 | **0.6452** | 0.5803 | 0.5506 (`MinF1=0.711`) |
+| **Median ARI / Mean ARI (7 sets)** | `0.4639` / `0.3985` | `0.6164` / `0.6126` | `0.0097` / `0.4292` | `0.2582` / `0.2711` | **`0.7008`** / **`0.6452`** | `0.4990` / `0.5803` | `0.6233` / `0.5506` (`MinF1=0.711`) |
 
-`PCA + SNN + Leiden (tuned-K)` leads on clean low-D manifolds (`0.8634` Low-D mean ARI), whereas `Leiden (res = 1.0)` over-fragments every benchmark (`0.2711` ARI), `AutoLabeller-Zoom` solves 20:1 imbalanced `sipu/unbalance` (`0.9999` vs tuned Leiden `0.6067`) and nuisance-dominated `Nested_Micro` (`0.9033` vs tuned Leiden `0.0377`), and ensemble consensus rescues Direct Lumbermark on noisy `other/hdbscan` (`0.0000 -> 0.6233`).
+`PCA + SNN + Leiden (tuned-K)` leads on clean low-D manifolds, whereas `Leiden (res = 1.0)` over-fragments every benchmark (`0.2582` Median ARI), `AutoLabeller-Zoom` solves 20:1 imbalanced `sipu/unbalance` (`0.9999` vs. tuned Leiden `0.6067`) and nuisance-dominated `Nested_Micro` (`0.9033` vs. tuned Leiden `0.0377`), and ensemble consensus rescues Direct Lumbermark on noisy `other/hdbscan` (`0.0000 -> 0.6233`).
 
 ### A.3 Zero-Python Embedder Modularity Ablation (`UMAP` vs. Pure-C++ `PaCMAP` vs. `Diffusion` vs. `Hybrid`)
 
@@ -309,9 +437,9 @@ Holding the consensus engine, MST cutter, and `ceiling(log2(D))` projection fixe
 | `sipu/unbalance` (`6500, 2, 8`, non-rec.) | 0.0220 (`16.88s`) | **0.6136** (`10.56s`) | 0.0224 (`4.58s`) | 0.0233 (`10.88s`) |
 | `uci/wdbc` (`569, 30, 2`) | 0.3494 (`6.59s`) | **0.6714** (`1.85s`) | 0.4806 (`0.72s`) | 0.6495 (`3.17s`) |
 | `Nested_Micro` (`1000, 18, 5`) | 0.9156 (`7.90s`) | 0.9335 (`2.44s`) | 0.9356 (`0.98s`) | **0.9428** (`3.11s`) |
-| **4-Dataset Mean ARI (`Mean Time`)** | 0.4683 (`9.76s`) | **0.8046 (`4.17s`)** | 0.6096 (`1.82s`) | 0.6509 (`5.10s`) |
+| **Median ARI / Mean ARI (`Mean Time`)** | `0.4679` / `0.4683` (`9.76s`) | **`0.8025` / `0.8046`** (`4.17s`) | `0.7081` / `0.6096` (`1.82s`) | `0.8188` / `0.6509` (`5.10s`) |
 
-Pure-C++ `PaCMAP` resolves UMAP's interlocking-ring (`fcps/chainlink`: `1.0000`) and non-recursive ellipsoid (`uci/wdbc`: `0.6714`) weaknesses while running $2.3\times$ faster, and `Hybrid` reaches `#1` on `Nested_Micro` (`0.9428` ARI) and sparse PBMC 3k (`0.7440` Mean F1, Section 3.1).
+Pure-C++ `PaCMAP` resolves UMAP's interlocking-ring (`fcps/chainlink`: `1.0000`) and non-recursive ellipsoid (`uci/wdbc`: `0.6714`) weaknesses while running $2.3\times$ faster, and `Hybrid` reaches `#1` on `Nested_Micro` (`0.9428` ARI) and sparse PBMC 3k (`0.7440` Mean F1, Section 3.2).
 
 ### A.4 Spacecraft Telemetry, Heavy-Tailed Noise & Bootstrap Convergence (`iter = 1 -> 50`)
 

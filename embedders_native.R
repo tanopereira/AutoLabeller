@@ -255,15 +255,68 @@ diffusion_embed <- function(
   sweep(psi, 2L, col_sds, "/")
 }
 
+cut_embedding_hdbscan <- function(emb, min_pts = 8L, randomize = FALSE) {
+  if (!requireNamespace("dbscan", quietly = TRUE)) {
+    stop("Package 'dbscan' is required for cutter = 'hdbscan'. Install via install.packages('dbscan').")
+  }
+  n <- nrow(emb)
+  mp_base <- max(4L, min(as.integer(min_pts), as.integer(floor(n / 10L))))
+  mp <- if (isTRUE(randomize)) {
+    lo <- max(4L, mp_base - 3L)
+    hi <- min(20L, mp_base + 4L)
+    if (hi < lo) lo else max(4L, min(n - 2L, sample(seq.int(lo, hi), 1L)))
+  } else {
+    mp_base
+  }
+  cl <- as.integer(dbscan::hdbscan(emb, minPts = mp)$cluster)
+  if (length(unique(cl[cl > 0L])) < 2L && mp > 4L) {
+    cl <- as.integer(dbscan::hdbscan(emb, minPts = max(4L, mp %/% 2L))$cluster)
+  }
+  cl
+}
+
+cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = FALSE, n_threads = 4L) {
+  if (!requireNamespace("igraph", quietly = TRUE)) {
+    stop("Package 'igraph' is required for cutter = 'leiden'. Install via install.packages('igraph').")
+  }
+  n <- nrow(emb)
+  k_eff <- max(5L, min(as.integer(k_nn), n - 2L))
+  nn <- rnndescent::nnd_knn(emb, k = as.integer(k_eff + 1L), n_threads = as.integer(n_threads), verbose = FALSE)
+  i_idx <- c(seq_len(n), rep(seq_len(n), times = ncol(nn$idx)))
+  j_idx <- c(seq_len(n), as.vector(nn$idx))
+  B <- Matrix::sparseMatrix(i = i_idx, j = j_idx, x = 1.0, dims = c(n, n))
+  B@x[] <- 1.0
+  S <- Matrix::tcrossprod(B)
+  tril_S <- Matrix::summary(Matrix::tril(S, k = -1L))
+  kp <- which(tril_S$x >= 2.0)
+  if (length(kp) < n) kp <- which(tril_S$x >= 1.0)
+  sh <- tril_S$x[kp]
+  w <- sh / (2.0 * (k_eff + 1.0) - sh)
+
+  g <- igraph::make_empty_graph(n = n, directed = FALSE)
+  el <- as.vector(rbind(tril_S$i[kp], tril_S$j[kp]))
+  g <- igraph::add_edges(g, el, weight = w)
+  res_val <- if (isTRUE(randomize)) stats::runif(1L, 0.5, 1.5) else as.numeric(resolution)
+  as.integer(igraph::cluster_leiden(
+    g,
+    objective_function = "modularity",
+    weights = igraph::E(g)$weight,
+    resolution = res_val,
+    n_iterations = 5L
+  )$membership)
+}
+
 #' Create a Multi-Embedder AutoLabeller V2 Spec (UMAP, PaCMAP, Diffusion, or Hybrid)
 #' @export
 embedder_spec_v2 <- function(
   k = 10L,
   embedder = c("pacmap", "diffusion", "hybrid", "umap"),
-  cutter = c("genie", "lumbermark"),
+  cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
   gini = 0.3,
   min_cluster_size = 3L,
   min_cluster_factor = 0.015,
+  min_pts = 8L,
+  leiden_resolution = 1.0,
   n_neighbors = 15L,
   metric = "euclidean",
   randomize = TRUE,
@@ -275,6 +328,12 @@ embedder_spec_v2 <- function(
 ) {
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
+  if (cutter == "hdbscan" && !requireNamespace("dbscan", quietly = TRUE)) {
+    stop("Package 'dbscan' is required for cutter = 'hdbscan'. Install via install.packages('dbscan').")
+  }
+  if (cutter == "leiden" && !requireNamespace("igraph", quietly = TRUE)) {
+    stop("Package 'igraph' is required for cutter = 'leiden'. Install via install.packages('igraph').")
+  }
   base_cls <- if (cutter == "lumbermark") "lumbermark_spec_v2" else "clustering_spec_v2"
 
   structure(
@@ -285,6 +344,8 @@ embedder_spec_v2 <- function(
       gini = gini,
       min_cluster_size = as.integer(min_cluster_size),
       min_cluster_factor = min_cluster_factor,
+      min_pts = as.integer(min_pts),
+      leiden_resolution = as.numeric(leiden_resolution),
       n_neighbors = as.integer(n_neighbors),
       metric = metric,
       randomize = randomize,
@@ -320,8 +381,16 @@ fit_clusters.embedder_spec_v2 <- function(spec, df, ...) {
   }
   nn <- max(2L, min(nn, n - 2L))
 
+  is_nonneg <- if (inherits(dfs, "sparseMatrix")) {
+    length(dfs@x) == 0L || all(dfs@x >= 0)
+  } else {
+    all(dfs >= 0, na.rm = TRUE)
+  }
+  met_pool <- if (is_nonneg) c("euclidean", "manhattan", "cosine", "tsss") else c("euclidean", "manhattan", "cosine")
   met <- if (isTRUE(spec$randomize)) {
-    sample(c("euclidean", "manhattan", "cosine", "tsss"), 1L)
+    sample(met_pool, 1L)
+  } else if (identical(spec$metric, "tsss") && !is_nonneg) {
+    "cosine"
   } else {
     spec$metric
   }
@@ -374,13 +443,29 @@ fit_clusters.embedder_spec_v2 <- function(spec, df, ...) {
     )
   }
 
-  clus <- cluster_embedding(
-    spec,
-    emb,
-    k = spec$k,
-    estimate_k = isTRUE(spec$estimate_k),
-    randomize = isTRUE(spec$randomize)
-  )
+  clus <- if (identical(spec$cutter, "hdbscan")) {
+    cut_embedding_hdbscan(
+      emb,
+      min_pts = if (!is.null(spec$min_pts)) spec$min_pts else 8L,
+      randomize = isTRUE(spec$randomize)
+    )
+  } else if (identical(spec$cutter, "leiden")) {
+    cut_embedding_leiden(
+      emb,
+      k_nn = min(nn, 15L),
+      resolution = if (!is.null(spec$leiden_resolution)) spec$leiden_resolution else 1.0,
+      randomize = isTRUE(spec$randomize),
+      n_threads = th
+    )
+  } else {
+    cluster_embedding(
+      spec,
+      emb,
+      k = spec$k,
+      estimate_k = isTRUE(spec$estimate_k),
+      randomize = isTRUE(spec$randomize)
+    )
+  }
   format_cluster_labels_v2(clus)
 }
 
