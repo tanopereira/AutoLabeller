@@ -1,10 +1,11 @@
 #!/usr/bin/env Rscript
-# Benchmark: Zero-Python Embedder Modularity Inside AutoLabeller
+# Benchmark: Zero-Python Embedder Modularity Inside AutoLabeller v0.2.2
 # Compares UMAP (uwot), Pure-C++ PaCMAP (Rcpp + rnndescent), Self-Tuning Diffusion Maps (RSpectra),
 # and Hybrid Multi-Embedder Consensus (UMAP + PaCMAP + Diffusion) across 4 tabular/geometric sets
-# plus 10x Genomics PBMC 3k sparse dgCMatrix (strict zero-warning enforcement).
+# plus optional 10x Genomics PBMC 3k sparse dgCMatrix (strict zero-warning enforcement).
 
 suppressPackageStartupMessages({
+  library(AutoLabeller)
   library(Matrix)
   library(rnndescent)
   library(RSpectra)
@@ -14,9 +15,6 @@ suppressPackageStartupMessages({
   library(lumbermark)
   library(xgboost)
 })
-
-source("Consensus_with_UMAP_v2.R")
-source("embedders_native.R")
 
 warnings_seen <- character(0)
 
@@ -64,31 +62,6 @@ make_nested_micro <- function(seed = 2026L) {
   list(X = df, y_true = y)
 }
 
-load_pbmc3k_hvg <- function() {
-  url_tar <- "https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz"
-  tf <- tempfile(fileext = ".tar.gz")
-  exdir <- tempfile(pattern = "pbmc3k_emb_")
-  dir.create(exdir, recursive = TRUE)
-  on.exit(unlink(tf), add = TRUE)
-  on.exit(unlink(exdir, recursive = TRUE), add = TRUE)
-  utils::download.file(url_tar, destfile = tf, mode = "wb", quiet = TRUE)
-  utils::untar(tf, exdir = exdir)
-  base_dir <- file.path(exdir, "filtered_gene_bc_matrices", "hg19")
-  M <- Matrix::readMM(file.path(base_dir, "matrix.mtx"))
-  con_g <- file(file.path(base_dir, "genes.tsv"), open = "rt")
-  on.exit(close(con_g), add = TRUE)
-  gene_sym <- vapply(strsplit(readLines(con_g, warn = FALSE), "\t", fixed = TRUE), `[`, character(1L), 2L)
-  X_cg <- methods::as(Matrix::t(M), "CsparseMatrix")
-  colnames(X_cg) <- make.unique(gene_sym)
-
-  n_genes <- Matrix::rowSums(X_cg > 0)
-  mt_cols <- grep("^MT-", colnames(X_cg))
-  pct_mt <- 100.0 * Matrix::rowSums(X_cg[, mt_cols, drop = FALSE]) / pmax(1.0, Matrix::rowSums(X_cg))
-  X_qc <- X_cg[(n_genes >= 200L) & (n_genes <= 2500L) & (pct_mt < 5.0), , drop = FALSE]
-  canon <- c("CD3D", "IL7R", "CCR7", "S100A4", "CD8A", "MS4A1", "CD79A", "CD14", "LYZ", "S100A9", "FCGR3A", "MS4A7", "GNLY", "NKG7", "FCER1A", "CST3", "PPBP", "PF4")
-  select_hvg_sparse(X_qc, n_top = 2000L, scale_factor = 10000, keep_features = canon)
-}
-
 compute_ari <- function(y_true, y_pred) {
   tab <- table(y_true, y_pred)
   n <- sum(tab)
@@ -111,146 +84,105 @@ compute_nmi <- function(y_true, y_pred) {
   if (den < 1e-12) 0.0 else max(0.0, min(1.0, mi / den))
 }
 
-best_cluster_f1 <- function(mask_true, y_pred) {
-  n_pos <- sum(mask_true)
-  if (n_pos == 0L) return(0.0)
-  best <- 0.0
-  for (cl in unique(y_pred)) {
-    is_c <- (y_pred == cl)
-    tp <- sum(mask_true & is_c)
-    if (tp > 0L) {
-      f1 <- (2.0 * tp) / (n_pos + sum(is_c))
-      if (f1 > best) best <- f1
-    }
-  }
-  best
-}
+embedders <- c("umap", "pacmap", "diffusion", "hybrid")
 
-# -----------------------------------------------------------------------------
-# 2. Guarded Unit Checks + 5-Dataset Embedder Comparison
-# -----------------------------------------------------------------------------
+ds_specs <- list(
+  chainlink = list(name = "fcps/chainlink", loader = function() load_gagolewski("fcps", "chainlink"), cutter = "genie",      scale = "none"),
+  unbalance = list(name = "sipu/unbalance", loader = function() load_gagolewski("sipu", "unbalance"), cutter = "lumbermark", scale = "none"),
+  wdbc      = list(name = "uci/wdbc",       loader = function() load_gagolewski("uci", "wdbc"),       cutter = "genie",      scale = "robust"),
+  nested    = list(name = "Nested_Micro",   loader = function() make_nested_micro(2026L),             cutter = "lumbermark", scale = "robust_bimodal")
+)
 
-withCallingHandlers({
-  cat("=== Unit Check: Direct PaCMAP & Diffusion Maps in ceiling(log2(D)) Space ===\n")
-  set.seed(42L)
-  iris_m <- as.matrix(iris[, 1:4])
-  e_pm <- pacmap_embed(iris_m, n_components = 3L, n_neighbors = 10L, seed = 42L)
-  e_df <- diffusion_embed(iris_m, n_components = 3L, n_neighbors = 15L)
-  stopifnot(nrow(e_pm) == 150L, ncol(e_pm) == 3L, all(is.finite(e_pm)))
-  stopifnot(nrow(e_df) == 150L, ncol(e_df) == 3L, all(is.finite(e_df)))
-  cat("PASS: Pure-C++ PaCMAP and RSpectra Diffusion Maps verified (0 Python)\n\n")
-
-  embedders <- c("umap", "pacmap", "diffusion", "hybrid")
-
-  # Part A: 4 Tabular / Geometric Datasets
-  ds_specs <- list(
-    list(name = "fcps/chainlink", loader = function() load_gagolewski("fcps", "chainlink"), cutter = "genie", scale = "none"),
-    list(name = "sipu/unbalance", loader = function() load_gagolewski("sipu", "unbalance"), cutter = "lumbermark", scale = "none"),
-    list(name = "uci/wdbc",       loader = function() load_gagolewski("uci", "wdbc"),       cutter = "genie", scale = "robust"),
-    list(name = "Nested_Micro",   loader = function() make_nested_micro(2026L),             cutter = "lumbermark", scale = "robust_bimodal")
-  )
-
-  tab_rows <- list()
-  for (sp in ds_specs) {
-    ds <- sp$loader()
-    df <- ds$X
-    y_true <- ds$y_true
-    mask <- which(y_true > 0L)
-    k_t <- length(unique(y_true[mask]))
-    cat(sprintf("=== Dataset: %s (N=%d, P=%d, K=%d | cutter=%s, scale=%s) ===\n",
-                sp$name, nrow(df), ncol(df), k_t, sp$cutter, sp$scale))
-
-    for (emb_name in embedders) {
-      set.seed(2026L)
-      t0 <- proc.time()[["elapsed"]]
-      es <- embedder_spec_v2(
-        k = k_t, embedder = emb_name, cutter = sp$cutter,
-        n_neighbors = 15L, randomize = TRUE, local_scale = sp$scale,
-        col_subsample = if (ncol(df) >= 10L) 0.85 else 1.0, mst_M = 2L
-      )
-      ens <- build_cluster_ensemble_v2(df, es, iter = 20L, show_progress = FALSE)
-      res <- resolve_consensus(ens, k_final = k_t, n_neighbors = 15L, method = "mca_umap", oof_refine = FALSE)
-      dt <- proc.time()[["elapsed"]] - t0
-
-      yp <- res$clusters$cluster
-      ari <- compute_ari(y_true[mask], yp[mask])
-      nmi <- compute_nmi(y_true[mask], yp[mask])
-      tab_rows[[length(tab_rows) + 1L]] <- data.frame(
-        Dataset = sp$name, Embedder = emb_name, ARI = round(ari, 4L),
-        NMI = round(nmi, 4L), Time_s = round(dt, 2L), stringsAsFactors = FALSE
-      )
-      cat(sprintf("  %-10s | ARI=%6.4f | NMI=%6.4f | %5.2fs\n", emb_name, ari, nmi, dt))
-      flush.console()
-    }
-  }
-
-  tab_df <- do.call(rbind, tab_rows)
-  cat("\n================ 4-DATASET MEAN EMBEDDER SUMMARY ================\n")
-  agg <- do.call(rbind, lapply(embedders, function(e) {
-    d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
-    data.frame(
-      Embedder = e,
-      Mean_ARI = round(mean(d$ARI), 4L),
-      Mean_NMI = round(mean(d$NMI), 4L),
-      Mean_Time_s = round(mean(d$Time_s), 2L),
-      stringsAsFactors = FALSE
-    )
-  }))
-  agg <- agg[order(-agg$Mean_ARI), , drop = FALSE]
-  print(agg, right = FALSE, row.names = FALSE)
-
-  # Part B: 10x Genomics PBMC 3k Sparse dgCMatrix
-  cat("\n=== Dataset: 10x Genomics PBMC 3k Sparse dgCMatrix (K=9, Lumbermark) ===\n")
-  X_hvg <- load_pbmc3k_hvg()
-  g_vec <- function(sym) as.numeric(X_hvg[, sym])
-  lineage_masks <- list(
-    B_cell        = (g_vec("MS4A1") > 1.0) & (g_vec("CD79A") > 1.0),
-    CD14_Mono     = (g_vec("CD14") > 1.0) & (g_vec("LYZ") > 2.5) & (g_vec("FCGR3A") < 1.0),
-    FCGR3A_Mono   = (g_vec("FCGR3A") > 1.5) & (g_vec("MS4A7") > 1.0),
-    NK_cell       = (g_vec("GNLY") > 2.0) & (g_vec("NKG7") > 2.0) & (g_vec("CD3D") == 0),
-    CD8_T         = (g_vec("CD3D") > 1.0) & (g_vec("CD8A") > 1.0),
-    CD4_T         = (g_vec("CD3D") > 1.0) & (g_vec("IL7R") > 1.0) & (g_vec("CD8A") == 0),
-    DC_rare       = (g_vec("FCER1A") > 1.0) & (g_vec("CST3") > 2.0),
-    Platelet_rare = (g_vec("PPBP") > 1.5) & (g_vec("PF4") > 1.0)
-  )
-
-  pbmc_rows <- list()
+run_one_embedder_ds <- function(sp) {
+  ds <- sp$loader()
+  df <- ds$X
+  y_true <- ds$y_true
+  mask <- which(y_true > 0L)
+  k_t <- length(unique(y_true[mask]))
+  cat(sprintf("=== Dataset: %s (N=%d, D=%d, K=%d | cutter=%s, scale=%s) ===\n",
+              sp$name, nrow(df), ncol(df), k_t, sp$cutter, sp$scale))
+  rows <- list()
   for (emb_name in embedders) {
     set.seed(2026L)
     t0 <- proc.time()[["elapsed"]]
     es <- embedder_spec_v2(
-      k = 9L, embedder = emb_name, cutter = "lumbermark",
-      min_cluster_size = 5L, min_cluster_factor = 0.003,
-      n_neighbors = 15L, randomize = TRUE, col_subsample = 0.85, mst_M = 2L
+      k = k_t, embedder = emb_name, cutter = sp$cutter,
+      n_neighbors = 15L, randomize = TRUE, local_scale = sp$scale,
+      col_subsample = if (ncol(df) >= 10L) 0.85 else 1.0, mst_M = 2L
     )
-    ens <- build_cluster_ensemble_v2(X_hvg, es, iter = 20L, show_progress = FALSE)
-    res <- resolve_consensus(ens, k_final = 9L, n_neighbors = 15L, method = "mca_umap", oof_refine = TRUE)
+    ens <- build_cluster_ensemble_v2(df, es, iter = 20L, show_progress = FALSE)
+    res <- resolve_consensus(ens, k_final = k_t, n_neighbors = 15L, method = "mca_umap", oof_refine = FALSE)
     dt <- proc.time()[["elapsed"]] - t0
 
     yp <- res$clusters$cluster
-    f1s <- vapply(lineage_masks, best_cluster_f1, numeric(1L), y_pred = yp)
-    pbmc_rows[[length(pbmc_rows) + 1L]] <- data.frame(
-      Embedder = emb_name,
-      Mean_F1 = round(mean(f1s), 4L),
-      Rare_F1 = round(mean(f1s[c("DC_rare", "Platelet_rare")]), 4L),
-      Platelet_F1 = round(f1s[["Platelet_rare"]], 4L),
-      DC_F1 = round(f1s[["DC_rare"]], 4L),
-      B_F1 = round(f1s[["B_cell"]], 4L),
-      NK_F1 = round(f1s[["NK_cell"]], 4L),
-      Time_s = round(dt, 2L),
-      stringsAsFactors = FALSE
+    ari <- compute_ari(y_true[mask], yp[mask])
+    nmi <- compute_nmi(y_true[mask], yp[mask])
+    rows[[length(rows) + 1L]] <- data.frame(
+      Dataset = sp$name, Embedder = emb_name, ARI = round(ari, 4L),
+      NMI = round(nmi, 4L), Time_s = round(dt, 2L), stringsAsFactors = FALSE
     )
-    cat(sprintf(
-      "  %-10s | MeanF1=%.4f | RareF1=%.4f (Plt=%.3f, DC=%.3f, B=%.3f, NK=%.3f) | %5.2fs\n",
-      emb_name, mean(f1s), mean(f1s[c("DC_rare", "Platelet_rare")]),
-      f1s[["Platelet_rare"]], f1s[["DC_rare"]], f1s[["B_cell"]], f1s[["NK_cell"]], dt
-    ))
+    cat(sprintf("  %-10s | ARI=%6.4f | NMI=%6.4f | %5.2fs\n", emb_name, ari, nmi, dt))
     flush.console()
   }
+  do.call(rbind, rows)
+}
 
-  cat("\n================ PBMC 3K EMBEDDER LEADERBOARD ================\n")
-  print(do.call(rbind, pbmc_rows), right = FALSE, row.names = FALSE)
+args <- commandArgs(trailingOnly = TRUE)
+get_arg <- function(flag, default = NULL) {
+  idx <- match(flag, args)
+  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
+}
+ds_key <- get_arg("--dataset", NULL)
+cache_dir <- get_arg("--cache-dir", ".")
+do_agg <- "--aggregate" %in% args
 
+withCallingHandlers({
+  if (!is.null(ds_key)) {
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    sp <- ds_specs[[tolower(ds_key)]]
+    if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
+    out <- run_one_embedder_ds(sp)
+    saveRDS(out, file.path(cache_dir, sprintf("a3_%s.rds", tolower(ds_key))))
+  } else if (do_agg) {
+    files <- file.path(cache_dir, sprintf("a3_%s.rds", names(ds_specs)))
+    tab_df <- do.call(rbind, lapply(files, readRDS))
+    cat("\n================ PER-DATASET EMBEDDER RESULTS ================\n")
+    print(tab_df, right = FALSE, row.names = FALSE)
+    cat("\n================ 4-DATASET EMBEDDER SUMMARY ================\n")
+    agg <- do.call(rbind, lapply(embedders, function(e) {
+      d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
+      data.frame(
+        Embedder = e,
+        Median_ARI = round(stats::median(d$ARI), 4L),
+        Mean_ARI = round(mean(d$ARI), 4L),
+        Mean_NMI = round(mean(d$NMI), 4L),
+        Mean_Time_s = round(mean(d$Time_s), 2L),
+        stringsAsFactors = FALSE
+      )
+    }))
+    agg <- agg[order(-agg$Median_ARI, -agg$Mean_ARI), , drop = FALSE]
+    print(agg, right = FALSE, row.names = FALSE)
+  } else {
+    set.seed(42L)
+    iris_m <- as.matrix(iris[, 1:4])
+    e_pm <- pacmap_embed(iris_m, n_components = 3L, n_neighbors = 10L, seed = 42L)
+    e_df <- diffusion_embed(iris_m, n_components = 3L, n_neighbors = 15L)
+    stopifnot(nrow(e_pm) == 150L, ncol(e_pm) == 3L, all(is.finite(e_pm)))
+    stopifnot(nrow(e_df) == 150L, ncol(e_df) == 3L, all(is.finite(e_df)))
+    tab_df <- do.call(rbind, lapply(ds_specs, run_one_embedder_ds))
+    agg <- do.call(rbind, lapply(embedders, function(e) {
+      d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
+      data.frame(
+        Embedder = e,
+        Median_ARI = round(stats::median(d$ARI), 4L),
+        Mean_ARI = round(mean(d$ARI), 4L),
+        Mean_NMI = round(mean(d$NMI), 4L),
+        Mean_Time_s = round(mean(d$Time_s), 2L),
+        stringsAsFactors = FALSE
+      )
+    }))
+    print(agg, right = FALSE, row.names = FALSE)
+  }
 }, warning = function(w) {
   msg <- conditionMessage(w)
   warnings_seen <<- c(warnings_seen, msg)

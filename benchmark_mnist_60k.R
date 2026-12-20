@@ -1,9 +1,11 @@
 #!/usr/bin/env Rscript
-# Benchmark: Full 60,000-Row MNIST (60,000 x 784, K = 10)
-# Head-to-head comparison of AutoLabeller (V1 & V2) vs. PCA+KMeans, PCA+Genie, and PCA+SNN+Leiden
-# Enforces strict zero-warning execution (no suppressWarnings, clean gzfile closing).
+# Benchmark: Full 60,000-Row MNIST (60,000 x 651 active pixels, K = 10) on AutoLabeller v0.2.2
+# Head-to-head comparison of AutoLabeller-Flat (One-Hot tsss & MCA + OOF) vs. PCA+KMeans, PCA+Genie, and PCA+SNN+Leiden.
+# Supports modular cached execution (--step <prep|baselines|ens_a|ens_b|resolve|aggregate> --cache-dir <dir>).
+# Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
+  library(AutoLabeller)
   library(Matrix)
   library(rnndescent)
   library(igraph)
@@ -13,14 +15,7 @@ suppressPackageStartupMessages({
   library(lumbermark)
 })
 
-source("Consensus_with_UMAP_sod.R")
-source("Consensus_with_UMAP_v2.R")
-
 warnings_seen <- character(0)
-
-# -----------------------------------------------------------------------------
-# 1. Evaluation Metrics & Safe Gzip Loader
-# -----------------------------------------------------------------------------
 
 read_gz_vec <- function(url_str, what_type) {
   tf <- tempfile(fileext = ".gz")
@@ -60,7 +55,6 @@ compute_nmi <- function(y_true, y_pred) {
   max(0.0, min(1.0, mi / denom))
 }
 
-# Exact 1-to-1 max-weight bipartite matching over R <= 10 true classes vs C clusters
 compute_accuracy_1to1 <- function(y_true, y_pred) {
   tab <- unclass(table(y_true, y_pred))
   R <- nrow(tab)
@@ -70,7 +64,6 @@ compute_accuracy_1to1 <- function(y_true, y_pred) {
   dp <- rep(-Inf, n_states)
   dp[1L] <- 0.0
   all_masks <- 0:(n_states - 1L)
-
   for (j in seq_len(C)) {
     next_dp <- dp
     for (r in seq_len(R)) {
@@ -79,9 +72,7 @@ compute_accuracy_1to1 <- function(y_true, y_pred) {
       cand <- dp[valid + 1L] + tab[r, j]
       dest <- valid + bit_r + 1L
       improve <- cand > next_dp[dest]
-      if (any(improve)) {
-        next_dp[dest[improve]] <- cand[improve]
-      }
+      if (any(improve)) next_dp[dest[improve]] <- cand[improve]
     }
     dp <- next_dp
   }
@@ -118,10 +109,6 @@ evaluate_mnist <- function(y_true, y_pred) {
   )
 }
 
-# -----------------------------------------------------------------------------
-# 2. Fast PCA & SNN+Leiden Helpers for 60K Rows
-# -----------------------------------------------------------------------------
-
 compute_pca50 <- function(X_mat, scale_cols = FALSE) {
   if (isTRUE(scale_cols)) {
     X_work <- scale(X_mat)
@@ -135,7 +122,8 @@ compute_pca50 <- function(X_mat, scale_cols = FALSE) {
 
 build_snn_graph <- function(Z, knn_k = 20L) {
   N <- nrow(Z)
-  nn <- rnndescent::nnd_knn(Z, k = as.integer(knn_k + 1L), n_threads = .default_threads, verbose = FALSE)
+  nth <- AutoLabeller:::.default_threads()
+  nn <- rnndescent::nnd_knn(Z, k = as.integer(knn_k + 1L), n_threads = nth, verbose = FALSE)
   i_idx <- c(seq_len(N), rep(seq_len(N), times = ncol(nn$idx)))
   j_idx <- c(seq_len(N), as.vector(nn$idx))
   B <- Matrix::sparseMatrix(i = i_idx, j = j_idx, x = 1.0, dims = c(N, N))
@@ -162,11 +150,7 @@ run_leiden_on_graph <- function(g, k_target = 10L, res_grid = NULL) {
       n_iterations = 5L
     )$membership)
   }
-
-  if (is.null(res_grid)) {
-    return(run_at(1.0))
-  }
-
+  if (is.null(res_grid)) return(run_at(1.0))
   best_memb <- NULL
   best_diff <- Inf
   best_dist1 <- Inf
@@ -184,12 +168,12 @@ run_leiden_on_graph <- function(g, k_target = 10L, res_grid = NULL) {
   best_memb
 }
 
-# -----------------------------------------------------------------------------
-# 3. Main Guarded Benchmark Execution
-# -----------------------------------------------------------------------------
-
-withCallingHandlers({
-  cat("Loading Gagolewski mnist/digits70k (taking canonical 60,000 train rows)...\n")
+load_or_prep_mnist60k <- function(cache_dir = NULL) {
+  if (!is.null(cache_dir)) {
+    f <- file.path(cache_dir, "mnist60k_data.rds")
+    if (file.exists(f)) return(readRDS(f))
+  }
+  cat("Loading Gagolewski mnist/digits70k (canonical 60,000 train rows)...\n")
   t_load <- proc.time()[["elapsed"]]
   X70 <- matrix(
     read_gz_vec("https://raw.githubusercontent.com/gagolews/clustering-data-v1/v1.2.0/mnist/digits70k.data.gz", double()),
@@ -197,37 +181,42 @@ withCallingHandlers({
     byrow = TRUE
   )
   y70 <- read_gz_vec("https://raw.githubusercontent.com/gagolews/clustering-data-v1/v1.2.0/mnist/digits70k.labels0.gz", integer())
-
   X60_raw <- X70[seq_len(60000L), , drop = FALSE]
   y60 <- y70[seq_len(60000L)]
-  rm(X70, y70)
-  gc(FALSE)
-
+  rm(X70, y70); gc(FALSE)
   keep_cols <- colSums(X60_raw != 0) >= 10L
   X60 <- X60_raw[, keep_cols, drop = FALSE]
-  rm(X60_raw)
-  gc(FALSE)
-
-  N <- nrow(X60)
-  P <- ncol(X60)
-  n_comp_feat <- max(2L, as.integer(ceiling(log2(max(2L, P)))))
-  cat(sprintf(
-    "Loaded MNIST-60K: N=%d, active P=%d (of 784), K=10, log2(P)->%dD in %.2fs\n",
-    N, P, n_comp_feat, proc.time()[["elapsed"]] - t_load
-  ))
-
-  # Memory scaling calculation: 60K vs 20M
-  for (n_scale in c(60000, 20000000)) {
-    dissim_gb <- (as.numeric(n_scale)^2 * 8) / (1024^3)
-    ens_tbl_gb <- (as.numeric(n_scale) * 20 * 4) / (1024^3)   # integer/factor 20 cols
-    mca_gb <- (as.numeric(n_scale) * 200 * 8) / (1024^3)      # 20 iters x 10 clusters float64
-    cat(sprintf(
-      "  [Scaling N=%8.0f] Dense N x N Dissimilarity = %10.2f GB | AutoLabeller (N*20 + N*200) = %6.2f GB\n",
-      n_scale, dissim_gb, ens_tbl_gb + mca_gb
-    ))
+  rm(X60_raw); gc(FALSE)
+  cat(sprintf("Loaded MNIST-60K: N=%d, active D=%d (K=10) in %.2fs\n",
+              nrow(X60), ncol(X60), proc.time()[["elapsed"]] - t_load))
+  obj <- list(X60 = X60, y60 = y60)
+  if (!is.null(cache_dir)) {
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    saveRDS(obj, file.path(cache_dir, "mnist60k_data.rds"))
   }
+  obj
+}
 
-  # Precompute PCA projections cleanly
+make_row <- function(m_name, y60, y_pred, dt) {
+  ev <- evaluate_mnist(y60, y_pred)
+  cat(sprintf(
+    "  %-44s | K=%2d | ARI=%6.4f | NMI=%6.4f | Acc=%5.2f%% | MinF1=%6.4f | %6.2fs\n",
+    m_name, ev$K_pred, ev$ARI, ev$NMI, ev$Acc, ev$MinF1, dt
+  ))
+  flush.console()
+  data.frame(
+    Method = m_name,
+    K_pred = ev$K_pred,
+    ARI = round(ev$ARI, 4L),
+    NMI = round(ev$NMI, 4L),
+    Accuracy_pct = round(ev$Acc, 2L),
+    Minority_F1 = round(ev$MinF1, 4L),
+    Time_s = round(dt, 2L),
+    stringsAsFactors = FALSE
+  )
+}
+
+run_baselines_fixedk <- function(X60, y60) {
   t0 <- proc.time()[["elapsed"]]
   Z_z50 <- compute_pca50(X60, scale_cols = TRUE)
   t_pca_z <- proc.time()[["elapsed"]] - t0
@@ -236,15 +225,11 @@ withCallingHandlers({
   Z_raw50 <- compute_pca50(X60, scale_cols = FALSE)
   t_pca_raw <- proc.time()[["elapsed"]] - t0
 
-  cat(sprintf("Precomputed PCA(50): Z-scaled=%.2fs | Raw/255=%.2fs\n", t_pca_z, t_pca_raw))
-
   t0 <- proc.time()[["elapsed"]]
   g_snn_raw <- build_snn_graph(Z_raw50, knn_k = 20L)
   t_snn_raw <- proc.time()[["elapsed"]] - t0
-  cat(sprintf("Built Raw/255 20-NN SNN graph (rnndescent + tcrossprod): %.2fs\n\n", t_snn_raw))
 
   res_grid <- c(0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0)
-
   methods <- list(
     "PCA(50) + K-Means (Z-Scaled)" = list(
       pca_s = t_pca_z,
@@ -258,91 +243,154 @@ withCallingHandlers({
       pca_s = t_pca_raw,
       fn = function() stats::cutree(genieclust::gclust(Z_raw50, gini_threshold = 0.3), k = 10L)
     ),
-    "PCA(50) + SNN + Leiden (Z, tuned-K)" = list(
+    "PCA(50) + SNN + Leiden (Z-Scaled, tuned-K)" = list(
       pca_s = t_pca_z,
       fn = function() {
         g_z <- build_snn_graph(Z_z50, knn_k = 20L)
         run_leiden_on_graph(g_z, k_target = 10L, res_grid = res_grid)
       }
     ),
-    "PCA(50) + SNN + Leiden (Raw, res=1.0)" = list(
+    "PCA(50) + SNN + Leiden (Raw /255, res=1.0)" = list(
       pca_s = t_pca_raw + t_snn_raw,
       fn = function() run_leiden_on_graph(g_snn_raw, k_target = 10L, res_grid = NULL)
     ),
-    "PCA(50) + SNN + Leiden (Raw, tuned-K)" = list(
+    "PCA(50) + SNN + Leiden (Raw /255, tuned-K)" = list(
       pca_s = t_pca_raw + t_snn_raw,
       fn = function() run_leiden_on_graph(g_snn_raw, k_target = 10L, res_grid = res_grid)
-    ),
-    "AutoLabeller V1 (60K, iter=20)" = list(
-      pca_s = 0.0,
-      fn = function() {
-        sp1 <- clustering_spec(
-          k = 10L,
-          gini = 0.3,
-          n_neighbors = 15L,
-          randomize = TRUE,
-          recurse = FALSE,
-          estimate_k = FALSE
-        )
-        ens1 <- build_cluster_ensemble(X60, sp1, iter = 20L, show_progress = FALSE)
-        as.integer(resolve_consensus(ens1, k_final = 10L, n_neighbors = 15L)$clusters$cluster)
-      }
-    ),
-    "AutoLabeller V2 (60K, iter=20, Genie+)" = list(
-      pca_s = 0.0,
-      fn = function() {
-        sp2 <- clustering_spec_v2(
-          k = 10L,
-          gini = 0.3,
-          n_neighbors = 15L,
-          randomize = TRUE,
-          recurse = FALSE,
-          estimate_k = FALSE,
-          mst_M = 2L
-        )
-        ens2 <- build_cluster_ensemble_v2(X60, sp2, iter = 20L, show_progress = FALSE)
-        as.integer(resolve_consensus(
-          ens2,
-          k_final = 10L,
-          n_neighbors = 15L,
-          estimate_k = FALSE,
-          method = "mca_umap",
-          oof_refine = TRUE
-        )$clusters$cluster)
-      }
     )
   )
-
   rows <- vector("list", length(methods))
   for (i in seq_along(methods)) {
     m_name <- names(methods)[[i]]
     set.seed(2026L)
-    t_start <- proc.time()[["elapsed"]]
-    y_pred <- methods[[i]]$fn()
-    dt <- (proc.time()[["elapsed"]] - t_start) + methods[[i]]$pca_s
-    ev <- evaluate_mnist(y60, y_pred)
-    rows[[i]] <- data.frame(
-      Method = m_name,
-      K_pred = ev$K_pred,
-      ARI = round(ev$ARI, 4L),
-      NMI = round(ev$NMI, 4L),
-      Accuracy_pct = round(ev$Acc, 2L),
-      Minority_F1 = round(ev$MinF1, 4L),
-      Time_s = round(dt, 2L),
-      stringsAsFactors = FALSE
-    )
-    cat(sprintf(
-      "  %-38s | K=%2d | ARI=%6.4f | NMI=%6.4f | Acc=%5.2f%% | MinF1=%6.4f | %6.2fs\n",
-      m_name, ev$K_pred, ev$ARI, ev$NMI, ev$Acc, ev$MinF1, dt
-    ))
-    flush.console()
+    t_s <- proc.time()[["elapsed"]]
+    yp <- methods[[i]]$fn()
+    dt <- (proc.time()[["elapsed"]] - t_s) + methods[[i]]$pca_s
+    rows[[i]] <- make_row(m_name, y60, yp, dt)
   }
+  do.call(rbind, rows)
+}
 
-  board <- do.call(rbind, rows)
-  board <- board[order(-board$ARI, -board$Accuracy_pct), , drop = FALSE]
-  rownames(board) <- NULL
-  cat("\n================ MNIST 60,000-ROW LEADERBOARD ================\n")
-  print(board, right = FALSE, row.names = FALSE)
+args <- commandArgs(trailingOnly = TRUE)
+get_arg <- function(flag, default = NULL) {
+  idx <- match(flag, args)
+  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
+}
+step <- get_arg("--step", NULL)
+cache_dir <- get_arg("--cache-dir", NULL)
+
+withCallingHandlers({
+  if (!is.null(step)) {
+    stopifnot(!is.null(cache_dir))
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    dat <- load_or_prep_mnist60k(cache_dir)
+    X60 <- dat$X60; y60 <- dat$y60
+    sp10 <- clustering_spec_v2(
+      k = 10L, gini = 0.3, n_neighbors = 15L,
+      randomize = TRUE, recurse = FALSE, estimate_k = FALSE, mst_M = 2L
+    )
+    if (step == "prep") {
+      cat("Prep complete.\n")
+    } else if (step == "baselines") {
+      b_df <- run_baselines_fixedk(X60, y60)
+      saveRDS(b_df, file.path(cache_dir, "fixedk_baselines.rds"))
+    } else if (step == "ens_a") {
+      set.seed(2026L)
+      t0 <- proc.time()[["elapsed"]]
+      ens_a <- build_cluster_ensemble_v2(X60, sp10, iter = 10L, show_progress = FALSE)
+      dt <- proc.time()[["elapsed"]] - t0
+      cat(sprintf("Built ens_a (10 iters) in %.2fs\n", dt))
+      saveRDS(list(ens = ens_a, dt = dt), file.path(cache_dir, "fixedk_ens_a.rds"))
+    } else if (step == "ens_b") {
+      set.seed(2036L)
+      t0 <- proc.time()[["elapsed"]]
+      ens_b <- build_cluster_ensemble_v2(X60, sp10, iter = 10L, show_progress = FALSE)
+      dt <- proc.time()[["elapsed"]] - t0
+      cat(sprintf("Built ens_b (10 iters) in %.2fs\n", dt))
+      saveRDS(list(ens = ens_b, dt = dt), file.path(cache_dir, "fixedk_ens_b.rds"))
+    } else if (step == "resolve_onehot") {
+      ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
+      rb <- readRDS(file.path(cache_dir, "fixedk_ens_b.rds"))
+      ens20 <- ra$ens
+      em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+      colnames(em) <- paste0("run_", seq_len(ncol(em)))
+      ens20$ensemble_matrix <- em
+      set.seed(2026L)
+      t0 <- proc.time()[["elapsed"]]
+      yp <- as.integer(resolve_consensus(
+        ens20, k_final = 10L, n_neighbors = 15L,
+        estimate_k = FALSE, method = "onehot", oof_refine = FALSE
+      )$clusters$cluster)
+      dt <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
+      row <- make_row("AutoLabeller-Flat (One-Hot tsss, iter=20)", y60, yp, dt)
+      saveRDS(row, file.path(cache_dir, "fixedk_onehot.rds"))
+    } else if (step == "resolve_mca") {
+      ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
+      rb <- readRDS(file.path(cache_dir, "fixedk_ens_b.rds"))
+      ens20 <- ra$ens
+      em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+      colnames(em) <- paste0("run_", seq_len(ncol(em)))
+      ens20$ensemble_matrix <- em
+      set.seed(2026L)
+      t0 <- proc.time()[["elapsed"]]
+      yp_no <- as.integer(resolve_consensus(
+        ens20, k_final = 10L, n_neighbors = 15L,
+        estimate_k = FALSE, method = "mca_umap", oof_refine = FALSE
+      )$clusters$cluster)
+      dt_no <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
+      r1 <- make_row("AutoLabeller-Flat (MCA, no-OOF, iter=20)", y60, yp_no, dt_no)
+
+      set.seed(2026L)
+      t0 <- proc.time()[["elapsed"]]
+      yp_oof <- as.integer(resolve_consensus(
+        ens20, k_final = 10L, n_neighbors = 15L,
+        estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE
+      )$clusters$cluster)
+      dt_oof <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
+      r2 <- make_row("AutoLabeller-Flat (MCA + OOF, iter=20)", y60, yp_oof, dt_oof)
+      saveRDS(rbind(r1, r2), file.path(cache_dir, "fixedk_mca.rds"))
+    } else if (step == "aggregate") {
+      board <- rbind(
+        readRDS(file.path(cache_dir, "fixedk_baselines.rds")),
+        readRDS(file.path(cache_dir, "fixedk_onehot.rds")),
+        readRDS(file.path(cache_dir, "fixedk_mca.rds"))
+      )
+      board <- board[order(-board$ARI, -board$Accuracy_pct), , drop = FALSE]
+      rownames(board) <- NULL
+      cat("\n================ MNIST 60,000-ROW FIXED-K LEADERBOARD ================\n")
+      print(board, right = FALSE, row.names = FALSE)
+    } else {
+      stop("Unknown --step: ", step)
+    }
+  } else {
+    dat <- load_or_prep_mnist60k(NULL)
+    X60 <- dat$X60; y60 <- dat$y60
+    b_df <- run_baselines_fixedk(X60, y60)
+    sp10 <- clustering_spec_v2(
+      k = 10L, gini = 0.3, n_neighbors = 15L,
+      randomize = TRUE, recurse = FALSE, estimate_k = FALSE, mst_M = 2L
+    )
+    set.seed(2026L)
+    t0 <- proc.time()[["elapsed"]]
+    ens20 <- build_cluster_ensemble_v2(X60, sp10, iter = 20L, show_progress = FALSE)
+    dt_ens <- proc.time()[["elapsed"]] - t0
+
+    set.seed(2026L)
+    t0 <- proc.time()[["elapsed"]]
+    yp1 <- as.integer(resolve_consensus(ens20, k_final = 10L, n_neighbors = 15L, estimate_k = FALSE, method = "onehot", oof_refine = FALSE)$clusters$cluster)
+    r1 <- make_row("AutoLabeller-Flat (One-Hot tsss, iter=20)", y60, yp1, dt_ens + (proc.time()[["elapsed"]] - t0))
+
+    set.seed(2026L)
+    t0 <- proc.time()[["elapsed"]]
+    yp2 <- as.integer(resolve_consensus(ens20, k_final = 10L, n_neighbors = 15L, estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
+    r2 <- make_row("AutoLabeller-Flat (MCA + OOF, iter=20)", y60, yp2, dt_ens + (proc.time()[["elapsed"]] - t0))
+
+    board <- rbind(b_df, r1, r2)
+    board <- board[order(-board$ARI, -board$Accuracy_pct), , drop = FALSE]
+    rownames(board) <- NULL
+    cat("\n================ MNIST 60,000-ROW FIXED-K LEADERBOARD ================\n")
+    print(board, right = FALSE, row.names = FALSE)
+  }
 }, warning = function(w) {
   msg <- conditionMessage(w)
   warnings_seen <<- c(warnings_seen, msg)

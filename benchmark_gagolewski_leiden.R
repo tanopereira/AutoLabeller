@@ -1,8 +1,11 @@
 #!/usr/bin/env Rscript
-# Benchmark: AutoLabeller (V1 & V2) vs. Classical & Graph Clustering (PCA+SNN+Leiden)
-# Evaluated across Marek Gagolewski's clustering-data-v1 suite (v1.1.0) + Nested_Micro.
+# Benchmark: AutoLabeller v0.2.2 (Flat & Zoom) vs. Classical & Graph Clustering (PCA+SNN+Leiden)
+# Evaluated across Marek Gagolewski's clustering-data-v1 suite (v1.2.0) + Nested_Micro.
+# Supports per-dataset cached execution (--dataset <key> --cache-dir <dir>) and --aggregate.
+# Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
+  library(AutoLabeller)
   library(Matrix)
   library(FNN)
   library(igraph)
@@ -11,10 +14,7 @@ suppressPackageStartupMessages({
   library(lumbermark)
 })
 
-source("Consensus_with_UMAP_sod.R")
-source("Consensus_with_UMAP_v2.R")
-
-set.seed(2026)
+warnings_seen <- character(0)
 
 # -----------------------------------------------------------------------------
 # 1. Evaluation Metrics (Gagolewski noise convention: ignore y_true == 0)
@@ -106,7 +106,6 @@ load_gagolewski <- function(suite, name) {
   df <- utils::read.table(text = x_lines, header = FALSE, sep = sep_char, stringsAsFactors = FALSE)
   colnames(df) <- paste0("V", seq_len(ncol(df)))
 
-  # Drop strictly constant columns (e.g. col 3 in uci/statlog) so all methods share valid features
   keep_cols <- vapply(df, function(col) {
     v <- if (is.numeric(col)) col else as.numeric(as.character(col))
     s <- stats::sd(v, na.rm = TRUE)
@@ -148,9 +147,7 @@ compute_pca_projection <- function(X_scaled, max_pcs = 30L) {
   n <- nrow(X_scaled)
   n_pcs <- min(max_pcs, p, n - 1L)
   pr <- stats::prcomp(X_scaled, center = FALSE, scale. = FALSE, rank. = n_pcs)
-  if (p <= 10L) {
-    return(pr$x)
-  }
+  if (p <= 10L) return(pr$x)
   vars <- pr$sdev^2
   tot_var <- sum(apply(X_scaled, 2L, stats::var))
   cumvar <- cumsum(vars) / max(tot_var, 1e-12)
@@ -160,7 +157,7 @@ compute_pca_projection <- function(X_scaled, max_pcs = 30L) {
 }
 
 # -----------------------------------------------------------------------------
-# 3. Baselines Including Authentic PCA + SNN + Leiden
+# 3. Baselines & AutoLabeller v0.2.2 (Flat vs. Zoom)
 # -----------------------------------------------------------------------------
 
 run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL) {
@@ -169,7 +166,6 @@ run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL)
   k_eff <- min(as.integer(knn_k), N - 1L)
   nn_idx <- FNN::get.knn(Z, k = k_eff)$nn.index
 
-  # Include self in neighborhood for Jaccard SNN overlap (matching Seurat/scRNA standard)
   i_idx <- c(seq_len(N), rep(seq_len(N), times = k_eff))
   j_idx <- c(seq_len(N), as.vector(nn_idx))
   B <- Matrix::sparseMatrix(i = i_idx, j = j_idx, x = 1.0, dims = c(N, N))
@@ -178,9 +174,7 @@ run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL)
 
   min_shared <- 2.0
   keep <- which(tril_S$x >= min_shared)
-  if (length(keep) < N) {
-    keep <- which(tril_S$x >= 1.0)
-  }
+  if (length(keep) < N) keep <- which(tril_S$x >= 1.0)
 
   g <- igraph::make_empty_graph(n = N, directed = FALSE)
   if (length(keep) > 0L) {
@@ -201,9 +195,7 @@ run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL)
     as.integer(cl$membership)
   }
 
-  if (is.null(res_grid)) {
-    return(run_at_res(1.0))
-  }
+  if (is.null(res_grid)) return(run_at_res(1.0))
 
   best_memb <- NULL
   best_diff <- Inf
@@ -222,17 +214,18 @@ run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL)
   best_memb
 }
 
-run_benchmark_dataset <- function(name, group, ds) {
+run_benchmark_dataset <- function(name, group, scale_flat, ds) {
   df <- ds$X
   y_true <- ds$y_true
   k_target <- length(unique(y_true[y_true > 0L]))
   n_noise <- sum(y_true == 0L)
   cat(sprintf(
-    "\n=== Dataset: %s [%s] | N=%d, P=%d, K_target=%d, noise0=%d ===\n",
+    "\n=== Dataset: %s [%s] | N=%d, D=%d, K_target=%d, noise0=%d ===\n",
     name, group, nrow(df), ncol(df), k_target, n_noise
   ))
 
   X_scaled <- safe_zscale(df)
+  col_sub <- if (ncol(df) >= 10L) 0.85 else 1.0
   res_grid <- c(0.01, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.5, 8.0)
 
   methods <- list(
@@ -244,7 +237,7 @@ run_benchmark_dataset <- function(name, group, ds) {
       stats::cutree(genieclust::gclust(X_scaled, gini_threshold = 0.3), k = k_target)
     },
     "Direct Lumbermark (Z-Scaled)" = function() {
-      cut_mst_lumbermark(X_scaled, n = nrow(X_scaled), k = k_target, min_cluster_size = 3L, min_cluster_factor = 0.015)
+      AutoLabeller:::cut_mst_lumbermark(X_scaled, n = nrow(X_scaled), k = k_target, min_cluster_size = 3L, min_cluster_factor = 0.015)
     },
     "PCA + SNN + Leiden (res=1.0)" = function() {
       run_pca_snn_leiden(X_scaled, k_target = k_target, knn_k = 20L, res_grid = NULL)
@@ -252,21 +245,29 @@ run_benchmark_dataset <- function(name, group, ds) {
     "PCA + SNN + Leiden (tuned-K)" = function() {
       run_pca_snn_leiden(X_scaled, k_target = k_target, knn_k = 20L, res_grid = res_grid)
     },
-    "AutoLabeller V1 (Recursive)" = function() {
-      spec_v1 <- clustering_spec(
+    "AutoLabeller-Flat (Genie)" = function() {
+      sp_flat <- embedder_spec_v2(
         k = k_target,
-        gini = 0.3,
-        n_neighbors = 20L,
+        embedder = "umap",
+        cutter = "genie",
+        n_neighbors = 15L,
         randomize = TRUE,
-        recurse = TRUE,
-        estimate_k = FALSE,
-        threshold = 0.025
+        local_scale = scale_flat,
+        col_subsample = col_sub,
+        mst_M = 2L
       )
-      ens_v1 <- build_cluster_ensemble(df, spec_v1, iter = 25L, show_progress = FALSE)
-      as.integer(resolve_consensus(ens_v1, k_final = k_target, n_neighbors = 20L)$clusters$cluster)
+      ens_flat <- build_cluster_ensemble_v2(df, sp_flat, iter = 25L, show_progress = FALSE)
+      as.integer(resolve_consensus(
+        ens_flat,
+        k_final = k_target,
+        n_neighbors = 15L,
+        estimate_k = FALSE,
+        method = "mca_umap",
+        oof_refine = FALSE
+      )$clusters$cluster)
     },
-    "AutoLabeller V2 (Fixed-K)" = function() {
-      spec_v2 <- lumbermark_spec_v2(
+    "AutoLabeller-Zoom (Lumbermark)" = function() {
+      sp_zoom <- lumbermark_spec_v2(
         k = k_target,
         min_cluster_size = 3L,
         min_cluster_factor = 0.015,
@@ -276,16 +277,17 @@ run_benchmark_dataset <- function(name, group, ds) {
         estimate_k = FALSE,
         threshold = 0.02,
         local_scale = "robust_bimodal",
-        col_subsample = 0.85,
-        min_gap_ratio = 1.8
+        col_subsample = col_sub,
+        min_gap_ratio = 1.8,
+        mst_M = 2L
       )
-      ens_v2 <- build_cluster_ensemble_v2(df, spec_v2, iter = 25L, show_progress = FALSE)
+      ens_zoom <- build_cluster_ensemble_v2(df, sp_zoom, iter = 25L, show_progress = FALSE)
       as.integer(resolve_consensus(
-        ens_v2,
+        ens_zoom,
         k_final = k_target,
         n_neighbors = 20L,
         estimate_k = FALSE,
-        method = "sparse_knn",
+        method = "mca_umap",
         oof_refine = TRUE
       )$clusters$cluster)
     }
@@ -321,30 +323,25 @@ run_benchmark_dataset <- function(name, group, ds) {
 }
 
 # -----------------------------------------------------------------------------
-# 4. Run 7-Dataset Benchmark Suite
+# 4. Dataset Registry & CLI Entrypoint
 # -----------------------------------------------------------------------------
 
 specs <- list(
-  list(name = "fcps/atom", group = "Low-D Geometric", loader = function() load_gagolewski("fcps", "atom")),
-  list(name = "fcps/chainlink", group = "Low-D Geometric", loader = function() load_gagolewski("fcps", "chainlink")),
-  list(name = "sipu/unbalance", group = "Low-D Geometric", loader = function() load_gagolewski("sipu", "unbalance")),
-  list(name = "other/hdbscan", group = "Low-D Geometric", loader = function() load_gagolewski("other", "hdbscan")),
-  list(name = "uci/wdbc", group = "High-D/Multi-Scale", loader = function() load_gagolewski("uci", "wdbc")),
-  list(name = "uci/statlog", group = "High-D/Multi-Scale", loader = function() load_gagolewski("uci", "statlog")),
-  list(name = "Nested_Micro", group = "High-D/Multi-Scale", loader = function() make_nested_micro(2026L))
+  atom      = list(name = "fcps/atom",      group = "Low-D Geometric",   scale_flat = "none",           loader = function() load_gagolewski("fcps", "atom")),
+  chainlink = list(name = "fcps/chainlink", group = "Low-D Geometric",   scale_flat = "none",           loader = function() load_gagolewski("fcps", "chainlink")),
+  unbalance = list(name = "sipu/unbalance", group = "Low-D Geometric",   scale_flat = "none",           loader = function() load_gagolewski("sipu", "unbalance")),
+  hdbscan   = list(name = "other/hdbscan",  group = "Low-D Geometric",   scale_flat = "none",           loader = function() load_gagolewski("other", "hdbscan")),
+  wdbc      = list(name = "uci/wdbc",       group = "High-D/Multi-Scale", scale_flat = "robust",        loader = function() load_gagolewski("uci", "wdbc")),
+  statlog   = list(name = "uci/statlog",    group = "High-D/Multi-Scale", scale_flat = "robust",        loader = function() load_gagolewski("uci", "statlog")),
+  nested    = list(name = "Nested_Micro",   group = "High-D/Multi-Scale", scale_flat = "robust_bimodal", loader = function() make_nested_micro(2026L))
 )
 
-all_results <- do.call(rbind, lapply(specs, function(sp) {
-  ds <- sp$loader()
-  run_benchmark_dataset(sp$name, sp$group, ds)
-}))
-
-print_leaderboard <- function(sub_df, title) {
-  method_order <- unique(all_results$Method)
+print_leaderboard <- function(sub_df, title, method_order) {
   agg <- do.call(rbind, lapply(method_order, function(m) {
     d <- sub_df[sub_df$Method == m, , drop = FALSE]
     data.frame(
       Method = m,
+      Median_ARI = round(stats::median(d$ARI), 4L),
       Mean_ARI = round(mean(d$ARI), 4L),
       Mean_NMI = round(mean(d$NMI), 4L),
       Mean_MinF1 = round(mean(d$Minority_F1), 4L),
@@ -352,12 +349,57 @@ print_leaderboard <- function(sub_df, title) {
       stringsAsFactors = FALSE
     )
   }))
-  agg <- agg[order(-agg$Mean_ARI, -agg$Mean_MinF1), , drop = FALSE]
+  agg <- agg[order(-agg$Median_ARI, -agg$Mean_ARI), , drop = FALSE]
   rownames(agg) <- NULL
   cat(sprintf("\n================ %s ================\n", title))
   print(agg, right = FALSE, row.names = FALSE)
 }
 
-print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)")
-print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)")
-print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)")
+args <- commandArgs(trailingOnly = TRUE)
+get_arg <- function(flag, default = NULL) {
+  idx <- match(flag, args)
+  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
+}
+ds_key <- get_arg("--dataset", NULL)
+cache_dir <- get_arg("--cache-dir", ".")
+do_agg <- "--aggregate" %in% args
+
+withCallingHandlers({
+  if (!is.null(ds_key)) {
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    sp <- specs[[tolower(ds_key)]]
+    if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
+    ds <- sp$loader()
+    res_df <- run_benchmark_dataset(sp$name, sp$group, sp$scale_flat, ds)
+    saveRDS(res_df, file.path(cache_dir, sprintf("a2_%s.rds", tolower(ds_key))))
+  } else if (do_agg) {
+    ordered_keys <- names(specs)
+    files <- file.path(cache_dir, sprintf("a2_%s.rds", ordered_keys))
+    all_results <- do.call(rbind, lapply(files, readRDS))
+    cat("\n================ PER-DATASET RESULTS ================\n")
+    print(all_results, right = FALSE, row.names = FALSE)
+    m_ord <- unique(all_results$Method)
+    print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)", m_ord)
+    print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)", m_ord)
+    print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)", m_ord)
+  } else {
+    all_results <- do.call(rbind, lapply(specs, function(sp) {
+      ds <- sp$loader()
+      run_benchmark_dataset(sp$name, sp$group, sp$scale_flat, ds)
+    }))
+    m_ord <- unique(all_results$Method)
+    print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)", m_ord)
+    print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)", m_ord)
+    print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)", m_ord)
+  }
+}, warning = function(w) {
+  msg <- conditionMessage(w)
+  warnings_seen <<- c(warnings_seen, msg)
+  cat(sprintf("WARNING CAPTURED: %s\n", msg))
+  invokeRestart("muffleWarning")
+})
+
+cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+if (length(warnings_seen) > 0L) {
+  stop("benchmark_gagolewski_leiden.R failed strict zero-warning check.")
+}
