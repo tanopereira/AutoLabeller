@@ -824,7 +824,30 @@ Across four mixed-unit and synthetic stress benchmarks (`iter = 12`, `Total warn
 ]
 
 
-Following Section 3.1's rank- and regret-based protocol, #strong[`CLARIS-Flat` ranks `#1` in both `ARI Mean Rank` (`2.50`) and `Mean Regret` (`0.0892`, with `CLARIS-Zoom` `#2` in `Mean Regret` at `0.0993`)], leading on `PalmerPenguins` (`0.9429`), while `CLARIS-Zoom` leads on `NASA_Shuttle` (`0.7305`) and `HeavyTail_t3` (`1.0000`). Although `Single UMAP + Lumbermark` achieves the highest `Median ARI` (`0.9531`) via the two clean synthetic benchmarks (`0.9750`, `0.9828`), its single-pass collapse on real imbalanced `NASA_Shuttle` spacecraft telemetry (`0.2565`) inflates its `Mean Regret` by `41%` relative to `CLARIS-Flat` (`0.1257` vs.~`0.0892`). Under default macro-level `SWS` Auto-$K$ (`min_cluster_frac = 0.05` at `iter = 12`), `< 5%` synthetic minority pockets (`3.3%–3.9%`) sit below the $floor.l 0.05 N floor.r$ macro-population floor (`CLARIS-Zoom`: `K = 4` on `Nested_Micro`, `K = 3` on `HeavyTail_t3`); lowering #strong[`min_cluster_frac` to `0.025`--`0.015`] (`cutter = "lumbermark"`, `iter = 12`, `Total warnings: 0`) lifts blind `CLARIS-Flat (SWS Auto-K)` from `1/4` to #strong[`3/4` exact $K$ (`Mean |ΔK| = 0.50` vs.~`1.50`)], recovering #strong[exact `K = 6/6` at `0.9977–1.0000` ARI (`1.0000` Minority-F1) on `Nested_Micro`] and #strong[exact `K = 4/4` at `1.0000` ARI (`1.0000` Minority-F1) on `HeavyTail_t3`] (lifting overall #strong[`Median ARI` from `0.5817` to `0.7525–0.7536`] and #strong[`Median Minority-F1` from `0.3336` to `0.7353`]), while also lifting `CLARIS-Zoom (SWS)` on `HeavyTail_t3` to exact `K = 4/4` (`0.7581` ARI, `1.0000` Minority-F1). Across bootstrap convergence sweeps ($B = 1 arrow.r 50$ on default `CLARIS-Flat`), median unsampled rates drop from `32.00%` ($B = 1$) to `0.07%` ($B = 8$) and #strong[`0.00%` across all datasets by $B = 12$], while #strong[`Median ARI`] rises monotonically from `0.1073` ($B = 1$, where single-pass `NASA_Shuttle` scores `-0.0709`) to `0.6184` ($B = 8$), `0.6206` ($B = 12$, #strong[`Median Stability_vs_50 = 0.8742`], `PalmerPenguins = 0.9205–0.9354` at $B = 12 upright("–") 20$), and #strong[`0.9050` at $B = 50$] (where blind `SWS` Auto-$K$ recovers exact `K = 6/6` on `Nested_Micro` at `0.9050` ARI and `0.9347` NMI).
+Following Section 3.1's rank- and regret-based protocol, `CLARIS-Flat` leads in both ARI Mean Rank (`2.50`) and Mean Regret (`0.0892`), with `CLARIS-Zoom` second in Mean Regret (`0.0993`) while taking first place on `NASA_Shuttle` (`0.7305`) and `HeavyTail_t3` (`1.0000`). Although `Single UMAP + Lumbermark` attains the highest Median ARI (`0.9531`) from the two synthetic datasets (`0.9750`, `0.9828`), its single-pass drop on imbalanced `NASA_Shuttle` spacecraft telemetry (`0.2565`) increases its Mean Regret by `41%` relative to `CLARIS-Flat`.
+
+=== A.4.1 Rare-Population Auto-$K$ Threshold (`min_cluster_frac`) & Bootstrap Convergence ($B = 1 arrow.r 50$)
+<a.4.1-rare-population-auto-k-threshold-min_cluster_frac-bootstrap-convergence-b-1-to-50>
+Under the default macro-population floor (`min_cluster_frac = 0.05`), `< 5%` minority regimes (`3.0%–3.9%` in `NASA_Shuttle`, `Nested_Micro`, and `HeavyTail_t3`) sit below $floor.l 0.05 N floor.r$. Lowering `min_cluster_frac` in `claris()` (`cutter = "lumbermark"`, `iter = 12`, `Total warnings: 0`) unlocks rare-subtype Auto-$K$ recovery directly:
+
+
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
+  #table(
+    columns: (1.48fr, 1.08fr, 0.72fr, 0.85fr, 0.85fr, 0.90fr, 1.48fr, 1.48fr),
+    align: (left,center,center,center,center,center,center,center,),
+    table.header([Auto-$K$ Variant (`iter = 12`)], [`min_cluster_frac`], [Exact $K$], [Mean $\|Delta K\|$], [Median ARI], [Median Min-F1], [`Nested_Micro` (`K=6`: `K_pred / ARI`)], [`HeavyTail_t3` (`K=4`: `K_pred / ARI`)],),
+    
+    [`CLARIS-Flat (SWS)`], [`0.050` #emph[\(default)]], [1/4], [1.50], [0.5817], [0.3336], [8 / 0.8331], [2 / 0.6562],
+    [`CLARIS-Flat (SWS)`], [`0.025`], [#strong[3/4]], [#strong[0.50]], [0.7525], [#strong[0.7353]], [#strong[6] / 0.9977 (`MinF1=1.000`)], [#strong[4] / #strong[1.0000] (`MinF1=1.000`)],
+    [`CLARIS-Flat (SWS)`], [`0.015`], [#strong[3/4]], [#strong[0.50]], [#strong[0.7536]], [#strong[0.7353]], [#strong[6] / #strong[1.0000] (`MinF1=1.000`)], [#strong[4] / #strong[1.0000] (`MinF1=1.000`)],
+    [`CLARIS-Zoom (SWS)`], [`0.050` #emph[\(default)]], [0/4], [2.00], [0.5393], [0.3055], [3 / 0.5722], [2 / 0.3572],
+    [`CLARIS-Zoom (SWS)`], [`0.025`], [1/4], [1.50], [0.6089], [0.3055], [3 / 0.5722], [#strong[4] / 0.7581 (`MinF1=1.000`)],
+  )
+]
+
+
+Lowering `min_cluster_frac` from `0.050` to `0.025`--`0.015` triples exact $K$ recovery for `CLARIS-Flat (SWS)` (`1/4` $arrow.r$ `3/4`, cutting Mean $\|Delta K\|$ from `1.50` to `0.50`) and recovers `100%` Minority-F1 on both `Nested_Micro` and `HeavyTail_t3`. Across bootstrap convergence sweeps ($B = 1 arrow.r 50$ on default `CLARIS-Flat`), median unsampled rates fall from `32.00%` ($B = 1$) to `0.07%` ($B = 8$) and reach `0.00%` across all datasets by $B = 12$, while Median ARI climbs from `0.1073` ($B = 1$) to `0.6184` ($B = 8$), `0.6206` ($B = 12$, median partition stability `0.8742` vs.~$B = 50$), and `0.9050` at $B = 50$.
 
 == A.5 What Happens When We Recurse? (`CLARIS-Flat` vs.~`CLARIS-Zoom`)
 <a.5-what-happens-when-we-recurse-claris-flat-vs.-claris-zoom>
