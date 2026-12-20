@@ -59,7 +59,7 @@ flowchart TD
 | :--- | :--- |
 | $N, D$ | Number of observations (rows) and input features (columns) in $X \in \mathbb{R}^{N \times D}$ |
 | $d$ | Direct manifold embedding dimension, $d = \max(2, \lceil \log_2(\max(2, D)) \rceil)$ |
-| $B, \rho$ | Number of bootstrap ensemble iterations (`iter`) and without-replacement subsample fraction (default $\rho = 0.68$) |
+| $B, \rho, k_0$ | Number of bootstrap ensemble iterations (`iter`), without-replacement subsample fraction (default $\rho = 0.68$), and baseline $k$NN neighborhood size (`n_neighbors`, default $k_0 = 15$) |
 | $\mathcal{O}_t, c_t$ (or $c$) | Index set of observations sampled in iteration $t \in \{1, \dots, B\}$ and number of Stage-1 clusters produced in run $t$, indexed by $\ell \in \{1, \dots, c_t\}$ ($c_t \approx K$ in Fixed-$K$, or up to $k_{\max}$ in Auto-$K$) |
 | $K, k_{\max}, \hat{y}_i$ | Final number of Stage-2 consensus clusters ($K$, indexed by $k \in \{1, \dots, K\}$), blind Auto-$K$ search ceiling ($k_{\max}$), and observation $i$'s final consensus cluster assignment $\hat{y}_i \in \{1, \dots, K\}$ |
 | $T, Z$ | $N \times B$ bootstrap label table (`"missing"` for $i \notin \mathcal{O}_t$) and $N \times (\sum_{t=1}^B c_t)$ MCA-encoded consensus matrix |
@@ -83,7 +83,7 @@ This logarithmic rule satisfies two geometric constraints simultaneously:
 - **Near-linear spatial-tree MST complexity**: Exact Euclidean Dual-Tree Boruvka MST construction (`deadwood::mst`, Gagolewski 2026b; `genieclust`, Gagolewski 2021) relies on spatial partitioning trees ($k$-d / cover trees) and executes in $O(\kappa(d)\, N \log N)$. Spatial-tree pruning remains efficient in low-to-moderate dimensions ($d \le 12$, which covers all tabular and HVG-selected datasets up to $D \le 2^{12} = 4{,}096$), avoiding the curse-of-dimensionality collapse toward $O(N^2)$ pairwise scanning observed in $50\text{D}$ spaces such as `PCA(50)`.
 
 #### Multi-Metric Tensor Ensembling & TSSS Geometry
-In each bootstrap iteration $t = 1, \dots, B$, CLARIS draws a without-replacement subsample $\mathcal{O}_t \subset \{1, \dots, N\}$ of size $\lfloor \rho N \rfloor$ (default $\rho = 0.68$), randomizes neighborhood size $k_t \sim \max(5, \text{Poisson}(k_0))$, optionally subsamples features (`col_subsample`), and samples a dissimilarity metric $\operatorname{dist}_t \in \{\ell_2, \ell_1, \text{cosine}, \text{TSSS}\}$. Here **Triangle Area Similarity–Sector Area Similarity (TSSS)** combines angular and radial discrepancies:
+In each bootstrap iteration $t = 1, \dots, B$, CLARIS draws a without-replacement subsample $\mathcal{O}_t \subset \{1, \dots, N\}$ of size $\lfloor \rho N \rfloor$ (default $\rho = 0.68$), randomizes neighborhood size $k_t \sim \max(5, \text{Poisson}(k_0))$ around baseline $k$NN degree $k_0$ (`n_neighbors`, default $k_0 = 15$, adaptively capped at $\min(k_0, \text{round}(0.8\sqrt{|\mathcal{O}_t|}))$ on small subsamples), optionally subsamples features (`col_subsample`), and samples a dissimilarity metric $\operatorname{dist}_t \in \{\ell_2, \ell_1, \text{cosine}, \text{TSSS}\}$. Here **Triangle Area Similarity–Sector Area Similarity (TSSS)** combines angular and radial discrepancies:
 
 $$\text{TS}(x, y) = \frac{1}{2}\|x\|_2 \|y\|_2 \sin(\theta_{xy} + 10^\circ), \qquad \text{SS}(x, y) = \pi \bigl(\|x - y\|_2 + \bigl|\,\|x\|_2 - \|y\|_2\,\bigr|\bigr)^2 \frac{\theta_{xy} + 10^\circ}{360^\circ}$$
 

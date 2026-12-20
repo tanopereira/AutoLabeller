@@ -123,8 +123,8 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
 
     typ = fig_re.sub(repl_fig, typ)
 
-    # 3. Remove Pandoc's horizontal rules (#divider() / #horizontalrule) since headings carry clean styling
-    typ = typ.replace("#horizontalrule", "").replace("#divider()", "")
+    # 3. Remove Pandoc's horizontal rules (#divider() / #horizontalrule) and keep $k$NN unbroken
+    typ = typ.replace("#horizontalrule", "").replace("#divider()", "").replace("$k$NN", "#box[$k$NN]")
 
     # 4. Style blockquotes (#quote(block: true)[...]) as clean callout notes
     typ = re.sub(
