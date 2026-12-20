@@ -495,37 +495,53 @@ Holding the consensus engine, MST cutter, and $d = \lceil \log_2(D) \rceil$ proj
 
 Pure-C++ `PaCMAP` resolves single-pass UMAP's interlocking-ring (`fcps/chainlink`: `1.0000` vs. `0.1895`) and non-recursive density-imbalance (`sipu/unbalance`: `0.4915` vs. `0.0208`) bottlenecks—and leads single-cutter CLARIS Rare-Lineage F1 on sparse PBMC 3k (`0.7901`, Section 3.2)—while `UMAP` leads on high-dimensional cytology (`uci/wdbc`: `0.7606`, matching Section 3.3's `0.7682`) and `Hybrid` anchors blind `SWS` Auto-$K$ (`Mean |ΔK| = 0.60–1.00`, Section 3.5).
 
-### A.4 Spacecraft Telemetry, Heavy-Tailed Noise & Bootstrap Convergence ($B = 1 \to 50$)
+### A.4 Mixed-Unit, Spacecraft Telemetry & Heavy-Tailed Stress Suite
 
-Across four mixed-unit and synthetic stress benchmarks (`iter = 12`, `Total warnings: 0`)—`PalmerPenguins` ($N=344, D=4, K=3$; Horst et al., 2020), `NASA_Shuttle` telemetry ($N=1500, D=9, K=4$, `3.0%` minority), `Nested_Micro` ($N=1200, D=12, K=6$, `3.3%` and `5.0%` minorities), and `HeavyTail_t3` ($N=900, D=14, K=4$, 6 Student-$t_3$ distractors, `3.9%` minority):
+We evaluate four datasets spanning real physical units, imbalanced spacecraft telemetry, nested sub-regimes, and heavy-tailed Student-$t_3$ distractors (`iter = 12`, `Total warnings: 0`): `PalmerPenguins` ($N=344, D=4, K=3$, smallest class `20.1%`; Horst et al., 2020), `NASA_Shuttle` ($N=1500, D=9, K=4$, smallest class `3.0%`), `Nested_Micro` ($N=1200, D=12, K=6$, smallest classes `3.3%` and `5.0%`), and `HeavyTail_t3` ($N=900, D=14, K=4$, 6 Student-$t_3$ noise columns, smallest class `3.9%`).
 
-| Method | **ARI Mean Rank** | **Median ARI** | **Mean Regret** | `PalmerPenguins` ARI | `NASA_Shuttle` ARI | `Nested_Micro` ARI | `HeavyTail_t3` ARI |
+#### Fixed-$K$ Comparison (True $K$ Supplied to All Eight Methods)
+
+| Method (Fixed-$K$) | ARI Mean Rank | Median ARI | Mean Regret | `PalmerPenguins` ($K=3$) | `NASA_Shuttle` ($K=4$) | `Nested_Micro` ($K=6$) | `HeavyTail_t3` ($K=4$) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **CLARIS-Flat (Fixed-$K$)** | **2.50** | 0.8917 | **0.0892** | **0.9429** (`MinF1=0.954`) | 0.5655 | 0.8716 | 0.9117 |
+| **CLARIS-Flat** | **2.50** | 0.8917 | **0.0892** | **0.9429** | 0.5655 | 0.8716 | 0.9117 |
 | Single UMAP + Lumbermark | 3.00 | **0.9531** | 0.1257 | 0.9313 | 0.2565 | **0.9750** | 0.9828 |
-| **CLARIS-Zoom (Fixed-$K$)** | 3.38 | 0.7644 | 0.0993 | 0.7982 | **0.7305** | 0.7224 (`MinF1=1.000`) | **1.0000** |
+| **CLARIS-Zoom** | 3.38 | 0.7644 | 0.0993 | 0.7982 | **0.7305** | 0.7224 | **1.0000** |
 | Ward.D2 (Z-Scaled) | 3.50 | 0.8783 | 0.1461 | 0.9062 | 0.4012 | 0.8722 | 0.8844 |
-| K-Means (Z-Scaled) | 5.00 | 0.8122 | 0.1960 | 0.7803 | 0.2399 | 0.8442 | **1.0000** |
-| PCA + K-Means | 5.62 | 0.7026 | 0.2387 | 0.7803 | 0.4575 | 0.8309 | 0.6250 |
-| PAM / K-Medoids (Z-Scaled) | 6.25 | 0.7625 | 0.2459 | 0.7624 | 0.3208 | 0.8192 | 0.7626 |
-| **CLARIS-Zoom (`SWS` Auto-$K$)** | 6.75 | 0.6552 | 0.3278 | 0.7810 (`K=5`) | 0.2459 (`K=2`) | 0.6630 (`K=4`) | 0.6475 (`K=3`) |
-| K-Means (Raw) | 9.00 | 0.2767 | 0.5720 | 0.3157 | 0.2377 | 0.2305 | 0.5763 |
+| K-Means (Z-Scaled) | 4.50 | 0.8122 | 0.1960 | 0.7803 | 0.2399 | 0.8442 | **1.0000** |
+| PCA + K-Means | 5.12 | 0.7026 | 0.2387 | 0.7803 | 0.4575 | 0.8309 | 0.6250 |
+| PAM / K-Medoids (Z-Scaled) | 6.00 | 0.7625 | 0.2459 | 0.7624 | 0.3208 | 0.8192 | 0.7626 |
+| K-Means (Raw) | 8.00 | 0.2767 | 0.5720 | 0.3157 | 0.2377 | 0.2305 | 0.5763 |
 
-Following Section 3.1's rank- and regret-based protocol, `CLARIS-Flat` leads in both ARI Mean Rank (`2.50`) and Mean Regret (`0.0892`), with `CLARIS-Zoom` second in Mean Regret (`0.0993`) while taking first place on `NASA_Shuttle` (`0.7305`) and `HeavyTail_t3` (`1.0000`). Although `Single UMAP + Lumbermark` attains the highest Median ARI (`0.9531`) from the two synthetic datasets (`0.9750`, `0.9828`), its single-pass drop on imbalanced `NASA_Shuttle` spacecraft telemetry (`0.2565`) increases its Mean Regret by `41%` relative to `CLARIS-Flat`.
+When true $K$ is known, `CLARIS-Flat` leads in both ARI Mean Rank (`2.50`) and Mean Regret (`0.0892`), while `CLARIS-Zoom` ranks second in Mean Regret (`0.0993`) by leading on imbalanced `NASA_Shuttle` (`0.7305`) and `HeavyTail_t3` (`1.0000`). `Single UMAP + Lumbermark` scores highest on the two synthetic datasets (`0.9750`, `0.9828`), giving it the top Median ARI (`0.9531`), but its single-pass failure on `NASA_Shuttle` (`0.2565`) results in `41%` higher Mean Regret than `CLARIS-Flat`.
 
-#### A.4.1 Rare-Population Auto-$K$ Threshold (`min_cluster_frac`) & Bootstrap Convergence ($B = 1 \to 50$)
+#### A.4.1 Unknown-$K$ (`SWS` Auto-$K$): Effect of `min_cluster_frac` Across All Four Datasets
 
-Under the default macro-population floor (`min_cluster_frac = 0.05`), `< 5%` minority regimes (`3.0%–3.9%` in `NASA_Shuttle`, `Nested_Micro`, and `HeavyTail_t3`) sit below $\lfloor 0.05 N \rfloor$. Lowering `min_cluster_frac` in `claris()` (`cutter = "lumbermark"`, `iter = 12`, `Total warnings: 0`) unlocks rare-subtype Auto-$K$ recovery directly:
+Next, we hide true $K$ (`k_max = K_true + 3`, `cutter = "lumbermark"`, `iter = 12`) and vary only `min_cluster_frac`—the minimum cluster size as a fraction of $N$ (`0.05` = `5%` default vs. `0.02` = `2%`). Each dataset cell reports `ARI (predicted K)`:
 
-| Auto-$K$ Variant (`iter = 12`) | `min_cluster_frac` | Exact $K$ | Mean $\|\Delta K\|$ | Median ARI | Median Min-F1 | `Nested_Micro` (`K=6`: `K_pred / ARI`) | `HeavyTail_t3` (`K=4`: `K_pred / ARI`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `CLARIS-Flat (SWS)` | `0.050` *(default)* | 1/4 | 1.50 | 0.5817 | 0.3336 | 8 / 0.8331 | 2 / 0.6562 |
-| `CLARIS-Flat (SWS)` | `0.025` | **3/4** | **0.50** | 0.7525 | **0.7353** | **6** / 0.9977 (`MinF1=1.000`) | **4** / **1.0000** (`MinF1=1.000`) |
-| `CLARIS-Flat (SWS)` | `0.015` | **3/4** | **0.50** | **0.7536** | **0.7353** | **6** / **1.0000** (`MinF1=1.000`) | **4** / **1.0000** (`MinF1=1.000`) |
-| `CLARIS-Zoom (SWS)` | `0.050` *(default)* | 0/4 | 2.00 | 0.5393 | 0.3055 | 3 / 0.5722 | 2 / 0.3572 |
-| `CLARIS-Zoom (SWS)` | `0.025` | 1/4 | 1.50 | 0.6089 | 0.3055 | 3 / 0.5722 | **4** / 0.7581 (`MinF1=1.000`) |
+| Auto-$K$ Mode | `min_cluster_frac` | Median ARI | `PalmerPenguins` (True $K=3$, `20%` min.) | `NASA_Shuttle` (True $K=4$, `3.0%` min.) | `Nested_Micro` (True $K=6$, `3.3%` min.) | `HeavyTail_t3` (True $K=4$, `3.9%` min.) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `CLARIS-Flat` | `0.05` *(default)* | 0.4777 | **0.7941** (`K=4`) | **0.3831** (`K=3`) | 0.5722 (`K=3`) | 0.2922 (`K=2`) |
+| `CLARIS-Flat` | `0.02` | **0.8971** | **0.7941** (`K=4`) | 0.1598 (`K=2`) | **1.0000 (`K=6`)** | **1.0000 (`K=4`)** |
+| `CLARIS-Zoom` | `0.05` *(default)* | 0.2867 | 0.6456 (`K=2`) | 0.0688 (`K=5`) | 0.3297 (`K=3`) | 0.2436 (`K=2`) |
+| `CLARIS-Zoom` | `0.02` | 0.5769 | 0.6456 (`K=2`) | 0.3439 (`K=5`) | 0.5082 (`K=3`) | 0.7287 (**`K=4`**) |
 
-Lowering `min_cluster_frac` from `0.050` to `0.025`–`0.015` triples exact $K$ recovery for `CLARIS-Flat (SWS)` (`1/4` $\to$ `3/4`, cutting Mean $|\Delta K|$ from `1.50` to `0.50`) and recovers `100%` Minority-F1 on both `Nested_Micro` and `HeavyTail_t3`. Across bootstrap convergence sweeps ($B = 1 \to 50$ on default `CLARIS-Flat`), median unsampled rates fall from `32.00%` ($B = 1$) to `0.07%` ($B = 8$) and reach `0.00%` across all datasets by $B = 12$, while Median ARI climbs from `0.1073` ($B = 1$) to `0.6184` ($B = 8$), `0.6206` ($B = 12$, median partition stability `0.8742` vs. $B = 50$), and `0.9050` at $B = 50$.
+The effect matches the prevalence of the smallest true class in each dataset:
+- On `PalmerPenguins` (smallest species `20.1% > 5%`), changing `min_cluster_frac` from `0.05` to `0.02` has zero effect (`0.7941` and `0.6456` ARI).
+- On `Nested_Micro` (`3.3%` smallest class) and `HeavyTail_t3` (`3.9%` smallest class), the default `5%` floor rejects any cut containing `< 5%` clusters, forcing both methods to stop at `K = 2–3`. Lowering `min_cluster_frac` to `0.02` (`2%`) allows `SWS` to evaluate those candidate cuts, recovering exact `K = 6` (`1.0000` ARI) on `Nested_Micro` and exact `K = 4` (`1.0000` ARI) on `HeavyTail_t3` under `CLARIS-Flat` (lifting Median ARI across the four datasets from `0.4777` to `0.8971`).
+
+#### A.4.2 Bootstrap Ensemble Convergence ($B = 1 \to 50$ Replicates)
+
+Finally, sweeping bootstrap replicate count $B$ from `1` to `50` on default `CLARIS-Flat` ($\rho = 0.68$ subsample fraction per run) shows how quickly unsampled rows vanish and partitions stabilize relative to a $B = 50$ reference run:
+
+| Bootstrap Replicates ($B$) | Median Unsampled Rows | `PalmerPenguins` ARI | `NASA_Shuttle` ARI | `Nested_Micro` (Auto-$K$) ARI | Median ARI (3 sets) | Median ARI vs. $B=50$ |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `1` | 32.00% | 0.4601 | -0.0709 | 0.1073 (`K=2`) | 0.1073 | 0.0861 |
+| `8` | 0.07% | 0.9280 | 0.1575 | 0.6184 (`K=3`) | 0.6184 | 0.5411 |
+| `12` | **0.00%** | 0.9205 | 0.4412 | 0.6206 (`K=3`) | 0.6206 | 0.8742 |
+| `20` | **0.00%** | **0.9354** | 0.3119 | 0.6061 (`K=3`) | 0.6061 | 0.5296 |
+| `50` | **0.00%** | 0.9313 | 0.3763 | **0.9050 (`K=6`)** | **0.9050** | **1.0000** |
+
+Every observation is sampled at least once by $B = 12$ (`0.00%` unsampled across all three datasets), with `PalmerPenguins` already converged by $B = 8\text{–}12$ (`0.9205–0.9280` ARI) and `Nested_Micro` Auto-$K$ resolving all six nested populations (`0.9050` ARI) at $B = 50$.
 
 ### A.5 What Happens When We Recurse? (`CLARIS-Flat` vs. `CLARIS-Zoom`)
 
@@ -534,7 +550,7 @@ To characterize when recursive frontier zooming (`recurse = TRUE`, Section 2.4) 
 | Dataset (Regime) | `Flat` Fixed-$K$ | `Zoom` Fixed-$K$ | `Flat` Auto-$K$ (`K / ARI`) | `Zoom` Auto-$K$ (`K / ARI`) | Zoom Leaves / Run | Empirical Regime Verdict |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`sipu/unbalance`** *(20:1 imbalanced density, App. A.2)* | `0.5697` | **`0.8741`** | — | — | ~8–10 | **Zoom wins (+0.304)**: isolates tiny dense pockets masked by 20× macro blobs |
-| **`NASA_Shuttle`** *(imbalanced spacecraft telemetry, App. A.4)* | `0.5655` | **`0.7305`** | — | `2/4` / `0.2459` | ~7–9 | **Zoom wins (+0.165)**: child re-scaling separates multi-scale telemetry modes |
+| **`NASA_Shuttle`** *(imbalanced spacecraft telemetry, App. A.4)* | `0.5655` | **`0.7305`** | `3/4` / **`0.3831`** | `5/4` / `0.3439` *(frac=0.02)* | ~7–9 | **Zoom wins Fixed-$K$ (+0.165)**: child re-scaling separates multi-scale telemetry modes |
 | **`TCGA Pan-Cancer`** *(crisp 5-class bulk RNA-seq)* | **`1.0000`** | `0.9381` | `5/5` / `0.8554` *(Genie)* | **`5/5` / `0.9381`** (`MF1 = 0.9827`) | `12.9` | **Flat wins Fixed-$K$**; Zoom boosts Genie Auto-$K$ (`+0.083` ARI) |
 | **`Breast Cancer`** *(2-class clinical cytology)* | **`0.7682`** | `0.7483` | `2/2` / `0.7483` | `2/2` / `0.7421` | `9.6` | **Near tie (~0.01–0.02)**; SWS + OOF collapses `9.6` leaves back to exact `K = 2` |
 | **`Dermatology`** *(small $N = 366$, 6 overlapping classes)* | **`0.9447`** | `0.7984` | **`5/6` / `0.8629`** | `3/6` / `0.5257` | `12.6` | **Flat wins (+0.146)**: recursing shrinks small $N = 366$ into noisy ~30-row sub-UMAPs |

@@ -64,9 +64,11 @@ def choose_table_spec(table_block: str, ncols: int) -> str:
     if ncols == 5 and "Pure-C++" in table_block:
         return "(1.75fr, 1.10fr, 1.15fr, 1.15fr, 1.10fr)"
     if ncols == 8 and "PalmerPenguins" in table_block:
-        return "(1.72fr, 0.88fr, 0.85fr, 0.88fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr)"
-    if ncols == 8 and "min_cluster_frac" in table_block:
-        return "(1.48fr, 1.08fr, 0.72fr, 0.85fr, 0.85fr, 0.90fr, 1.48fr, 1.48fr)"
+        return "(1.60fr, 0.88fr, 0.85fr, 0.88fr, 1.05fr, 0.98fr, 0.98fr, 0.98fr)"
+    if ncols == 7 and "min_cluster_frac" in table_block:
+        return "(1.08fr, 1.05fr, 0.82fr, 1.25fr, 1.18fr, 1.18fr, 1.18fr)"
+    if ncols == 7 and "Bootstrap Replicates" in table_block:
+        return "(0.95fr, 1.05fr, 1.05fr, 0.98fr, 1.18fr, 0.95fr, 1.05fr)"
     cols = ["1.9fr"] + ["1.0fr"] * (ncols - 1)
     return "(" + ", ".join(cols) + ")"
 
@@ -200,10 +202,13 @@ def main():
     abs_typ = pandoc_to_typst(abstract_md)
     body_typ = upgrade_typst_tables_and_figures(pandoc_to_typst(body_md_shifted))
 
-    # Add a clean weak pagebreak right before Appendix A
+    # Add clean weak pagebreaks before Appendix A and A.4.2 so A.4.2 stays together with its table
     body_typ = body_typ.replace(
         "= Appendix A:",
         "#pagebreak(weak: true)\n= Appendix A:",
+    ).replace(
+        "=== A.4.2 Bootstrap Ensemble Convergence",
+        "#pagebreak(weak: true)\n=== A.4.2 Bootstrap Ensemble Convergence",
     )
 
     # Compact academic formatting for References list
