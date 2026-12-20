@@ -12,7 +12,7 @@
 #' @return List with 1-based `idx`, `dist`, and optional CSR graph arrays
 #' @export
 cpp_deterministic_knn <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = NULL, k = 16L, seed = 42L, build_search_graph = TRUE) {
-    .Call(`_AutoLabeller_cpp_deterministic_knn`, X, nom_slots, nom_rho, nu_nom, k, seed, build_search_graph)
+    .Call(`_claris_cpp_deterministic_knn`, X, nom_slots, nom_rho, nu_nom, k, seed, build_search_graph)
 }
 
 #' C++17 Fuzzy Mutual-Reachability Genie-MST & Binary-Lifting LCA Tree
@@ -28,7 +28,7 @@ cpp_deterministic_knn <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = 
 #' @return List with `labels`, `core_dist`, `median_core`, `median_mr`, `median_mst_edge`, merge tree, and CSR graph
 #' @export
 cpp_fuzzy_mreach_genie <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = NULL, k = 16L, gini_threshold = 0.45, k_clusters = 2L, seed = 42L, fuzzy_weight = 0.35) {
-    .Call(`_AutoLabeller_cpp_fuzzy_mreach_genie`, X, nom_slots, nom_rho, nu_nom, k, gini_threshold, k_clusters, seed, fuzzy_weight)
+    .Call(`_claris_cpp_fuzzy_mreach_genie`, X, nom_slots, nom_rho, nu_nom, k, gini_threshold, k_clusters, seed, fuzzy_weight)
 }
 
 #' Exact O(log N) Binary-Lifting LCA Barrier Heights Between Observation Pairs
@@ -41,7 +41,7 @@ cpp_fuzzy_mreach_genie <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom =
 #' @return Numeric vector of minimax barrier heights
 #' @export
 cpp_lca_barrier_pairs <- function(merge_left, merge_right, merge_weight, n_nodes, pairs_u, pairs_v) {
-    .Call(`_AutoLabeller_cpp_lca_barrier_pairs`, merge_left, merge_right, merge_weight, n_nodes, pairs_u, pairs_v)
+    .Call(`_claris_cpp_lca_barrier_pairs`, merge_left, merge_right, merge_weight, n_nodes, pairs_u, pairs_v)
 }
 
 #' Fast Inductive Out-of-Sample Cluster Projection and OOD Detection
@@ -62,7 +62,7 @@ cpp_lca_barrier_pairs <- function(merge_left, merge_right, merge_weight, n_nodes
 #' @return List with `predicted_cluster`, `neighbor_agreement`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
 #' @export
 cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new = NULL, nom_rho_new = NULL, k_probe = 10L) {
-    .Call(`_AutoLabeller_cpp_query_manifold_inductive`, X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe)
+    .Call(`_claris_cpp_query_manifold_inductive`, X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe)
 }
 
 #' Fast NN-Descent Entity-Cluster / Replicate-Gap Detector
@@ -73,14 +73,14 @@ cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_n
 #' @return List with `clustered`, `clustered_rows`, `n_groups`, `group_id`, and `fold_of`
 #' @export
 cpp_detect_entity_clusters <- function(X, labels, k_cv = 5L, seed = 42L) {
-    .Call(`_AutoLabeller_cpp_detect_entity_clusters`, X, labels, k_cv, seed)
+    .Call(`_claris_cpp_detect_entity_clusters`, X, labels, k_cv, seed)
 }
 
 select_pacmap_pairs_cpp <- function(X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed = 42L) {
-    .Call(`_AutoLabeller_select_pacmap_pairs_cpp`, X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed)
+    .Call(`_claris_select_pacmap_pairs_cpp`, X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed)
 }
 
 pacmap_optimize_cpp <- function(Y_init, pair_nb, pair_mn, pair_fp, n_p1 = 100L, n_p2 = 100L, n_p3 = 250L, lr = 1.0, beta1 = 0.9, beta2 = 0.999, eps = 1e-7) {
-    .Call(`_AutoLabeller_pacmap_optimize_cpp`, Y_init, pair_nb, pair_mn, pair_fp, n_p1, n_p2, n_p3, lr, beta1, beta2, eps)
+    .Call(`_claris_pacmap_optimize_cpp`, Y_init, pair_nb, pair_mn, pair_fp, n_p1, n_p2, n_p3, lr, beta1, beta2, eps)
 }
 

@@ -1,24 +1,26 @@
-Package: AutoLabeller
+Package: claris
 Type: Package
-Title: Explainable Multi-Metric Manifold Consensus Clustering
-Version: 0.2.2
+Title: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage
+Version: 0.3.0
 Authors@R: person(
     given = "Gustavo",
     family = "Pereira",
     email = "tanopereira@users.noreply.github.com",
     role = c("aut", "cre")
   )
-Description: Zero-Python, multi-metric manifold consensus clustering, exact
-    O(N * iter * K) leave-one-out bootstrap stability quantification,
-    bitwise-deterministic C++17 NN-Descent and mutual-reachability Genie-MST
-    inductive out-of-sample projection with out-of-distribution (OOD) detection,
-    contrastive sibling TreeSHAP explanations, and cliff-audited IF-THEN
-    biomarker rule induction for dense and sparse (Matrix::dgCMatrix) tabular
-    and biological omics data.
+Description: Zero-Python framework for Consensus Linear-memory Auto-K, Rule
+    Induction, and Stability triage (CLARIS): multi-metric manifold consensus
+    clustering in ceiling(log2(D)) space, parameter-free Stability-Weighted
+    Silhouette (SWS) Auto-K selection, exact O(N * iter * K) leave-one-out
+    bootstrap stability quantification, bitwise-deterministic C++17 NN-Descent
+    and mutual-reachability Genie-MST inductive out-of-sample projection with
+    out-of-distribution (OOD) detection, contrastive sibling TreeSHAP
+    explanations, and cliff-audited IF-THEN biomarker rule induction for dense,
+    mixed, and sparse (Matrix::dgCMatrix) tabular and biological omics data.
 License: MIT + file LICENSE
 Encoding: UTF-8
-URL: https://github.com/tanopereira/AutoLabeller
-BugReports: https://github.com/tanopereira/AutoLabeller/issues
+URL: https://github.com/tanopereira/claris
+BugReports: https://github.com/tanopereira/claris/issues
 Depends:
     R (>= 4.1.0)
 Imports:

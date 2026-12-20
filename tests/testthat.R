@@ -1,4 +1,4 @@
 library(testthat)
-library(AutoLabeller)
+library(claris)
 
-test_check("AutoLabeller")
+test_check("claris")

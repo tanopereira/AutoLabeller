@@ -2,7 +2,7 @@
 "_PACKAGE"
 
 ## usethis namespace: start
-#' @useDynLib AutoLabeller, .registration = TRUE
+#' @useDynLib claris, .registration = TRUE
 #' @importFrom Rcpp sourceCpp
 #' @importFrom methods as
 ## usethis namespace: end

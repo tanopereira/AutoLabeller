@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
-# Benchmark: Full 60,000-Row MNIST (60,000 x 651 active pixels, K = 10) on AutoLabeller v0.2.2
-# Head-to-head comparison of AutoLabeller-Flat (One-Hot tsss & MCA + OOF) vs. PCA+KMeans, PCA+Genie, and PCA+SNN+Leiden.
+# Benchmark: Full 60,000-Row MNIST (60,000 x 651 active pixels, K = 10) on CLARIS (claris v0.3.0)
+# Head-to-head comparison of CLARIS-Flat (One-Hot tsss & MCA + OOF) vs. PCA+KMeans, PCA+Genie, and PCA+SNN+Leiden.
 # Supports modular cached execution (--step <prep|baselines|ens_a|ens_b|resolve|aggregate> --cache-dir <dir>).
 # Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
-  library(AutoLabeller)
+  library(claris)
   library(Matrix)
   library(rnndescent)
   library(igraph)
@@ -122,7 +122,7 @@ compute_pca50 <- function(X_mat, scale_cols = FALSE) {
 
 build_snn_graph <- function(Z, knn_k = 20L) {
   N <- nrow(Z)
-  nth <- AutoLabeller:::.default_threads()
+  nth <- claris:::.default_threads()
   nn <- rnndescent::nnd_knn(Z, k = as.integer(knn_k + 1L), n_threads = nth, verbose = FALSE)
   i_idx <- c(seq_len(N), rep(seq_len(N), times = ncol(nn$idx)))
   j_idx <- c(seq_len(N), as.vector(nn$idx))
@@ -322,7 +322,7 @@ withCallingHandlers({
         estimate_k = FALSE, method = "onehot", oof_refine = FALSE
       )$clusters$cluster)
       dt <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
-      row <- make_row("AutoLabeller-Flat (One-Hot tsss, iter=20)", y60, yp, dt)
+      row <- make_row("CLARIS-Flat (One-Hot tsss, iter=20)", y60, yp, dt)
       saveRDS(row, file.path(cache_dir, "fixedk_onehot.rds"))
     } else if (step == "resolve_mca") {
       ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
@@ -338,7 +338,7 @@ withCallingHandlers({
         estimate_k = FALSE, method = "mca_umap", oof_refine = FALSE
       )$clusters$cluster)
       dt_no <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
-      r1 <- make_row("AutoLabeller-Flat (MCA, no-OOF, iter=20)", y60, yp_no, dt_no)
+      r1 <- make_row("CLARIS-Flat (MCA, no-OOF, iter=20)", y60, yp_no, dt_no)
 
       set.seed(2026L)
       t0 <- proc.time()[["elapsed"]]
@@ -347,7 +347,7 @@ withCallingHandlers({
         estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE
       )$clusters$cluster)
       dt_oof <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
-      r2 <- make_row("AutoLabeller-Flat (MCA + OOF, iter=20)", y60, yp_oof, dt_oof)
+      r2 <- make_row("CLARIS-Flat (MCA + OOF, iter=20)", y60, yp_oof, dt_oof)
       saveRDS(rbind(r1, r2), file.path(cache_dir, "fixedk_mca.rds"))
     } else if (step == "aggregate") {
       board <- rbind(
@@ -378,12 +378,12 @@ withCallingHandlers({
     set.seed(2026L)
     t0 <- proc.time()[["elapsed"]]
     yp1 <- as.integer(resolve_consensus(ens20, k_final = 10L, n_neighbors = 15L, estimate_k = FALSE, method = "onehot", oof_refine = FALSE)$clusters$cluster)
-    r1 <- make_row("AutoLabeller-Flat (One-Hot tsss, iter=20)", y60, yp1, dt_ens + (proc.time()[["elapsed"]] - t0))
+    r1 <- make_row("CLARIS-Flat (One-Hot tsss, iter=20)", y60, yp1, dt_ens + (proc.time()[["elapsed"]] - t0))
 
     set.seed(2026L)
     t0 <- proc.time()[["elapsed"]]
     yp2 <- as.integer(resolve_consensus(ens20, k_final = 10L, n_neighbors = 15L, estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
-    r2 <- make_row("AutoLabeller-Flat (MCA + OOF, iter=20)", y60, yp2, dt_ens + (proc.time()[["elapsed"]] - t0))
+    r2 <- make_row("CLARIS-Flat (MCA + OOF, iter=20)", y60, yp2, dt_ens + (proc.time()[["elapsed"]] - t0))
 
     board <- rbind(b_df, r1, r2)
     board <- board[order(-board$ARI, -board$Accuracy_pct), , drop = FALSE]

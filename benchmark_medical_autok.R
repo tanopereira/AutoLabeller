@@ -1,10 +1,10 @@
 #!/usr/bin/env Rscript
 # Unknown-K (Auto-K) Biomedical Discovery Benchmark
-# Tests AutoLabeller with ZERO knowledge of true K (fixed dataset-agnostic ceiling k_max = 12)
+# Tests CLARIS with ZERO knowledge of true K (fixed dataset-agnostic ceiling k_max = 12)
 # against default unknown-K PCA(30)+SNN+Leiden (res = 1.0).
 
 suppressPackageStartupMessages({
-  library(AutoLabeller)
+  library(claris)
   library(Matrix)
   library(data.table)
   library(readxl)
@@ -51,7 +51,7 @@ run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
       Z <- compute_pca_proj(X_z, 30L)
       as.integer(dbscan::hdbscan(Z, minPts = 10L)$cluster)
     },
-    "AutoLabeller Auto-K (UMAP + OOF)" = function() {
+    "CLARIS Auto-K (UMAP + OOF)" = function() {
       sp <- embedder_spec_v2(k = k_max, embedder = "umap", cutter = "genie", n_neighbors = nn,
                              estimate_k = TRUE, randomize = TRUE, local_scale = scale_mode,
                              col_subsample = 0.85, mst_M = 2L)
@@ -60,7 +60,7 @@ run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
                                estimate_k = TRUE, oof_refine = TRUE)
       res$clusters$cluster
     },
-    "AutoLabeller Auto-K (Hybrid + OOF)" = function() {
+    "CLARIS Auto-K (Hybrid + OOF)" = function() {
       sp <- embedder_spec_v2(k = k_max, embedder = "hybrid", cutter = "genie", n_neighbors = nn,
                              estimate_k = TRUE, randomize = TRUE, local_scale = scale_mode,
                              col_subsample = 0.85, mst_M = 2L)
@@ -69,7 +69,7 @@ run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
                                estimate_k = TRUE, oof_refine = TRUE)
       res$clusters$cluster
     },
-    "AutoLabeller Auto-K (Hybrid + Stage1-HDBSCAN)" = function() {
+    "CLARIS Auto-K (Hybrid + Stage1-HDBSCAN)" = function() {
       sp <- embedder_spec_v2(k = k_max, embedder = "hybrid", cutter = "hdbscan", n_neighbors = nn,
                              estimate_k = TRUE, randomize = TRUE, local_scale = scale_mode,
                              col_subsample = 0.85, mst_M = 2L)
@@ -78,7 +78,7 @@ run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
                                estimate_k = TRUE, oof_refine = TRUE)
       res$clusters$cluster
     },
-    "AutoLabeller Auto-K (Hybrid + Stage1-Leiden)" = function() {
+    "CLARIS Auto-K (Hybrid + Stage1-Leiden)" = function() {
       sp <- embedder_spec_v2(k = k_max, embedder = "hybrid", cutter = "leiden", n_neighbors = nn,
                              estimate_k = TRUE, randomize = TRUE, local_scale = scale_mode,
                              col_subsample = 0.85, mst_M = 2L)
@@ -87,7 +87,7 @@ run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
                                estimate_k = TRUE, oof_refine = TRUE)
       res$clusters$cluster
     },
-    "AutoLabeller Auto-K (Hybrid, no-OOF)" = function() {
+    "CLARIS Auto-K (Hybrid, no-OOF)" = function() {
       sp <- embedder_spec_v2(k = k_max, embedder = "hybrid", cutter = "genie", n_neighbors = nn,
                              estimate_k = TRUE, randomize = TRUE, local_scale = scale_mode,
                              col_subsample = 0.85, mst_M = 2L)

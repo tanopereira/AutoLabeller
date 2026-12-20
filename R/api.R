@@ -1,17 +1,19 @@
-#' Fit Explainable Multi-Metric Manifold Consensus Clustering
+#' Fit CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage
 #'
-#' High-level, one-call interface to AutoLabeller for dense tabular data, mixed
+#' High-level, one-call interface to CLARIS for dense tabular data, mixed
 #' numeric/nominal data.frames, and sparse single-cell matrices (`Matrix::dgCMatrix`).
-#' Runs multi-metric stochastic consensus clustering, exact O(N * iter * K)
-#' leave-one-out bootstrap stability auditing, optional Global + Contrastive
-#' Sibling TreeSHAP, cliff-audited depth-2 IF-THEN biomarker rule induction,
-#' and builds a `saveRDS`-safe C++17 inductive manifold index for fast
-#' out-of-sample projection and out-of-distribution (OOD) detection.
+#' Runs multi-metric stochastic consensus clustering in `ceiling(log2(D))` space,
+#' parameter-free Stability-Weighted Silhouette (`SWS`) Auto-K selection,
+#' exact `O(N * iter * K)` leave-one-out bootstrap stability auditing, optional
+#' Global + Contrastive Sibling TreeSHAP, cliff-audited depth-2 IF-THEN biomarker
+#' rule induction, and builds a `saveRDS`-safe C++17 inductive manifold index for
+#' fast out-of-sample projection and out-of-distribution (OOD) detection.
+#' (`autolabeller()` is retained as a backward-compatible alias.)
 #'
 #' @param X Input numeric matrix, mixed data.frame, or sparse `Matrix::dgCMatrix`
 #'   (observations in rows, features in columns).
-#' @param k Target number of clusters (default `5L`). Ignored as a hard cap when
-#'   `estimate_k = TRUE`.
+#' @param k Target number of clusters (default `5L`), or blind search ceiling
+#'   `k_max` when `estimate_k = TRUE`.
 #' @param embedder Embedding engine: `"umap"` (default), `"pacmap"`, `"diffusion"`,
 #'   or `"hybrid"` (stochastic multi-embedder consensus).
 #' @param cutter Stage-1 replicate cluster cutter: `"genie"` (default),
@@ -26,12 +28,12 @@
 #'   `"hdbscan"` on sparse scRNA-seq to preserve `< 1%` rare subpopulations).
 #' @param iter Number of stochastic ensemble iterations (default `25L`).
 #' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).
-#' @param estimate_k Logical; estimate cluster count automatically via OOF
-#'   explainability merging (default `FALSE`).
+#' @param estimate_k Logical; estimate cluster count automatically via `SWS`
+#'   Auto-K + optional OOF explainability merging (default `FALSE`).
 #' @param local_scale Local scaling mode inside embeddings: `"robust_bimodal"`
 #'   (default), `"z_soft"`, `"z_soft_bimodal"`, `"robust"`, or `"none"`.
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
-#'   with replicate-safe folds and Laplace-smoothed `TS-Refinement` calibration
+#'   with replicate-safe folds and Laplace-smoothed temperature calibration
 #'   (default `TRUE`).
 #' @param compute_stability Logical; compute exact LOO bootstrap stability,
 #'   margin, transitional flags, and `top_rival` (default `TRUE`).
@@ -47,9 +49,9 @@
 #'   observations (default `0.25`).
 #' @param seed Optional deterministic integer seed (default `42L`).
 #' @param verbose Logical; print progress details (default `FALSE`).
-#' @return An object of class `"autolabeller_fit"` containing `clusters`,
-#'   `consensus`, `ensemble`, `stability`, `rules`, `shap`, `manifold_index`,
-#'   and `call`.
+#' @return An object of class `c("claris_fit", "autolabeller_fit")` containing
+#'   `clusters`, `consensus`, `ensemble`, `stability`, `rules`, `shap`,
+#'   `manifold_index`, `params`, and `call`.
 #' @export
 #' @examples
 #' set.seed(42)
@@ -58,10 +60,10 @@
 #'   matrix(rnorm(120, 4, 0.35), 40, 3)
 #' )
 #' colnames(X) <- c("GeneA", "GeneB", "GeneC")
-#' fit <- autolabeller(X, k = 2L, embedder = "pacmap", iter = 6L,
-#'                     oof_refine = FALSE, compute_shap = FALSE)
+#' fit <- claris(X, k = 2L, embedder = "pacmap", iter = 6L,
+#'               oof_refine = FALSE, compute_shap = FALSE)
 #' print(fit)
-autolabeller <- function(
+claris <- function(
   X,
   k = 5L,
   embedder = c("umap", "pacmap", "diffusion", "hybrid"),
@@ -128,10 +130,11 @@ autolabeller <- function(
   )
 
   cons <- resolve_consensus(
-    ens,
+    ensemble = ens,
     k_final = as.integer(k),
-    n_neighbors = min(20L, max(5L, as.integer(n_neighbors))),
+    n_neighbors = as.integer(n_neighbors),
     estimate_k = isTRUE(estimate_k),
+    method = "mca_umap",
     oof_refine = isTRUE(oof_refine),
     verbose = isTRUE(verbose)
   )
@@ -184,17 +187,21 @@ autolabeller <- function(
       ),
       call = match.call()
     ),
-    class = "autolabeller_fit"
+    class = c("claris_fit", "autolabeller_fit")
   )
 }
 
+#' @rdname claris
 #' @export
-print.autolabeller_fit <- function(x, ...) {
+autolabeller <- claris
+
+#' @export
+print.claris_fit <- function(x, ...) {
   cl <- x$clusters
   n <- length(cl)
   k_found <- length(unique(cl[!is.na(cl)]))
   cat(sprintf(
-    "AutoLabeller Fit | N = %d | K = %d | embedder = %s | cutter = %s | iter = %d\n",
+    "CLARIS Fit | N = %d | K = %d | embedder = %s | cutter = %s | iter = %d\n",
     n, k_found, x$params$embedder, x$params$cutter, x$params$iter
   ))
   if (!is.null(x$stability)) {
@@ -221,7 +228,10 @@ print.autolabeller_fit <- function(x, ...) {
 }
 
 #' @export
-summary.autolabeller_fit <- function(object, ...) {
+print.autolabeller_fit <- print.claris_fit
+
+#' @export
+summary.claris_fit <- function(object, ...) {
   print(object)
   if (!is.null(object$stability)) {
     cat("\n")
@@ -238,9 +248,12 @@ summary.autolabeller_fit <- function(object, ...) {
   invisible(object)
 }
 
+#' @export
+summary.autolabeller_fit <- summary.claris_fit
+
 #' Project Unseen Observations Inductively with OOD Detection
 #'
-#' @param object An `"autolabeller_fit"` object.
+#' @param object A `"claris_fit"` (or `"autolabeller_fit"`) object.
 #' @param newdata New observations matching the training schema.
 #' @param k_probe Number of manifold neighbors to probe (default `10L`).
 #' @param bridge_ood_threshold Bridge-score threshold for flagging out-of-distribution
@@ -249,7 +262,7 @@ summary.autolabeller_fit <- function(object, ...) {
 #' @return Tibble with `obs_id`, `predicted_cluster`, `neighbor_agreement`,
 #'   `log_core_dist`, `bridge_score`, `nearest_train_id`, `nearest_dist`, and `is_ood`.
 #' @export
-predict.autolabeller_fit <- function(
+predict.claris_fit <- function(
   object,
   newdata,
   k_probe = 10L,
@@ -266,3 +279,7 @@ predict.autolabeller_fit <- function(
     bridge_ood_threshold = bridge_ood_threshold
   )
 }
+
+#' @rdname predict.claris_fit
+#' @export
+predict.autolabeller_fit <- predict.claris_fit

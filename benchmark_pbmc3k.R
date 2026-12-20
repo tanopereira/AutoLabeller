@@ -196,7 +196,7 @@ withCallingHandlers({
   y_l10 <- run_pca_snn_leiden_sparse(X_hvg, res = 1.0, n_pcs = 30L, knn_k = 20L)
   record_method("PCA(30) + SNN + Leiden (res=1.0)", y_l10, proc.time()[["elapsed"]] - t0)
 
-  # 3. AutoLabeller V2 (Sparse Genie+, Auto-K k<=12, OOF)
+  # 3. CLARIS V2 (Sparse Genie+, Auto-K k<=12, OOF)
   set.seed(2026L)
   t0 <- proc.time()[["elapsed"]]
   sp_g <- clustering_spec_v2(
@@ -208,9 +208,9 @@ withCallingHandlers({
     ens_g, k_final = 12L, n_neighbors = 15L,
     estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE
   )
-  record_method("AutoLabeller V2 (Sparse Genie+, Auto-K)", res_g$clusters$cluster, proc.time()[["elapsed"]] - t0)
+  record_method("CLARIS V2 (Sparse Genie+, Auto-K)", res_g$clusters$cluster, proc.time()[["elapsed"]] - t0)
 
-  # 4. AutoLabeller V2 (Sparse Lumbermark, K=9, OOF)
+  # 4. CLARIS V2 (Sparse Lumbermark, K=9, OOF)
   set.seed(2026L)
   t0 <- proc.time()[["elapsed"]]
   sp_l <- lumbermark_spec_v2(
@@ -222,13 +222,13 @@ withCallingHandlers({
     ens_l, k_final = 9L, n_neighbors = 15L,
     estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE
   )
-  record_method("AutoLabeller V2 (Sparse Lumbermark, K=9)", res_l$clusters$cluster, proc.time()[["elapsed"]] - t0)
+  record_method("CLARIS V2 (Sparse Lumbermark, K=9)", res_l$clusters$cluster, proc.time()[["elapsed"]] - t0)
 
   cat("\n================ PBMC 3K LINEAGE RECOVERY TABLE ================\n")
   print(do.call(rbind, eval_rows), right = FALSE, row.names = FALSE)
 
-  # 3. Explanatory Deep-Dive on AutoLabeller V2 (Sparse Lumbermark, K=9)
-  cat("\n=== Explanatory Analysis: AutoLabeller V2 (Sparse Lumbermark, K=9) ===\n")
+  # 3. Explanatory Deep-Dive on CLARIS V2 (Sparse Lumbermark, K=9)
+  cat("\n=== Explanatory Analysis: CLARIS V2 (Sparse Lumbermark, K=9) ===\n")
   y_best <- res_l$clusters$cluster
   lvls <- sort(unique(y_best))
 

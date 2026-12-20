@@ -11,7 +11,7 @@
 
 using namespace Rcpp;
 
-namespace autolabeller_mf {
+namespace claris_mf {
 
 static inline uint64_t splitmix64(uint64_t x) noexcept {
   uint64_t z = (x + 0x9e3779b97f4a7c15ULL);
@@ -1249,9 +1249,9 @@ private:
   }
 };
 
-} // namespace autolabeller_mf
+} // namespace claris_mf
 
-using namespace autolabeller_mf;
+using namespace claris_mf;
 
 //' Bitwise Thread-Deterministic C++17 NN-Descent k-NN
 //' @param X Numeric matrix (N x D)

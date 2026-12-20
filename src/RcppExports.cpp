@@ -12,7 +12,7 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 
 // cpp_deterministic_knn
 List cpp_deterministic_knn(NumericMatrix X, Nullable<IntegerMatrix> nom_slots, Nullable<NumericMatrix> nom_rho, Nullable<NumericVector> nu_nom, int k, int seed, bool build_search_graph);
-RcppExport SEXP _AutoLabeller_cpp_deterministic_knn(SEXP XSEXP, SEXP nom_slotsSEXP, SEXP nom_rhoSEXP, SEXP nu_nomSEXP, SEXP kSEXP, SEXP seedSEXP, SEXP build_search_graphSEXP) {
+RcppExport SEXP _claris_cpp_deterministic_knn(SEXP XSEXP, SEXP nom_slotsSEXP, SEXP nom_rhoSEXP, SEXP nu_nomSEXP, SEXP kSEXP, SEXP seedSEXP, SEXP build_search_graphSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -29,7 +29,7 @@ END_RCPP
 }
 // cpp_fuzzy_mreach_genie
 List cpp_fuzzy_mreach_genie(NumericMatrix X, Nullable<IntegerMatrix> nom_slots, Nullable<NumericMatrix> nom_rho, Nullable<NumericVector> nu_nom, int k, double gini_threshold, int k_clusters, int seed, double fuzzy_weight);
-RcppExport SEXP _AutoLabeller_cpp_fuzzy_mreach_genie(SEXP XSEXP, SEXP nom_slotsSEXP, SEXP nom_rhoSEXP, SEXP nu_nomSEXP, SEXP kSEXP, SEXP gini_thresholdSEXP, SEXP k_clustersSEXP, SEXP seedSEXP, SEXP fuzzy_weightSEXP) {
+RcppExport SEXP _claris_cpp_fuzzy_mreach_genie(SEXP XSEXP, SEXP nom_slotsSEXP, SEXP nom_rhoSEXP, SEXP nu_nomSEXP, SEXP kSEXP, SEXP gini_thresholdSEXP, SEXP k_clustersSEXP, SEXP seedSEXP, SEXP fuzzy_weightSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -48,7 +48,7 @@ END_RCPP
 }
 // cpp_lca_barrier_pairs
 NumericVector cpp_lca_barrier_pairs(IntegerVector merge_left, IntegerVector merge_right, NumericVector merge_weight, int n_nodes, IntegerVector pairs_u, IntegerVector pairs_v);
-RcppExport SEXP _AutoLabeller_cpp_lca_barrier_pairs(SEXP merge_leftSEXP, SEXP merge_rightSEXP, SEXP merge_weightSEXP, SEXP n_nodesSEXP, SEXP pairs_uSEXP, SEXP pairs_vSEXP) {
+RcppExport SEXP _claris_cpp_lca_barrier_pairs(SEXP merge_leftSEXP, SEXP merge_rightSEXP, SEXP merge_weightSEXP, SEXP n_nodesSEXP, SEXP pairs_uSEXP, SEXP pairs_vSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -64,7 +64,7 @@ END_RCPP
 }
 // cpp_query_manifold_inductive
 List cpp_query_manifold_inductive(NumericMatrix X_ref, Nullable<IntegerMatrix> nom_slots_ref, Nullable<NumericMatrix> nom_rho_ref, Nullable<NumericVector> nu_nom, IntegerVector adj_offsets, IntegerVector adj_ids, IntegerVector entry_seeds, NumericVector core_dist_ref, double median_core, IntegerVector labels_ref, NumericMatrix X_new, Nullable<IntegerMatrix> nom_slots_new, Nullable<NumericMatrix> nom_rho_new, int k_probe);
-RcppExport SEXP _AutoLabeller_cpp_query_manifold_inductive(SEXP X_refSEXP, SEXP nom_slots_refSEXP, SEXP nom_rho_refSEXP, SEXP nu_nomSEXP, SEXP adj_offsetsSEXP, SEXP adj_idsSEXP, SEXP entry_seedsSEXP, SEXP core_dist_refSEXP, SEXP median_coreSEXP, SEXP labels_refSEXP, SEXP X_newSEXP, SEXP nom_slots_newSEXP, SEXP nom_rho_newSEXP, SEXP k_probeSEXP) {
+RcppExport SEXP _claris_cpp_query_manifold_inductive(SEXP X_refSEXP, SEXP nom_slots_refSEXP, SEXP nom_rho_refSEXP, SEXP nu_nomSEXP, SEXP adj_offsetsSEXP, SEXP adj_idsSEXP, SEXP entry_seedsSEXP, SEXP core_dist_refSEXP, SEXP median_coreSEXP, SEXP labels_refSEXP, SEXP X_newSEXP, SEXP nom_slots_newSEXP, SEXP nom_rho_newSEXP, SEXP k_probeSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -88,7 +88,7 @@ END_RCPP
 }
 // cpp_detect_entity_clusters
 List cpp_detect_entity_clusters(NumericMatrix X, IntegerVector labels, int k_cv, int seed);
-RcppExport SEXP _AutoLabeller_cpp_detect_entity_clusters(SEXP XSEXP, SEXP labelsSEXP, SEXP k_cvSEXP, SEXP seedSEXP) {
+RcppExport SEXP _claris_cpp_detect_entity_clusters(SEXP XSEXP, SEXP labelsSEXP, SEXP k_cvSEXP, SEXP seedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -102,7 +102,7 @@ END_RCPP
 }
 // select_pacmap_pairs_cpp
 List select_pacmap_pairs_cpp(NumericMatrix X_coords, IntegerMatrix knn_idx, NumericMatrix knn_dist, int n_nb, int n_mn, int n_fp, int seed);
-RcppExport SEXP _AutoLabeller_select_pacmap_pairs_cpp(SEXP X_coordsSEXP, SEXP knn_idxSEXP, SEXP knn_distSEXP, SEXP n_nbSEXP, SEXP n_mnSEXP, SEXP n_fpSEXP, SEXP seedSEXP) {
+RcppExport SEXP _claris_select_pacmap_pairs_cpp(SEXP X_coordsSEXP, SEXP knn_idxSEXP, SEXP knn_distSEXP, SEXP n_nbSEXP, SEXP n_mnSEXP, SEXP n_fpSEXP, SEXP seedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -119,7 +119,7 @@ END_RCPP
 }
 // pacmap_optimize_cpp
 NumericMatrix pacmap_optimize_cpp(NumericMatrix Y_init, IntegerMatrix pair_nb, IntegerMatrix pair_mn, IntegerMatrix pair_fp, int n_p1, int n_p2, int n_p3, double lr, double beta1, double beta2, double eps);
-RcppExport SEXP _AutoLabeller_pacmap_optimize_cpp(SEXP Y_initSEXP, SEXP pair_nbSEXP, SEXP pair_mnSEXP, SEXP pair_fpSEXP, SEXP n_p1SEXP, SEXP n_p2SEXP, SEXP n_p3SEXP, SEXP lrSEXP, SEXP beta1SEXP, SEXP beta2SEXP, SEXP epsSEXP) {
+RcppExport SEXP _claris_pacmap_optimize_cpp(SEXP Y_initSEXP, SEXP pair_nbSEXP, SEXP pair_mnSEXP, SEXP pair_fpSEXP, SEXP n_p1SEXP, SEXP n_p2SEXP, SEXP n_p3SEXP, SEXP lrSEXP, SEXP beta1SEXP, SEXP beta2SEXP, SEXP epsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -140,17 +140,17 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_AutoLabeller_cpp_deterministic_knn", (DL_FUNC) &_AutoLabeller_cpp_deterministic_knn, 7},
-    {"_AutoLabeller_cpp_fuzzy_mreach_genie", (DL_FUNC) &_AutoLabeller_cpp_fuzzy_mreach_genie, 9},
-    {"_AutoLabeller_cpp_lca_barrier_pairs", (DL_FUNC) &_AutoLabeller_cpp_lca_barrier_pairs, 6},
-    {"_AutoLabeller_cpp_query_manifold_inductive", (DL_FUNC) &_AutoLabeller_cpp_query_manifold_inductive, 14},
-    {"_AutoLabeller_cpp_detect_entity_clusters", (DL_FUNC) &_AutoLabeller_cpp_detect_entity_clusters, 4},
-    {"_AutoLabeller_select_pacmap_pairs_cpp", (DL_FUNC) &_AutoLabeller_select_pacmap_pairs_cpp, 7},
-    {"_AutoLabeller_pacmap_optimize_cpp", (DL_FUNC) &_AutoLabeller_pacmap_optimize_cpp, 11},
+    {"_claris_cpp_deterministic_knn", (DL_FUNC) &_claris_cpp_deterministic_knn, 7},
+    {"_claris_cpp_fuzzy_mreach_genie", (DL_FUNC) &_claris_cpp_fuzzy_mreach_genie, 9},
+    {"_claris_cpp_lca_barrier_pairs", (DL_FUNC) &_claris_cpp_lca_barrier_pairs, 6},
+    {"_claris_cpp_query_manifold_inductive", (DL_FUNC) &_claris_cpp_query_manifold_inductive, 14},
+    {"_claris_cpp_detect_entity_clusters", (DL_FUNC) &_claris_cpp_detect_entity_clusters, 4},
+    {"_claris_select_pacmap_pairs_cpp", (DL_FUNC) &_claris_select_pacmap_pairs_cpp, 7},
+    {"_claris_pacmap_optimize_cpp", (DL_FUNC) &_claris_pacmap_optimize_cpp, 11},
     {NULL, NULL, 0}
 };
 
-RcppExport void R_init_AutoLabeller(DllInfo *dll) {
+RcppExport void R_init_claris(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

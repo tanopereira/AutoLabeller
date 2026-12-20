@@ -2,7 +2,7 @@
 % Please edit documentation in R/embedders.R
 \name{embedder_spec_v2}
 \alias{embedder_spec_v2}
-\title{Create a Multi-Embedder AutoLabeller V2 Spec (UMAP, PaCMAP, Diffusion, or Hybrid)}
+\title{Create a Multi-Embedder CLARIS Spec (UMAP, PaCMAP, Diffusion, or Hybrid)}
 \usage{
 embedder_spec_v2(
   k = 10L,
@@ -69,5 +69,5 @@ sparse scRNA-seq to preserve \verb{< 1\%} rare subpopulations).}
 Object of class \code{c("embedder_spec_v2", ..., "v2_spec")}
 }
 \description{
-Create a Multi-Embedder AutoLabeller V2 Spec (UMAP, PaCMAP, Diffusion, or Hybrid)
+Create a Multi-Embedder CLARIS Spec (UMAP, PaCMAP, Diffusion, or Hybrid)
 }

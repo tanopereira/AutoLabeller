@@ -27,7 +27,7 @@ build_manifold_index(
 \item{seed}{Deterministic integer seed (default 42)}
 }
 \value{
-Object of class "autolabeller_manifold_index" (100\% saveRDS-safe)
+Object of class \code{c("claris_manifold_index", "autolabeller_manifold_index")} (100\% saveRDS-safe)
 }
 \description{
 Constructs a bitwise-deterministic mixed-type NN-Descent CSR graph, UMAP fuzzy +

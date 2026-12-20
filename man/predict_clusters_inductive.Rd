@@ -12,7 +12,7 @@ predict_clusters_inductive(
 )
 }
 \arguments{
-\item{index}{An "autolabeller_manifold_index" (or "consensus_result" with raw_df)}
+\item{index}{A "claris_manifold_index" (or "consensus_result" with raw_df)}
 
 \item{newdata}{New observations (same schema as training raw_df)}
 
@@ -24,7 +24,7 @@ predict_clusters_inductive(
 Tibble with predicted_cluster, neighbor_agreement, log_core_dist, bridge_score, nearest_train_id, nearest_dist, is_ood
 }
 \description{
-Projects unseen observations onto a fitted AutoLabeller manifold index in milliseconds
+Projects unseen observations onto a fitted CLARIS manifold index in milliseconds
 without refitting embeddings or XGBoost, returning predicted cluster, local neighbor
 agreement, OOD density/bridge scores, and an \code{is_ood} alert flag.
 }

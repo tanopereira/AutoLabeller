@@ -1,7 +1,7 @@
-# General Visualizers for AutoLabeller Fit Objects
-# 1. plot.autolabeller_fit(): publication-ready plots (embedding, stability, rules, barriers, shap)
+# General Visualizers for CLARIS Fit Objects
+# 1. plot.claris_fit(): publication-ready plots (embedding, stability, rules, barriers, shap)
 #    using ggplot2 when available, with clean base-R graphics fallback.
-# 2. autolabeller_report(): standalone offline interactive HTML explorer for ANY autolabeller_fit.
+# 2. claris_report(): standalone offline interactive HTML explorer for ANY claris_fit.
 
 # Internal helper: extract clean 2D coordinates from any consensus embedding (N x D)
 .extract_2d_coords <- function(emb) {
@@ -78,18 +78,18 @@
   paste0("[", paste(vals, collapse = ","), "]")
 }
 
-#' Plot Diagnostics and Explanations for an AutoLabeller Fit
+#' Plot Diagnostics and Explanations for a CLARIS Fit
 #'
-#' General-purpose visualizer for any `"autolabeller_fit"` (or `"consensus_result"`)
-#' object. Uses `ggplot2` when installed and falls back cleanly to base R graphics.
+#' General-purpose visualizer for any `"claris_fit"` (or `"autolabeller_fit"` /
+#' `"consensus_result"`) object. Uses `ggplot2` when installed and falls back
+#' cleanly to base R graphics.
 #'
-#' @param x An `"autolabeller_fit"` object returned by `autolabeller()` (or a
-#'   `"consensus_result"` object).
+#' @param x A `"claris_fit"` object returned by `claris()` (or `"autolabeller_fit"`).
 #' @param type Visualization type:
 #'   - `"embedding"`: 2D consensus embedding colored by cluster, margin, stability,
 #'     or transitional status, with optional top-rival topology bridges.
 #'   - `"stability"`: Per-cluster median bootstrap margin & mean stability summary.
-#'   - `"rules"`: Induced IF-THEN biomarker rule F1 & GLT cliff-audit summary.
+#'   - `"rules"`: Induced IF-THEN biomarker rule F1 & cliff-audit summary.
 #'   - `"barriers"`: Heatmap of inter-cluster C++ Genie-MST LCA barrier heights.
 #'   - `"shap"`: Top Global TreeSHAP feature drivers per cluster.
 #' @param color_by For `type = "embedding"`, color aesthetic: `"cluster"` (default),
@@ -102,7 +102,7 @@
 #' @param ... Unused.
 #' @return A `ggplot` object when `ggplot2` is installed, or invisible `x` in base R mode.
 #' @export
-plot.autolabeller_fit <- function(
+plot.claris_fit <- function(
   x,
   type = c("embedding", "stability", "rules", "barriers", "shap"),
   color_by = c("cluster", "margin", "stability", "transitional"),
@@ -175,7 +175,7 @@ plot.autolabeller_fit <- function(
         ggplot2::geom_point(alpha = 0.72, size = 1.6) +
         ggplot2::theme_minimal(base_size = 11) +
         ggplot2::labs(
-          title = sprintf("AutoLabeller Consensus Embedding (N=%d, K=%d)", nrow(df_p), length(lvls)),
+          title = sprintf("CLARIS Consensus Embedding (N=%d, K=%d)", nrow(df_p), length(lvls)),
           subtitle = paste0("Colored by: ", color_by, if (!is.null(rival_edges)) " | Dashed lines: top-rival topology" else ""),
           x = "Consensus Dim 1", y = "Consensus Dim 2"
         )
@@ -200,7 +200,7 @@ plot.autolabeller_fit <- function(
     graphics::plot(
       df_p$Dim1, df_p$Dim2, col = pt_col, pch = 19, cex = 0.7,
       xlab = "Consensus Dim 1", ylab = "Consensus Dim 2",
-      main = sprintf("AutoLabeller Consensus Embedding (N=%d, K=%d)", nrow(df_p), length(lvls))
+      main = sprintf("CLARIS Consensus Embedding (N=%d, K=%d)", nrow(df_p), length(lvls))
     )
     if (!is.null(rival_edges)) {
       graphics::segments(rival_edges$x, rival_edges$y, rival_edges$xend, rival_edges$yend, lty = 2, col = "gray50")
@@ -328,18 +328,24 @@ plot.autolabeller_fit <- function(
   invisible(x)
 }
 
-#' Export a Standalone Interactive HTML Visual Explorer for Any AutoLabeller Fit
+#' @rdname plot.claris_fit
+#' @export
+plot.autolabeller_fit <- plot.claris_fit
+
+#' Export a Standalone Interactive HTML Visual Explorer for Any CLARIS Fit
 #'
 #' Generates a zero-dependency, completely offline interactive HTML file for any
-#' `"autolabeller_fit"` object. Includes an interactive 2D consensus manifold canvas
-#' (colorable by Cluster, Bootstrap Margin, Stability, Transitional status, or
-#' GLT Cliff Audit, with top-rival bridges and a live transition-margin slider),
-#' click-to-inspect Cluster Dossiers (induced IF-THEN rules, cliff ratio, Global &
-#' Contrastive Sibling TreeSHAP), and an inter-cluster LCA topological barrier heatmap.
+#' `"claris_fit"` (or `"autolabeller_fit"`) object. Includes an interactive 2D
+#' consensus manifold canvas (colorable by Cluster, Bootstrap Margin, Stability,
+#' Transitional status, or Cliff Audit, with top-rival bridges and a live
+#' transition-margin slider), click-to-inspect Cluster Dossiers (induced IF-THEN
+#' rules, cliff ratio, Global & Contrastive Sibling TreeSHAP), and an
+#' inter-cluster LCA topological barrier heatmap. (`autolabeller_report()` is
+#' retained as a backward-compatible alias.)
 #'
-#' @param fit An `"autolabeller_fit"` object returned by `autolabeller()`.
-#' @param file Output HTML file path (default `tempfile("autolabeller_report_", fileext = ".html")`).
-#' @param title Report title displayed in the header (default `"AutoLabeller Discovery Report"`).
+#' @param fit A `"claris_fit"` (or `"autolabeller_fit"`) object returned by `claris()`.
+#' @param file Output HTML file path (default `tempfile("claris_report_", fileext = ".html")`).
+#' @param title Report title displayed in the header (default `"CLARIS Discovery Report"`).
 #' @param max_points Maximum points rendered on the 2D scatter canvas (stratified
 #'   downsampling across clusters when `N > max_points`, default `5000L`).
 #' @param open Logical; open the generated HTML report in the default browser
@@ -350,18 +356,18 @@ plot.autolabeller_fit <- function(
 #' set.seed(42)
 #' X <- rbind(matrix(rnorm(120, 0, 0.35), 40, 3), matrix(rnorm(120, 4, 0.35), 40, 3))
 #' colnames(X) <- c("GeneA", "GeneB", "GeneC")
-#' fit <- autolabeller(X, k = 2L, embedder = "pacmap", iter = 6L, oof_refine = FALSE)
-#' html_file <- autolabeller_report(fit, file = tempfile(fileext = ".html"), open = FALSE)
+#' fit <- claris(X, k = 2L, embedder = "pacmap", iter = 6L, oof_refine = FALSE)
+#' html_file <- claris_report(fit, file = tempfile(fileext = ".html"), open = FALSE)
 #' file.exists(html_file)
-autolabeller_report <- function(
+claris_report <- function(
   fit,
-  file = tempfile("autolabeller_report_", fileext = ".html"),
-  title = "AutoLabeller Discovery Report",
+  file = tempfile("claris_report_", fileext = ".html"),
+  title = "CLARIS Discovery Report",
   max_points = 5000L,
   open = FALSE
 ) {
-  if (!inherits(fit, "autolabeller_fit")) {
-    stop("'fit' must be an 'autolabeller_fit' object returned by autolabeller().")
+  if (!inherits(fit, c("claris_fit", "autolabeller_fit"))) {
+    stop("'fit' must be a 'claris_fit' object returned by claris().")
   }
 
   coords <- .extract_2d_coords(fit$consensus$emb)
@@ -650,7 +656,7 @@ function selectCluster(id) { selId = id; renderDossier(); renderTable(); draw();
 function initHeader() {
   document.getElementById("rep-title").textContent = DATA.title;
   document.getElementById("rep-sub").textContent =
-    `AutoLabeller | N = ${DATA.n_total.toLocaleString()} (rendered ${DATA.n_rendered.toLocaleString()}) | K = ${DATA.k} | embedder = ${DATA.embedder} | cutter = ${DATA.cutter} | iter = ${DATA.iter}`;
+    `CLARIS | N = ${DATA.n_total.toLocaleString()} (rendered ${DATA.n_rendered.toLocaleString()}) | K = ${DATA.k} | embedder = ${DATA.embedder} | cutter = ${DATA.cutter} | iter = ${DATA.iter}`;
   const meanStab = DATA.clusters.reduce((a,c)=>a+(c.stab||0)*c.n,0) / Math.max(1, DATA.n_total);
   const sharpCnt = DATA.clusters.filter(c=>c.sharp).length;
   const medF1 = DATA.clusters.map(c=>c.f1).filter(v=>v!=null).sort((a,b)=>a-b);
@@ -842,3 +848,7 @@ draw();
   }
   invisible(out_path)
 }
+
+#' @rdname claris_report
+#' @export
+autolabeller_report <- claris_report

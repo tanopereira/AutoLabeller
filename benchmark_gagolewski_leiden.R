@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
-# Benchmark: AutoLabeller v0.2.2 (Flat & Zoom) vs. Classical & Graph Clustering (PCA+SNN+Leiden)
+# Benchmark: CLARIS (claris v0.3.0) (Flat & Zoom) vs. Classical & Graph Clustering (PCA+SNN+Leiden)
 # Evaluated across Marek Gagolewski's clustering-data-v1 suite (v1.2.0) + Nested_Micro.
 # Supports per-dataset cached execution (--dataset <key> --cache-dir <dir>) and --aggregate.
 # Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
-  library(AutoLabeller)
+  library(claris)
   library(Matrix)
   library(FNN)
   library(igraph)
@@ -157,7 +157,7 @@ compute_pca_projection <- function(X_scaled, max_pcs = 30L) {
 }
 
 # -----------------------------------------------------------------------------
-# 3. Baselines & AutoLabeller v0.2.2 (Flat vs. Zoom)
+# 3. Baselines & CLARIS (claris v0.3.0) (Flat vs. Zoom)
 # -----------------------------------------------------------------------------
 
 run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL) {
@@ -237,7 +237,7 @@ run_benchmark_dataset <- function(name, group, scale_flat, ds) {
       stats::cutree(genieclust::gclust(X_scaled, gini_threshold = 0.3), k = k_target)
     },
     "Direct Lumbermark (Z-Scaled)" = function() {
-      AutoLabeller:::cut_mst_lumbermark(X_scaled, n = nrow(X_scaled), k = k_target, min_cluster_size = 3L, min_cluster_factor = 0.015)
+      claris:::cut_mst_lumbermark(X_scaled, n = nrow(X_scaled), k = k_target, min_cluster_size = 3L, min_cluster_factor = 0.015)
     },
     "PCA + SNN + Leiden (res=1.0)" = function() {
       run_pca_snn_leiden(X_scaled, k_target = k_target, knn_k = 20L, res_grid = NULL)
@@ -245,7 +245,7 @@ run_benchmark_dataset <- function(name, group, scale_flat, ds) {
     "PCA + SNN + Leiden (tuned-K)" = function() {
       run_pca_snn_leiden(X_scaled, k_target = k_target, knn_k = 20L, res_grid = res_grid)
     },
-    "AutoLabeller-Flat (Genie)" = function() {
+    "CLARIS-Flat (Genie)" = function() {
       sp_flat <- embedder_spec_v2(
         k = k_target,
         embedder = "umap",
@@ -266,7 +266,7 @@ run_benchmark_dataset <- function(name, group, scale_flat, ds) {
         oof_refine = FALSE
       )$clusters$cluster)
     },
-    "AutoLabeller-Zoom (Lumbermark)" = function() {
+    "CLARIS-Zoom (Lumbermark)" = function() {
       sp_zoom <- lumbermark_spec_v2(
         k = k_target,
         min_cluster_size = 3L,

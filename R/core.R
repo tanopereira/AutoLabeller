@@ -1,4 +1,4 @@
-# AutoLabeller Core: High-Resolution Microstructure & Scalable Consensus Clustering
+# CLARIS Core: High-Resolution Microstructure & Scalable Consensus Clustering
 
 #' @import magrittr
 #' @importFrom dplyr as_tibble tibble arrange desc group_by count across all_of
@@ -2004,7 +2004,7 @@ resolve_consensus.cluster_ensemble_v2 <- function(
 #' @param gini_threshold Genie-MST Gini threshold for LCA barrier tree (default 0.45)
 #' @param scale_mode "z_soft" or "robust"
 #' @param seed Deterministic integer seed (default 42)
-#' @return Object of class "autolabeller_manifold_index" (100% saveRDS-safe)
+#' @return Object of class `c("claris_manifold_index", "autolabeller_manifold_index")` (100% saveRDS-safe)
 #' @export
 build_manifold_index <- function(
   consensus,
@@ -2109,16 +2109,16 @@ build_manifold_index <- function(
       cluster_medoids = stats::setNames(medoids, cl_lvls),
       train_log_core_q95 = as.numeric(stats::quantile(train_log_core, 0.95, names = FALSE))
     ),
-    class = "autolabeller_manifold_index"
+    class = c("claris_manifold_index", "autolabeller_manifold_index")
   )
 }
 
 #' Inductive Out-of-Sample Cluster Projection & OOD Detection
 #'
-#' Projects unseen observations onto a fitted AutoLabeller manifold index in milliseconds
+#' Projects unseen observations onto a fitted CLARIS manifold index in milliseconds
 #' without refitting embeddings or XGBoost, returning predicted cluster, local neighbor
 #' agreement, OOD density/bridge scores, and an `is_ood` alert flag.
-#' @param index An "autolabeller_manifold_index" (or "consensus_result" with raw_df)
+#' @param index A "claris_manifold_index" (or "consensus_result" with raw_df)
 #' @param newdata New observations (same schema as training raw_df)
 #' @param k_probe Number of manifold neighbors to probe (default 10)
 #' @param bridge_ood_threshold Threshold on bridge_score for OOD flagging (default 1.25)
@@ -2133,7 +2133,7 @@ predict_clusters_inductive <- function(
   if (!ensure_manifold_bridge()) {
     stop("C++ manifold_bridge.cpp is required for predict_clusters_inductive().")
   }
-  if (!inherits(index, "autolabeller_manifold_index")) {
+  if (!inherits(index, c("claris_manifold_index", "autolabeller_manifold_index"))) {
     index <- build_manifold_index(index)
   }
 

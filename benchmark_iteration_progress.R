@@ -1,9 +1,9 @@
 #!/usr/bin/env Rscript
-# Iteration-by-Iteration Convergence Benchmark for AutoLabeller v0.2.2 (iter = 1 -> 50)
+# Iteration-by-Iteration Convergence Benchmark for CLARIS (claris v0.3.0) (iter = 1 -> 50)
 # Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
-  library(AutoLabeller)
+  library(claris)
   library(palmerpenguins)
   library(mlbench)
 })

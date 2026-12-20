@@ -1,4 +1,4 @@
-test_that("high-level autolabeller() runs end-to-end with stability, rules, and inductive OOD", {
+test_that("high-level claris() and backward-compatible autolabeller() run end-to-end", {
   set.seed(42)
   X <- rbind(
     matrix(rnorm(180, 0, 0.35), 60, 3),
@@ -6,7 +6,7 @@ test_that("high-level autolabeller() runs end-to-end with stability, rules, and 
   )
   colnames(X) <- c("GeneA", "GeneB", "GeneC")
 
-  fit <- autolabeller(
+  fit <- claris(
     X,
     k = 2L,
     embedder = "pacmap",
@@ -20,6 +20,7 @@ test_that("high-level autolabeller() runs end-to-end with stability, rules, and 
     seed = 42L
   )
 
+  expect_s3_class(fit, "claris_fit")
   expect_s3_class(fit, "autolabeller_fit")
   expect_equal(length(fit$clusters), 120L)
   expect_equal(length(unique(fit$clusters)), 2L)
@@ -28,6 +29,13 @@ test_that("high-level autolabeller() runs end-to-end with stability, rules, and 
     mean(as.integer(as.factor(fit$clusters)) == rep(2:1, each = 60))
   )
   expect_gt(acc, 0.98)
+
+  # Backward-compatible alias check
+  fit_alias <- autolabeller(X, k = 2L, embedder = "pacmap", iter = 6L,
+                            oof_refine = FALSE, compute_rules = FALSE,
+                            build_index = FALSE, seed = 42L)
+  expect_s3_class(fit_alias, "claris_fit")
+  expect_s3_class(fit_alias, "autolabeller_fit")
 
   # Stability & cliff-audited rules
   expect_s3_class(fit$stability, "cluster_stability")
@@ -58,19 +66,20 @@ test_that("high-level autolabeller() runs end-to-end with stability, rules, and 
   p_stab <- plot(fit_reloaded, type = "stability")
   p_rules <- plot(fit_reloaded, type = "rules")
   p_bar <- plot(fit_reloaded, type = "barriers")
-  expect_true(inherits(p_emb, "ggplot") || inherits(p_emb, "autolabeller_fit"))
-  expect_true(inherits(p_stab, "ggplot") || inherits(p_stab, "autolabeller_fit"))
-  expect_true(inherits(p_rules, "ggplot") || inherits(p_rules, "autolabeller_fit"))
-  expect_true(inherits(p_bar, "ggplot") || inherits(p_bar, "autolabeller_fit"))
+  expect_true(inherits(p_emb, "ggplot") || inherits(p_emb, "claris_fit"))
+  expect_true(inherits(p_stab, "ggplot") || inherits(p_stab, "claris_fit"))
+  expect_true(inherits(p_rules, "ggplot") || inherits(p_rules, "claris_fit"))
+  expect_true(inherits(p_bar, "ggplot") || inherits(p_bar, "claris_fit"))
 
   tmp_html <- tempfile(fileext = ".html")
   on.exit(unlink(tmp_html), add = TRUE)
   expect_no_warning(
-    rep_path <- autolabeller_report(fit_reloaded, file = tmp_html, title = "Unit Test Report", open = FALSE)
+    rep_path <- claris_report(fit_reloaded, file = tmp_html, title = "Unit Test Report", open = FALSE)
   )
   expect_true(file.exists(rep_path))
   html_txt <- paste(readLines(rep_path, warn = FALSE), collapse = "\n")
   expect_true(grepl("Unit Test Report", html_txt, fixed = TRUE))
+  expect_true(grepl("CLARIS", html_txt, fixed = TRUE))
   expect_true(grepl("GeneA|GeneB|GeneC", html_txt))
 })
 
@@ -102,7 +111,7 @@ test_that("native sparse dgCMatrix select_hvg_sparse + clustering + rules works 
   expect_true(inherits(X_hvg, "dgCMatrix"))
   expect_equal(ncol(X_hvg), 40L)
 
-  fit_sp <- autolabeller(
+  fit_sp <- claris(
     X_hvg,
     k = 3L,
     embedder = "umap",
@@ -126,7 +135,6 @@ test_that("z_soft scaling, replicate grouping, TempScale, cliff audit, and Fishe
   expect_true(all(abs(sc$z) < 8.0))
   expect_true(all(diff(sc$z[order(x_skew)]) >= -1e-12))
 
-  # Step switch vs smooth gradient cliff audit
   x_step <- c(rnorm(120, 0, 0.4), rnorm(120, 4.0, 0.4))
   y_step <- c(rep(0L, 120L), rep(1L, 120L))
   aud_step <- audit_rule_cliff(x_step, y_step, threshold = 2.0, k_folds = 5L)
@@ -136,7 +144,6 @@ test_that("z_soft scaling, replicate grouping, TempScale, cliff audit, and Fishe
   expect_true(aud_step$is_sharp_cliff)
   expect_false(aud_grad$is_sharp_cliff)
 
-  # Exact Fisher 1D categorical subset rules
   df_cat <- data.frame(
     noise = rnorm(120),
     subtype = factor(c(rep("Alpha", 30), rep("Beta", 30), rep("Gamma", 30), rep("Delta", 30)))
@@ -145,7 +152,6 @@ test_that("z_soft scaling, replicate grouping, TempScale, cliff audit, and Fishe
   expect_equal(min(rules_cat$rules$f1), 1.0)
   expect_true(all(grepl("subtype IN", rules_cat$rules$rule)))
 
-  # Replicate detection + TempScale calibration
   ents <- rbind(matrix(rnorm(120, 0, 1.0), 20, 6), matrix(rnorm(120, 3.0, 1.0), 20, 6))
   X_rep <- ents[rep(seq_len(40), each = 3L), , drop = FALSE] + matrix(rnorm(120 * 6, 0, 0.005), 120, 6)
   y_rep <- rep(rep(1:2, each = 20), each = 3L)
@@ -162,7 +168,7 @@ test_that("SWS Auto-K recovers exact K and mixed-span guard scales wide columns"
     matrix(rnorm(50 * 4, mean =  4.0, sd = 0.45), 50, 4)
   )
   colnames(X3) <- paste0("F", 1:4)
-  fit_ak <- autolabeller(
+  fit_ak <- claris(
     X3,
     k = 8L,
     embedder = "pacmap",
@@ -179,12 +185,11 @@ test_that("SWS Auto-K recovers exact K and mixed-span guard scales wide columns"
   expect_true(is.data.frame(fit_ak$consensus$k_selection))
   expect_equal(fit_ak$consensus$k_selection$k[fit_ak$consensus$k_selection$selected], 3L)
 
-  # Mixed sparse ordinal (0..3) + wide continuous column (0..75) must not leave wide column unscaled
   X_mix <- cbind(
     matrix(sample(c(0, 0, 0, 1, 2, 3), 200 * 24, replace = TRUE), 200, 24),
     age = runif(200, 0, 75)
   )
-  Z_mix <- AutoLabeller:::local_scale_v2(X_mix, mode = "robust", col_frac = 1.0)
+  Z_mix <- claris:::local_scale_v2(X_mix, mode = "robust", col_frac = 1.0)
   expect_lte(max(abs(Z_mix[, ncol(Z_mix)])), 6.0)
 })
 
@@ -198,7 +203,7 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
   colnames(X3) <- paste0("M", 1:4)
 
   if (requireNamespace("dbscan", quietly = TRUE)) {
-    fit_hdb <- autolabeller(
+    fit_hdb <- claris(
       X3,
       k = 6L,
       embedder = "hybrid",
@@ -218,7 +223,7 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
   }
 
   if (requireNamespace("igraph", quietly = TRUE)) {
-    fit_lei <- autolabeller(
+    fit_lei <- claris(
       X3,
       k = 3L,
       embedder = "umap",

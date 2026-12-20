@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
-# External & Controlled Multi-Dataset Benchmark for AutoLabeller v0.2.2
-# Compares classical clustering, single-pass UMAP, AutoLabeller-Flat, and AutoLabeller-Zoom
+# External & Controlled Multi-Dataset Benchmark for CLARIS (claris v0.3.0)
+# Compares classical clustering, single-pass UMAP, CLARIS-Flat, and CLARIS-Zoom
 # across real-world datasets (palmerpenguins, NASA Statlog Shuttle) and stress benchmarks.
 # Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
-  library(AutoLabeller)
+  library(claris)
   library(cluster)
   library(palmerpenguins)
   library(mlbench)
@@ -198,11 +198,11 @@ run_dataset_benchmark <- function(spec_ds) {
       n_sgd_threads = 2L,
       verbose = FALSE
     )
-    cl_umap1 <- AutoLabeller:::cut_mst_lumbermark(emb1, nrow(X_scaled), k = k_true, min_cluster_size = 3L, min_cluster_factor = 0.015)
+    cl_umap1 <- claris:::cut_mst_lumbermark(emb1, nrow(X_scaled), k = k_true, min_cluster_size = 3L, min_cluster_factor = 0.015)
   })
   record("Single UMAP + Lumbermark", cl_umap1, tm)
 
-  # AutoLabeller-Flat (Fixed-K, Genie)
+  # CLARIS-Flat (Fixed-K, Genie)
   set.seed(42L)
   tm <- system.time({
     sp_flat <- embedder_spec_v2(
@@ -213,9 +213,9 @@ run_dataset_benchmark <- function(spec_ds) {
     ens_flat <- build_cluster_ensemble_v2(X_imp, sp_flat, iter = iter, show_progress = FALSE)
     res_flat <- resolve_consensus(ens_flat, k_final = k_true, estimate_k = FALSE, n_neighbors = n_neighbors, method = "mca_umap", oof_refine = TRUE)
   })
-  record("AutoLabeller-Flat (Fixed-K)", res_flat$clusters$cluster, tm)
+  record("CLARIS-Flat (Fixed-K)", res_flat$clusters$cluster, tm)
 
-  # AutoLabeller-Zoom (Fixed-K, Lumbermark + OOF)
+  # CLARIS-Zoom (Fixed-K, Lumbermark + OOF)
   set.seed(42L)
   tm <- system.time({
     sp_zoom <- lumbermark_spec_v2(
@@ -226,9 +226,9 @@ run_dataset_benchmark <- function(spec_ds) {
     ens_zoom <- build_cluster_ensemble_v2(X_imp, sp_zoom, iter = iter, show_progress = FALSE)
     res_zoom <- resolve_consensus(ens_zoom, k_final = k_true, estimate_k = FALSE, n_neighbors = n_neighbors, method = "mca_umap", oof_refine = TRUE)
   })
-  record("AutoLabeller-Zoom (Fixed-K)", res_zoom$clusters$cluster, tm)
+  record("CLARIS-Zoom (Fixed-K)", res_zoom$clusters$cluster, tm)
 
-  # AutoLabeller-Zoom (Auto-K, SWS + OOF)
+  # CLARIS-Zoom (Auto-K, SWS + OOF)
   set.seed(42L)
   tm <- system.time({
     k_upper <- k_true + 3L
@@ -240,7 +240,7 @@ run_dataset_benchmark <- function(spec_ds) {
     ens_auto <- build_cluster_ensemble_v2(X_imp, sp_auto, iter = iter, show_progress = FALSE)
     res_auto <- resolve_consensus(ens_auto, k_final = k_upper, estimate_k = TRUE, n_neighbors = n_neighbors, method = "mca_umap", oof_refine = TRUE)
   })
-  record("AutoLabeller-Zoom (Auto-K)", res_auto$clusters$cluster, tm)
+  record("CLARIS-Zoom (Auto-K)", res_auto$clusters$cluster, tm)
 
   do.call(rbind, rows)
 }

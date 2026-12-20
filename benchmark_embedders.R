@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
-# Benchmark: Zero-Python Embedder Modularity Inside AutoLabeller v0.2.2
+# Benchmark: Zero-Python Embedder Modularity Inside CLARIS (claris v0.3.0)
 # Compares UMAP (uwot), Pure-C++ PaCMAP (Rcpp + rnndescent), Self-Tuning Diffusion Maps (RSpectra),
 # and Hybrid Multi-Embedder Consensus (UMAP + PaCMAP + Diffusion) across 4 tabular/geometric sets
 # plus optional 10x Genomics PBMC 3k sparse dgCMatrix (strict zero-warning enforcement).
 
 suppressPackageStartupMessages({
-  library(AutoLabeller)
+  library(claris)
   library(Matrix)
   library(rnndescent)
   library(RSpectra)

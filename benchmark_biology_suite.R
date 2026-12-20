@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Multi-Modality Biomedical & Biological Research Benchmark Suite
-# Evaluates AutoLabeller (UMAP, Pure-C++ PaCMAP, Hybrid) vs. PCA+KMeans, Genie, and PCA+SNN+Leiden across:
+# Evaluates CLARIS (UMAP, Pure-C++ PaCMAP, Hybrid) vs. PCA+KMeans, Genie, and PCA+SNN+Leiden across:
 #   1. TCGA Pan-Cancer RNA-Seq (801 patients x 20,531 genes -> top 2,000 HVGs, 5 human tumor types)
 #   2. UCI Mice Cortex Proteomics (1,080 samples x 77 named proteins, 1,396 real NAs, 8 genotype/drug/learning classes)
 #   3. UCI Breast Cancer Wisconsin Cytology (569 FNA biopsies x 30 named nuclear features, Malignant vs Benign)
@@ -273,19 +273,19 @@ run_bio_dataset <- function(name, ds, scale_mode = "robust", cutter = "genie", i
     "PCA(30) + SNN + Leiden (tuned-K)" = function() {
       list(y = run_pca_snn_leiden(X_z, k_target = k_t, knn_k = 20L, res_grid = res_grid), obj = NULL)
     },
-    "AutoLabeller (UMAP)" = function() {
+    "CLARIS (UMAP)" = function() {
       sp <- embedder_spec_v2(k = k_t, embedder = "umap", cutter = cutter, n_neighbors = nn, randomize = TRUE, local_scale = scale_mode, col_subsample = 0.85, mst_M = 2L)
       ens <- build_cluster_ensemble_v2(X, sp, iter = iter, show_progress = FALSE)
       res <- resolve_consensus(ens, k_final = k_t, n_neighbors = nn, method = "mca_umap", oof_refine = FALSE)
       list(y = res$clusters$cluster, obj = res)
     },
-    "AutoLabeller (PaCMAP C++)" = function() {
+    "CLARIS (PaCMAP C++)" = function() {
       sp <- embedder_spec_v2(k = k_t, embedder = "pacmap", cutter = cutter, n_neighbors = nn, randomize = TRUE, local_scale = scale_mode, col_subsample = 0.85, mst_M = 2L)
       ens <- build_cluster_ensemble_v2(X, sp, iter = iter, show_progress = FALSE)
       res <- resolve_consensus(ens, k_final = k_t, n_neighbors = nn, method = "mca_umap", oof_refine = FALSE)
       list(y = res$clusters$cluster, obj = res)
     },
-    "AutoLabeller (Hybrid)" = function() {
+    "CLARIS (Hybrid)" = function() {
       sp <- embedder_spec_v2(k = k_t, embedder = "hybrid", cutter = cutter, n_neighbors = nn, randomize = TRUE, local_scale = scale_mode, col_subsample = 0.85, mst_M = 2L)
       ens <- build_cluster_ensemble_v2(X, sp, iter = iter, show_progress = FALSE)
       res <- resolve_consensus(ens, k_final = k_t, n_neighbors = nn, method = "mca_umap", oof_refine = FALSE)
@@ -331,7 +331,7 @@ run_bio_dataset <- function(name, ds, scale_mode = "robust", cutter = "genie", i
     }
   }
 
-  # Explanatory Deep-Dive on Best AutoLabeller Solution
+  # Explanatory Deep-Dive on Best CLARIS Solution
   cat(sprintf("\n--- Explanatory Research Analysis: %s on %s ---\n", best_al_name, name))
   stab <- compute_cluster_stability(best_al_res)
   corr_mask <- best_al_match$is_correct

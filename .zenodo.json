@@ -1,7 +1,7 @@
 {
-  "title": "AutoLabeller: Explainable Multi-Metric Manifold Consensus Clustering",
+  "title": "CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage",
   "upload_type": "software",
-  "description": "Zero-Python R/C++17 package for multi-metric manifold consensus clustering in ceiling(log2(D)) space, exact O(N * iter * K) leave-one-out bootstrap stability and transition auditing, bitwise-deterministic C++17 NN-Descent and mutual-reachability Genie-MST inductive out-of-sample projection with OOD detection, Global and Contrastive Sibling TreeSHAP explanations, and cliff-audited IF-THEN biomarker rule induction for dense tabular and sparse single-cell (Matrix::dgCMatrix) biological data.",
+  "description": "Zero-Python R/C++17 package for Consensus Linear-memory Auto-K, Rule Induction, and Stability triage (CLARIS): multi-metric manifold consensus clustering in ceiling(log2(D)) space, parameter-free Stability-Weighted Silhouette (SWS) Auto-K selection, exact O(N * iter * K) leave-one-out bootstrap stability and transition auditing, bitwise-deterministic C++17 NN-Descent and mutual-reachability Genie-MST inductive out-of-sample projection with OOD detection, Global and Contrastive Sibling TreeSHAP explanations, and cliff-audited IF-THEN biomarker rule induction for dense, mixed, and sparse single-cell (Matrix::dgCMatrix) biological data.",
   "creators": [
     {
       "name": "Pereira, Gustavo"

@@ -1,5 +1,5 @@
-# Zero-Python Native C++ Alternative Embedders for AutoLabeller
-# (pacmap_core.cpp is compiled directly into the AutoLabeller shared library.)
+# Zero-Python Native C++ Alternative Embedders for CLARIS
+# (pacmap_core.cpp is compiled directly into the claris shared library.)
 
 # Fast truncated SVD coordinate representation for pair distance / PCA init (dense or sparse)
 compute_compact_coords <- function(X, max_dim = 50L) {
@@ -311,7 +311,7 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
   )$membership)
 }
 
-#' Create a Multi-Embedder AutoLabeller V2 Spec (UMAP, PaCMAP, Diffusion, or Hybrid)
+#' Create a Multi-Embedder CLARIS Spec (UMAP, PaCMAP, Diffusion, or Hybrid)
 #' @param k Target number of clusters (default 10)
 #' @param embedder Embedding engine: `"pacmap"`, `"diffusion"`, `"hybrid"`, or `"umap"`
 #' @param cutter Stage-1 replicate cutter: `"genie"` (default), `"lumbermark"`,
