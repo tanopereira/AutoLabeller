@@ -331,6 +331,7 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
 #' @param metric Distance metric (default `"euclidean"`)
 #' @param randomize Logical; randomize embedder/metric/k per iteration
 #' @param estimate_k Logical; estimate K automatically
+#' @param min_cluster_frac Minimum cluster fraction of N allowed during SWS Auto-K selection (default 0.05)
 #' @param local_scale Local scaling mode (default `"robust_bimodal"`)
 #' @param col_subsample Column subsampling fraction (default 0.85)
 #' @param mst_M Mutual-reachability order M for MST (default 2)
@@ -351,11 +352,15 @@ embedder_spec_v2 <- function(
   metric = "euclidean",
   randomize = TRUE,
   estimate_k = FALSE,
+  min_cluster_frac = 0.05,
   local_scale = "robust_bimodal",
   col_subsample = 0.85,
   mst_M = 2L,
   verbose = FALSE
 ) {
+  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
+    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
+  }
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
   consensus_cutter <- match.arg(consensus_cutter)
@@ -388,6 +393,7 @@ embedder_spec_v2 <- function(
       randomize = randomize,
       recurse = FALSE,
       estimate_k = estimate_k,
+      min_cluster_frac = as.numeric(min_cluster_frac),
       threshold = 0.025,
       max_splits = max(2L, as.integer(k) + 2L),
       adaptive_neighbors = TRUE,

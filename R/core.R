@@ -805,6 +805,7 @@ cut_mst_lumbermark <- function(tree_or_emb, n, k, min_cluster_size = 3L, min_clu
 #' @param mst_M Mutual-reachability order M for deadwood::mst (NULL = adaptive)
 #' @param min_gap_ratio Minimum cross-boundary gap ratio to accept recursive split
 #' @param min_cluster_size Minimum allowed child cluster size
+#' @param min_cluster_frac Minimum cluster fraction of N allowed during Auto-K selection (default 0.05)
 #' @param verbose Logical; print progress details
 #' @return Object of class `c("clustering_spec_v2", "v2_spec")`
 #' @export
@@ -824,8 +825,12 @@ clustering_spec_v2 <- function(
   mst_M = NULL,
   min_gap_ratio = 1.8,
   min_cluster_size = 3L,
+  min_cluster_frac = DEFAULT_MIN_CLUSTER_FRAC,
   verbose = FALSE
 ) {
+  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
+    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
+  }
   resolved_max_splits <- if (is.null(max_splits)) {
     max(2L, as.integer(k) + 2L)
   } else {
@@ -849,6 +854,7 @@ clustering_spec_v2 <- function(
       mst_M = mst_M,
       min_gap_ratio = min_gap_ratio,
       min_cluster_size = as.integer(min_cluster_size),
+      min_cluster_frac = as.numeric(min_cluster_frac),
       verbose = verbose
     ),
     class = c("clustering_spec_v2", "v2_spec")
@@ -871,6 +877,7 @@ clustering_spec_v2 <- function(
 #' @param col_subsample Column subsampling fraction per iteration (default 0.85)
 #' @param mst_M Mutual-reachability order M for deadwood::mst (NULL = adaptive)
 #' @param min_gap_ratio Minimum cross-boundary gap ratio to accept recursive split
+#' @param min_cluster_frac Minimum cluster fraction of N allowed during Auto-K selection (default 0.05)
 #' @param verbose Logical; print progress details
 #' @return Object of class `c("lumbermark_spec_v2", "v2_spec")`
 #' @export
@@ -890,10 +897,14 @@ lumbermark_spec_v2 <- function(
   col_subsample = 0.85,
   mst_M = NULL,
   min_gap_ratio = 1.8,
+  min_cluster_frac = DEFAULT_MIN_CLUSTER_FRAC,
   verbose = FALSE
 ) {
   if (min_cluster_factor <= 0) {
     stop("lumbermark_spec_v2 requires min_cluster_factor > 0")
+  }
+  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
+    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
   }
   resolved_max_splits <- if (is.null(max_splits)) {
     max(2L, as.integer(k) + 2L)
@@ -918,6 +929,7 @@ lumbermark_spec_v2 <- function(
       col_subsample = col_subsample,
       mst_M = mst_M,
       min_gap_ratio = min_gap_ratio,
+      min_cluster_frac = as.numeric(min_cluster_frac),
       verbose = verbose
     ),
     class = c("lumbermark_spec_v2", "v2_spec")
@@ -1007,7 +1019,8 @@ cluster_embedding.clustering_spec_v2 <- function(
   clus[is.na(clus)] <- 0L
 
   if (isTRUE(estimate_k) && k_curr > 1L) {
-    min_cnt <- max(spec$min_cluster_size, DEFAULT_MIN_CLUSTER_FRAC * n)
+    eff_frac <- if (!is.null(spec$min_cluster_frac)) as.numeric(spec$min_cluster_frac) else DEFAULT_MIN_CLUSTER_FRAC
+    min_cnt <- max(spec$min_cluster_size, eff_frac * n)
     while (k_curr > 1L && min_cluster_count_v2(clus) <= min_cnt) {
       k_curr <- k_curr - 1L
       clus <- as.integer(stats::cutree(tmp, k = k_curr))
@@ -1742,7 +1755,7 @@ compute_emb_silhouette_v2 <- function(emb, cl, max_n = 1500L) {
 
 # Parameter-free Stability-Weighted Silhouette (SWS) Auto-K selection along the consensus MST dendrogram:
 #   SWS(K) = max(0, mean Silhouette_emb(K)) * max(0, mean normalized LOO bootstrap margin(K))
-select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max) {
+select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_frac = NULL) {
   n <- nrow(final_emb)
   k_hi <- min(as.integer(k_max), n - 2L)
   if (n < 6L || k_hi < 2L) {
@@ -1750,10 +1763,23 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max) {
     return(list(clusters = cl_fb, k_selected = length(unique(cl_fb)), k_selection = NULL))
   }
 
+  eff_frac <- if (!is.null(min_cluster_frac)) {
+    as.numeric(min_cluster_frac)
+  } else if (!is.null(spec$min_cluster_frac)) {
+    as.numeric(spec$min_cluster_frac)
+  } else {
+    DEFAULT_MIN_CLUSTER_FRAC
+  }
+  if (!is.finite(eff_frac) || eff_frac < 0.0 || eff_frac >= 0.5) {
+    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
+  }
+
   min_sz_spec <- if (!is.null(spec$min_cluster_size)) as.integer(spec$min_cluster_size) else 5L
-  min_cnt <- max(min_sz_spec, as.integer(floor(DEFAULT_MIN_CLUSTER_FRAC * n)))
+  min_cnt <- max(min_sz_spec, as.integer(floor(eff_frac * n)))
   tr <- build_mreach_mst(final_emb, if (!is.null(spec$mst_M)) spec$mst_M else 2L)
-  is_lumb <- inherits(spec, "lumbermark_spec_v2") || identical(spec$cutter, "lumbermark")
+  is_lumb <- inherits(spec, "lumbermark_spec_v2") ||
+    identical(spec$consensus_cutter, "lumbermark") ||
+    (is.null(spec$consensus_cutter) && identical(spec$cutter, "lumbermark"))
   hc <- if (!is_lumb) {
     genieclust::gclust(tr, gini = if (!is.null(spec$gini)) spec$gini else 0.3)
   } else {
@@ -1775,7 +1801,10 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max) {
         n = n,
         k = k,
         min_cluster_size = min_sz_spec,
-        min_cluster_factor = if (!is.null(spec$min_cluster_factor)) spec$min_cluster_factor else 0.0
+        min_cluster_factor = min(
+          if (!is.null(spec$min_cluster_factor)) spec$min_cluster_factor else 0.0,
+          eff_frac
+        )
       )
     }
     cl[is.na(cl)] <- 0L
@@ -1826,6 +1855,7 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max) {
 #' @param method Consensus graph method: `"sparse_knn"` (default), `"mca_umap"`, or `"onehot"`
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
 #' @param overcluster_factor Initial over-clustering multiplier prior to OOF merging (default 1.35)
+#' @param min_cluster_frac Optional minimum cluster fraction of N allowed during SWS Auto-K selection (overrides `ensemble$spec$min_cluster_frac`; default `0.05`)
 #' @param merge_threshold Optional symmetric OOF confusion merge threshold
 #' @param raw_df Original input data for OOF refinement and downstream explanations
 #' @param n_threads Number of threads for consensus UMAP
@@ -1841,6 +1871,7 @@ resolve_consensus.cluster_ensemble_v2 <- function(
   method = c("sparse_knn", "mca_umap", "onehot"),
   oof_refine = TRUE,
   overcluster_factor = 1.35,
+  min_cluster_frac = NULL,
   merge_threshold = NULL,
   raw_df = ensemble$raw_df,
   n_threads = .default_threads(),
@@ -1926,7 +1957,13 @@ resolve_consensus.cluster_ensemble_v2 <- function(
   rep_info <- NULL
   k_sel_df <- NULL
   if (isTRUE(estimate_k)) {
-    sws_res <- select_k_sws_v2(ensemble$spec, final_emb, X, k_max = as.integer(k_final))
+    sws_res <- select_k_sws_v2(
+      ensemble$spec,
+      final_emb,
+      X,
+      k_max = as.integer(k_final),
+      min_cluster_frac = min_cluster_frac
+    )
     clus_init <- sws_res$clusters
     k_sel_df <- sws_res$k_selection
     if (isTRUE(oof_refine) && !is.null(raw_df) && length(unique(clus_init)) >= 2L) {

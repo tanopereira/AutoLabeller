@@ -20,6 +20,7 @@ lumbermark_spec_v2(
   col_subsample = 0.85,
   mst_M = NULL,
   min_gap_ratio = 1.8,
+  min_cluster_frac = DEFAULT_MIN_CLUSTER_FRAC,
   verbose = FALSE
 )
 }
@@ -53,6 +54,8 @@ lumbermark_spec_v2(
 \item{mst_M}{Mutual-reachability order M for deadwood::mst (NULL = adaptive)}
 
 \item{min_gap_ratio}{Minimum cross-boundary gap ratio to accept recursive split}
+
+\item{min_cluster_frac}{Minimum cluster fraction of N allowed during Auto-K selection (default 0.05)}
 
 \item{verbose}{Logical; print progress details}
 }

@@ -18,6 +18,7 @@ embedder_spec_v2(
   metric = "euclidean",
   randomize = TRUE,
   estimate_k = FALSE,
+  min_cluster_frac = 0.05,
   local_scale = "robust_bimodal",
   col_subsample = 0.85,
   mst_M = 2L,
@@ -56,6 +57,8 @@ sparse scRNA-seq to preserve \verb{< 1\%} rare subpopulations).}
 \item{randomize}{Logical; randomize embedder/metric/k per iteration}
 
 \item{estimate_k}{Logical; estimate K automatically}
+
+\item{min_cluster_frac}{Minimum cluster fraction of N allowed during SWS Auto-K selection (default 0.05)}
 
 \item{local_scale}{Local scaling mode (default \code{"robust_bimodal"})}
 

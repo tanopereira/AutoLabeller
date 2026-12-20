@@ -243,3 +243,55 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
     expect_true(inherits(fit_lei$ensemble$spec, "lumbermark_spec_v2"))
   }
 })
+
+test_that("min_cluster_frac controls SWS Auto-K rare-population resolution", {
+  set.seed(2026)
+  # 3 macro populations (n=100 each) + 1 orthogonal rare pocket (n=12, 3.85% < 5%)
+  X_rare <- rbind(
+    matrix(rnorm(100 * 4, 0, 0.35), 100, 4) + matrix(c(8, 0, 0, 0), 100, 4, byrow = TRUE),
+    matrix(rnorm(100 * 4, 0, 0.35), 100, 4) + matrix(c(0, 8, 0, 0), 100, 4, byrow = TRUE),
+    matrix(rnorm(100 * 4, 0, 0.35), 100, 4) + matrix(c(0, 0, 8, 0), 100, 4, byrow = TRUE),
+    matrix(rnorm( 12 * 4, 0, 0.25),  12, 4) + matrix(c(0, 0, 0, 8),  12, 4, byrow = TRUE)
+  )
+  colnames(X_rare) <- paste0("F", 1:4)
+
+  # Default min_cluster_frac = 0.05 (floor = 15 > 12) caps macro discovery at K = 3
+  fit_macro <- claris(
+    X_rare,
+    k = 6L,
+    embedder = "pacmap",
+    cutter = "lumbermark",
+    n_neighbors = 10L,
+    iter = 8L,
+    estimate_k = TRUE,
+    min_cluster_frac = 0.05,
+    oof_refine = FALSE,
+    compute_stability = FALSE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+  expect_equal(length(unique(fit_macro$clusters)), 3L)
+
+  # Lowering min_cluster_frac = 0.02 (floor = 6 <= 12) recovers the rare 4th pocket (K = 4)
+  fit_rare <- claris(
+    X_rare,
+    k = 6L,
+    embedder = "pacmap",
+    cutter = "lumbermark",
+    n_neighbors = 10L,
+    iter = 8L,
+    estimate_k = TRUE,
+    min_cluster_frac = 0.02,
+    oof_refine = FALSE,
+    compute_stability = FALSE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+  expect_equal(length(unique(fit_rare$clusters)), 4L)
+  expect_equal(fit_rare$params$min_cluster_frac, 0.02)
+  expect_error(claris(X_rare, k = 4L, min_cluster_frac = 0.6), "min_cluster_frac")
+})

@@ -56,6 +56,7 @@ fit <- claris(
   cutter = "genie",          # "genie", "lumbermark", "hdbscan", or "leiden"
   iter = 25L,
   estimate_k = FALSE,        # set TRUE (with k = k_max) for blind SWS Auto-K
+  min_cluster_frac = 0.05,   # lower (e.g. 0.005-0.02) for rare <5% Auto-K discovery
   oof_refine = TRUE,
   compute_stability = TRUE,  # exact O(N * iter * K) LOO stability, margin & top_rival
   compute_rules = TRUE,      # cliff-audited depth-2 IF-THEN rules in native units

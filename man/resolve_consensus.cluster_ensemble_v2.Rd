@@ -12,6 +12,7 @@
   method = c("sparse_knn", "mca_umap", "onehot"),
   oof_refine = TRUE,
   overcluster_factor = 1.35,
+  min_cluster_frac = NULL,
   merge_threshold = NULL,
   raw_df = ensemble$raw_df,
   n_threads = .default_threads(),
@@ -33,6 +34,8 @@
 \item{oof_refine}{Logical; run out-of-fold XGBoost explainability refinement}
 
 \item{overcluster_factor}{Initial over-clustering multiplier prior to OOF merging (default 1.35)}
+
+\item{min_cluster_frac}{Optional minimum cluster fraction of N allowed during SWS Auto-K selection (overrides \code{ensemble$spec$min_cluster_frac}; default \code{0.05})}
 
 \item{merge_threshold}{Optional symmetric OOF confusion merge threshold}
 

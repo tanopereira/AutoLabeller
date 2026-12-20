@@ -30,6 +30,13 @@
 #' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).
 #' @param estimate_k Logical; estimate cluster count automatically via `SWS`
 #'   Auto-K + optional OOF explainability merging (default `FALSE`).
+#' @param min_cluster_frac Minimum valid cluster size as a fraction of `N` in
+#'   `[0, 0.5)` during `SWS` Auto-K selection (default `0.05`, i.e. `5%` for
+#'   macro-populations; lower to e.g. `0.005`–`0.02` when searching for rare
+#'   `< 1%–3%` single-cell or anomaly subpopulations).
+#' @param merge_threshold Optional symmetric out-of-fold (`OOF`) confusion
+#'   threshold `tau` in `(0, 1)` for `oof_refine` merging (default `NULL` uses
+#'   `0.12` when `estimate_k = TRUE` and `0.22` when `estimate_k = FALSE`).
 #' @param local_scale Local scaling mode inside embeddings: `"robust_bimodal"`
 #'   (default), `"z_soft"`, `"z_soft_bimodal"`, `"robust"`, or `"none"`.
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
@@ -72,6 +79,8 @@ claris <- function(
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
+  min_cluster_frac = 0.05,
+  merge_threshold = NULL,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
   oof_refine = TRUE,
   compute_stability = TRUE,
@@ -87,16 +96,22 @@ claris <- function(
   cutter <- match.arg(cutter)
   consensus_cutter <- match.arg(consensus_cutter)
   local_scale <- match.arg(local_scale)
+  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
+    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
+  }
   if (!is.null(seed)) {
     set.seed(as.integer(seed))
   }
 
+  lumb_factor <- min(0.015, max(1e-4, as.numeric(min_cluster_frac)))
   spec <- if (embedder == "umap" && cutter %in% c("genie", "lumbermark") && consensus_cutter == "auto") {
     if (cutter == "lumbermark") {
       lumbermark_spec_v2(
         k = as.integer(k),
+        min_cluster_factor = lumb_factor,
         n_neighbors = as.integer(n_neighbors),
         estimate_k = isTRUE(estimate_k),
+        min_cluster_frac = as.numeric(min_cluster_frac),
         local_scale = local_scale,
         verbose = isTRUE(verbose)
       )
@@ -105,6 +120,7 @@ claris <- function(
         k = as.integer(k),
         n_neighbors = as.integer(n_neighbors),
         estimate_k = isTRUE(estimate_k),
+        min_cluster_frac = as.numeric(min_cluster_frac),
         local_scale = local_scale,
         verbose = isTRUE(verbose)
       )
@@ -115,8 +131,10 @@ claris <- function(
       embedder = embedder,
       cutter = cutter,
       consensus_cutter = consensus_cutter,
+      min_cluster_factor = lumb_factor,
       n_neighbors = as.integer(n_neighbors),
       estimate_k = isTRUE(estimate_k),
+      min_cluster_frac = as.numeric(min_cluster_frac),
       local_scale = local_scale,
       verbose = isTRUE(verbose)
     )
@@ -136,6 +154,8 @@ claris <- function(
     estimate_k = isTRUE(estimate_k),
     method = "mca_umap",
     oof_refine = isTRUE(oof_refine),
+    min_cluster_frac = as.numeric(min_cluster_frac),
+    merge_threshold = merge_threshold,
     verbose = isTRUE(verbose)
   )
 
@@ -183,7 +203,9 @@ claris <- function(
         embedder = embedder,
         cutter = cutter,
         iter = as.integer(iter),
-        estimate_k = isTRUE(estimate_k)
+        estimate_k = isTRUE(estimate_k),
+        min_cluster_frac = as.numeric(min_cluster_frac),
+        merge_threshold = merge_threshold
       ),
       call = match.call()
     ),
