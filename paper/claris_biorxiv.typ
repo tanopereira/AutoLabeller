@@ -697,10 +697,10 @@ To test high-dimensional manifold accuracy and linear memory scaling, we evaluat
   #table(
     columns: (1.25fr, 1.55fr, 1.85fr, 0.90fr),
     align: (left,center,center,center,),
-    table.header([Scale ($N$)], [Dense $N times N$ float64 Dissimilarity], [CLARIS $N times 20 + N times 200$ (`iter = 20, K = 10`)], [Reduction Factor],),
+    table.header([Scale (N)], [Dense N × N float64 Dissimilarity], [CLARIS N × 20 + N × 200 (`iter = 20, K = 10`)], [Reduction Factor],),
     
-    [$N = 60\,000$ (MNIST-60K)], [$26.82 upright(" GiB")$], [#strong[$0.09 upright(" GiB")$]], [$approx 298 times$],
-    [$N = 20\,000\,000$], [$2\,980\,232 upright(" GiB")$ ($approx 3.2 upright(" PB")$)], [#strong[$31.29 upright(" GiB")$]], [$approx 95\,245 times$],
+    [N = 60,000 (MNIST-60K)], [26.82 GiB], [#strong[0.09 GiB]], [≈ 298×],
+    [N = 20,000,000], [2,980,232 GiB (≈ 3.2 PB)], [#strong[31.29 GiB]], [≈ 95,245×],
   )
 ]
 

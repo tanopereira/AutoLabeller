@@ -434,10 +434,10 @@ Although motivated by biological discovery, the $O(N \cdot B \cdot c)$ consensus
 
 To test high-dimensional manifold accuracy and linear memory scaling, we evaluate all **60,000 training images** from Gagolewski's `mnist/digits70k` (`v1.2.0`, `D = 651` active pixels, `K = 10`, `Total warnings: 0`, exact 1-to-1 bipartite matching accuracy):
 
-| Scale ($N$) | Dense $N \times N$ float64 Dissimilarity | CLARIS $N \times 20 + N \times 200$ (`iter = 20, K = 10`) | Reduction Factor |
+| Scale (N) | Dense N × N float64 Dissimilarity | CLARIS N × 20 + N × 200 (`iter = 20, K = 10`) | Reduction Factor |
 | :--- | :---: | :---: | :---: |
-| $N = 60{,}000$ (MNIST-60K) | $26.82\text{ GiB}$ | **$0.09\text{ GiB}$** | $\approx 298\times$ |
-| $N = 20{,}000{,}000$ | $2{,}980{,}232\text{ GiB}$ ($\approx 3.2\text{ PB}$) | **$31.29\text{ GiB}$** | $\approx 95{,}245\times$ |
+| N = 60,000 (MNIST-60K) | 26.82 GiB | **0.09 GiB** | ≈ 298× |
+| N = 20,000,000 | 2,980,232 GiB (≈ 3.2 PB) | **31.29 GiB** | ≈ 95,245× |
 
 #### Fixed-$K$ (`K = 10` Supplied)
 | Method | `K_pred` | ARI | NMI | 1-to-1 Accuracy | Minority F1 | Time (s)* |
