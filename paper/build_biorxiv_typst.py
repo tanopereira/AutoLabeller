@@ -63,8 +63,8 @@ def choose_table_spec(table_block: str, ncols: int) -> str:
         return "(2.35fr, 0.78fr, 0.85fr, 0.85fr, 1.02fr, 0.92fr, 0.82fr)"
     if ncols == 5 and "Pure-C++" in table_block:
         return "(1.75fr, 1.10fr, 1.15fr, 1.15fr, 1.10fr)"
-    if ncols == 7 and "PalmerPenguins" in table_block:
-        return "(1.75fr, 0.85fr, 0.85fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr)"
+    if ncols == 8 and "PalmerPenguins" in table_block:
+        return "(1.72fr, 0.88fr, 0.85fr, 0.88fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr)"
     cols = ["1.9fr"] + ["1.0fr"] * (ncols - 1)
     return "(" + ", ".join(cols) + ")"
 

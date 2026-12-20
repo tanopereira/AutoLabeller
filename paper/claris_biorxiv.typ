@@ -807,24 +807,24 @@ Across four mixed-unit and synthetic stress benchmarks (`iter = 12`, `Total warn
 #block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
   #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
-    columns: (1.75fr, 0.85fr, 0.85fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr),
-    align: (left,center,center,center,center,center,center,),
-    table.header([Method], [Mean ARI], [Mean NMI], [`PalmerPenguins` ARI], [`NASA_Shuttle` ARI], [`Nested_Micro` ARI], [`HeavyTail_t3` ARI],),
+    columns: (1.72fr, 0.88fr, 0.85fr, 0.88fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr),
+    align: (left,center,center,center,center,center,center,center,),
+    table.header([Method], [#strong[ARI Mean Rank]], [#strong[Median ARI]], [#strong[Mean Regret]], [`PalmerPenguins` ARI], [`NASA_Shuttle` ARI], [`Nested_Micro` ARI], [`HeavyTail_t3` ARI],),
     
-    [#strong[CLARIS-Flat (Fixed-$K$)]], [#strong[0.8229]], [0.8171], [#strong[0.9429] (`MinF1=0.954`)], [0.5655], [0.8716], [0.9117],
-    [#strong[CLARIS-Zoom (Fixed-$K$)]], [0.8128], [#strong[0.8293]], [0.7982], [#strong[0.7305]], [0.7224 (`MinF1=1.000`)], [#strong[1.0000]],
-    [Single UMAP + Lumbermark], [0.7864], [0.8018], [0.9313], [0.2565], [#strong[0.9750]], [0.9828],
-    [Ward.D2 (Z-Scaled)], [0.7660], [0.7635], [0.9062], [0.4012], [0.8722], [0.8844],
-    [K-Means (Z-Scaled)], [0.7161], [0.7088], [0.7803], [0.2399], [0.8442], [#strong[1.0000]],
-    [PCA + K-Means], [0.6734], [0.6577], [0.7803], [0.4575], [0.8309], [0.6250],
-    [PAM / K-Medoids (Z-Scaled)], [0.6662], [0.6793], [0.7624], [0.3208], [0.8192], [0.7626],
-    [#strong[CLARIS-Zoom (`SWS` Auto-$K$)]], [0.5844], [0.6371], [0.7810 (`K=5`)], [0.2459 (`K=2`)], [0.6630 (`K=4`)], [0.6475 (`K=3`)],
-    [K-Means (Raw)], [0.3400], [0.4023], [0.3157], [0.2377], [0.2305], [0.5763],
+    [#strong[CLARIS-Flat (Fixed-$K$)]], [#strong[2.50]], [0.8917], [#strong[0.0892]], [#strong[0.9429] (`MinF1=0.954`)], [0.5655], [0.8716], [0.9117],
+    [Single UMAP + Lumbermark], [3.00], [#strong[0.9531]], [0.1257], [0.9313], [0.2565], [#strong[0.9750]], [0.9828],
+    [#strong[CLARIS-Zoom (Fixed-$K$)]], [3.38], [0.7644], [0.0993], [0.7982], [#strong[0.7305]], [0.7224 (`MinF1=1.000`)], [#strong[1.0000]],
+    [Ward.D2 (Z-Scaled)], [3.50], [0.8783], [0.1461], [0.9062], [0.4012], [0.8722], [0.8844],
+    [K-Means (Z-Scaled)], [5.00], [0.8122], [0.1960], [0.7803], [0.2399], [0.8442], [#strong[1.0000]],
+    [PCA + K-Means], [5.62], [0.7026], [0.2387], [0.7803], [0.4575], [0.8309], [0.6250],
+    [PAM / K-Medoids (Z-Scaled)], [6.25], [0.7625], [0.2459], [0.7624], [0.3208], [0.8192], [0.7626],
+    [#strong[CLARIS-Zoom (`SWS` Auto-$K$)]], [6.75], [0.6552], [0.3278], [0.7810 (`K=5`)], [0.2459 (`K=2`)], [0.6630 (`K=4`)], [0.6475 (`K=3`)],
+    [K-Means (Raw)], [9.00], [0.2767], [0.5720], [0.3157], [0.2377], [0.2305], [0.5763],
   )
 ]
 
 
-`CLARIS-Flat` and `CLARIS-Zoom` take `#1` and `#2` overall (`Mean ARI = 0.8229` and `0.8128`\; `Mean NMI = 0.8171` and `0.8293`), with `Flat` leading on `PalmerPenguins` (`0.9429`) and `Zoom` leading on `NASA_Shuttle` (`0.7305`) and `HeavyTail_t3` (`1.0000`); under `SWS` Auto-$K$ at `iter = 12`, `< 5%` synthetic minority pockets (`3.3%–3.9%`) sit below the $floor.l 0.05 N floor.r$ macro-population floor (`K = 4` on `Nested_Micro`, `K = 3` on `HeavyTail_t3`). Across bootstrap convergence sweeps ($B = 1 arrow.r 50$ on default `CLARIS-Flat`), unsampled rates drop from `32.09%` ($B = 1$) to `0.05%` ($B = 8$) and #strong[`0.00%` by $B = 12$], with `Mean ARI` rising from `0.1655` ($B = 1$) to `0.5680` ($B = 8$), `0.6608` ($B = 12$, `Stability_vs_50 = 0.8004`, `PalmerPenguins = 0.9205–0.9354` at $B = 12 upright("–") 20$), and #strong[`0.7375` at $B = 50$] (where blind `SWS` Auto-$K$ recovers exact `K = 6/6` on `Nested_Micro` at `0.9050` ARI and `0.9347` NMI).
+Following Section 3.1's rank- and regret-based protocol, #strong[`CLARIS-Flat` ranks `#1` in both `ARI Mean Rank` (`2.50`) and `Mean Regret` (`0.0892`, with `CLARIS-Zoom` `#2` in `Mean Regret` at `0.0993`)], leading on `PalmerPenguins` (`0.9429`), while `CLARIS-Zoom` leads on `NASA_Shuttle` (`0.7305`) and `HeavyTail_t3` (`1.0000`). Although `Single UMAP + Lumbermark` achieves the highest `Median ARI` (`0.9531`) via the two clean synthetic benchmarks (`0.9750`, `0.9828`), its single-pass collapse on real imbalanced `NASA_Shuttle` spacecraft telemetry (`0.2565`) inflates its `Mean Regret` by `41%` relative to `CLARIS-Flat` (`0.1257` vs.~`0.0892`). Under `SWS` Auto-$K$ at `iter = 12`, `< 5%` synthetic minority pockets (`3.3%–3.9%`) sit below the $floor.l 0.05 N floor.r$ macro-population floor (`K = 4` on `Nested_Micro`, `K = 3` on `HeavyTail_t3`). Across bootstrap convergence sweeps ($B = 1 arrow.r 50$ on default `CLARIS-Flat`), median unsampled rates drop from `32.00%` ($B = 1$) to `0.07%` ($B = 8$) and #strong[`0.00%` across all datasets by $B = 12$], while #strong[`Median ARI`] rises monotonically from `0.1073` ($B = 1$, where single-pass `NASA_Shuttle` scores `-0.0709`) to `0.6184` ($B = 8$), `0.6206` ($B = 12$, #strong[`Median Stability_vs_50 = 0.8742`], `PalmerPenguins = 0.9205–0.9354` at $B = 12 upright("–") 20$), and #strong[`0.9050` at $B = 50$] (where blind `SWS` Auto-$K$ recovers exact `K = 6/6` on `Nested_Micro` at `0.9050` ARI and `0.9347` NMI).
 
 == A.5 What Happens When We Recurse? (`CLARIS-Flat` vs.~`CLARIS-Zoom`)
 <a.5-what-happens-when-we-recurse-claris-flat-vs.-claris-zoom>
