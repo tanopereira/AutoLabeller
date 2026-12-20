@@ -2473,18 +2473,29 @@ print.cluster_shap_explanation <- function(x, top_k = 3L, ...) {
 #' Operates directly on nonzero slots of a Matrix::dgCMatrix without densifying.
 #' @param counts Sparse Matrix (observations x features) of non-negative counts
 #' @param n_top Number of highly variable features to retain
-#' @param scale_factor Target library-size normalization factor (default 10000)
+#' @param scale_factor Optional target library-size normalization factor. When
+#'   `NULL` (default), uses `10000` (CP10K) for genome-scale matrices
+#'   (`ncol(counts) >= 1000`) and the median positive library size for smaller
+#'   targeted panels.
 #' @param keep_features Optional character vector of feature names to retain if expressed
 #' @return Normalized sparse dgCMatrix (observations x selected features)
 #' @export
-select_hvg_sparse <- function(counts, n_top = 2000L, scale_factor = 10000, keep_features = NULL) {
+select_hvg_sparse <- function(counts, n_top = 2000L, scale_factor = NULL, keep_features = NULL) {
   sp <- methods::as(counts, "CsparseMatrix")
   if (is.null(colnames(sp))) {
     colnames(sp) <- paste0("V", seq_len(ncol(sp)))
   }
 
   lib_sz <- Matrix::rowSums(sp)
-  inv_lib <- ifelse(lib_sz > 0, scale_factor / lib_sz, 0)
+  eff_sf <- if (!is.null(scale_factor)) {
+    as.numeric(scale_factor)
+  } else if (ncol(sp) >= 1000L) {
+    10000.0
+  } else {
+    pos_lib <- lib_sz[lib_sz > 0]
+    if (length(pos_lib) > 0L) stats::median(pos_lib) else 100.0
+  }
+  inv_lib <- ifelse(lib_sz > 0, eff_sf / lib_sz, 0)
   X_lin <- Matrix::Diagonal(x = inv_lib) %*% sp
   X_lin <- methods::as(X_lin, "CsparseMatrix")
   X_lin@x <- pmax(0, X_lin@x)
@@ -2494,30 +2505,30 @@ select_hvg_sparse <- function(counts, n_top = 2000L, scale_factor = 10000, keep_
   if (length(expr_idx) == 0L) {
     expr_idx <- seq_len(ncol(X_lin))
   }
-  X_lin_sub <- X_lin[, expr_idx, drop = FALSE]
+  X_log <- X_lin[, expr_idx, drop = FALSE]
+  X_log@x <- log1p(X_log@x)
 
-  # Compute Fano dispersion (Var / Mean) on linear library-normalized counts before log1p
-  # (avoids log compression inverting rare noise genes above true lineage markers)
-  mu_lin <- as.numeric(Matrix::colMeans(X_lin_sub))
-  X_sq <- X_lin_sub
+  # Variance-stabilized log-Fano dispersion (Var_log / Mean_log):
+  # suppresses ubiquitous high-mean housekeeping/ribosomal genes (q -> 1)
+  # while preserving sharp lineage-specific and rare-subtype markers.
+  mu_log <- as.numeric(Matrix::colMeans(X_log))
+  X_sq <- X_log
   X_sq@x <- X_sq@x^2
-  v_lin <- pmax(0, as.numeric(Matrix::colMeans(X_sq)) - mu_lin^2)
-  disp <- v_lin / pmax(mu_lin, 1e-6)
+  v_log <- pmax(0, as.numeric(Matrix::colMeans(X_sq)) - mu_log^2)
+  disp <- v_log / pmax(mu_log, 1e-6)
 
-  k_take <- min(as.integer(n_top), ncol(X_lin_sub))
+  k_take <- min(as.integer(n_top), ncol(X_log))
   sel <- order(disp, decreasing = TRUE)[seq_len(k_take)]
 
   if (!is.null(keep_features) && length(keep_features) > 0L) {
-    force_idx <- match(keep_features, colnames(X_lin_sub))
+    force_idx <- match(keep_features, colnames(X_log))
     force_idx <- force_idx[!is.na(force_idx)]
     sel <- sort(unique(c(sel, force_idx)))
   } else {
     sel <- sort(sel)
   }
 
-  X_out <- X_lin_sub[, sel, drop = FALSE]
-  X_out@x <- log1p(X_out@x)
-  X_out
+  X_log[, sel, drop = FALSE]
 }
 
 #' Compute exact O(N * iter * K) leave-one-out per-observation bootstrap stability

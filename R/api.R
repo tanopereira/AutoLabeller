@@ -17,8 +17,8 @@
 #' @param cutter Stage-1 replicate cluster cutter: `"genie"` (default),
 #'   `"lumbermark"` (recommended for rare `< 2%` biological subpopulations),
 #'   `"hdbscan"` (density cutter routing noise to zero under MCA missingness
-#'   orthogonality; strong for blind `estimate_k = TRUE` discovery on $N \le 10{,}000$;
-#'   requires `dbscan`), or `"leiden"` ($O(N \cdot k)$ SNN modularity cutter;
+#'   orthogonality; strong for blind `estimate_k = TRUE` discovery on `N <= 10000`;
+#'   requires `dbscan`), or `"leiden"` (`O(N * k)` SNN modularity cutter;
 #'   requires `igraph`).
 #' @param iter Number of stochastic ensemble iterations (default `25L`).
 #' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).

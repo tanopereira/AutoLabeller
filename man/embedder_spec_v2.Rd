@@ -30,7 +30,7 @@ embedder_spec_v2(
 
 \item{cutter}{Stage-1 replicate cutter: \code{"genie"} (default), \code{"lumbermark"},
 \code{"hdbscan"} (density cutter routing noise to zero under MCA missingness
-orthogonality; requires \code{dbscan}), or \code{"leiden"} ($O(N \cdot k)$ SNN
+orthogonality; requires \code{dbscan}), or \code{"leiden"} (\code{O(N * k)} SNN
 modularity cutter; requires \code{igraph}). For \code{"hdbscan"} and \code{"leiden"},
 Stage-2 consensus resolution uses the \code{Genie} / \code{SWS} dendrogram cutter.}
 

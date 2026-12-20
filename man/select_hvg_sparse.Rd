@@ -7,7 +7,7 @@
 select_hvg_sparse(
   counts,
   n_top = 2000L,
-  scale_factor = 10000,
+  scale_factor = NULL,
   keep_features = NULL
 )
 }
@@ -16,7 +16,10 @@ select_hvg_sparse(
 
 \item{n_top}{Number of highly variable features to retain}
 
-\item{scale_factor}{Target library-size normalization factor (default 10000)}
+\item{scale_factor}{Optional target library-size normalization factor. When
+\code{NULL} (default), uses \code{10000} (CP10K) for genome-scale matrices
+(\code{ncol(counts) >= 1000}) and the median positive library size for smaller
+targeted panels.}
 
 \item{keep_features}{Optional character vector of feature names to retain if expressed}
 }

@@ -316,7 +316,7 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
 #' @param embedder Embedding engine: `"pacmap"`, `"diffusion"`, `"hybrid"`, or `"umap"`
 #' @param cutter Stage-1 replicate cutter: `"genie"` (default), `"lumbermark"`,
 #'   `"hdbscan"` (density cutter routing noise to zero under MCA missingness
-#'   orthogonality; requires `dbscan`), or `"leiden"` ($O(N \cdot k)$ SNN
+#'   orthogonality; requires `dbscan`), or `"leiden"` (`O(N * k)` SNN
 #'   modularity cutter; requires `igraph`). For `"hdbscan"` and `"leiden"`,
 #'   Stage-2 consensus resolution uses the `Genie` / `SWS` dendrogram cutter.
 #' @param gini Genie Gini threshold (default 0.3)
