@@ -307,7 +307,11 @@ plot.claris_fit <- function(
   if (is.null(shap_obj)) {
     stop("TreeSHAP explanation not found; fit with compute_shap = TRUE or run explain_clusters_shap(fit$consensus).")
   }
-  gdf <- as.data.frame(shap_obj$global_shap)
+  g_raw <- if (!is.null(shap_obj$global_drivers)) shap_obj$global_drivers else shap_obj$global_shap
+  if (is.null(g_raw) || nrow(g_raw) == 0L) {
+    stop("TreeSHAP global_drivers table is empty.")
+  }
+  gdf <- as.data.frame(g_raw)
   gdf <- gdf[gdf$rank <= as.integer(top_n), , drop = FALSE]
   gdf$cluster_lbl <- paste0("Cluster ", gdf$cluster)
 
@@ -421,8 +425,14 @@ claris_report <- function(
   # Per-cluster summary combining stability, rules, centroids, and optional SHAP
   cs_tab <- if (!is.null(fit$stability)) as.data.frame(fit$stability$cluster_summary) else NULL
   rl_tab <- if (!is.null(fit$rules)) as.data.frame(fit$rules$rules) else NULL
-  gshap_tab <- if (!is.null(fit$shap)) as.data.frame(fit$shap$global_shap) else NULL
-  cshap_tab <- if (!is.null(fit$shap)) as.data.frame(fit$shap$contrastive_shap) else NULL
+  g_raw <- if (!is.null(fit$shap)) {
+    if (!is.null(fit$shap$global_drivers)) fit$shap$global_drivers else fit$shap$global_shap
+  } else NULL
+  c_raw <- if (!is.null(fit$shap)) {
+    if (!is.null(fit$shap$sibling_drivers)) fit$shap$sibling_drivers else fit$shap$contrastive_shap
+  } else NULL
+  gshap_tab <- if (!is.null(g_raw) && nrow(g_raw) > 0L) as.data.frame(g_raw) else NULL
+  cshap_tab <- if (!is.null(c_raw) && nrow(c_raw) > 0L) as.data.frame(c_raw) else NULL
 
   clusters_list <- lapply(lvls, function(cl) {
     rows_c <- which(cl_chr == cl)
@@ -444,9 +454,9 @@ claris_report <- function(
     c_pair <- ""
     c_list <- list()
     if (!is.null(cshap_tab) && nrow(cshap_tab) > 0L) {
-      # Find first sibling pair involving this cluster
+      # Find first sibling pair involving this cluster (exact string match, safe for parentheses/+)
       p_str <- as.character(cshap_tab$pair)
-      hit <- grep(paste0("(^| vs )", cl, "($| vs )"), p_str)
+      hit <- which(vapply(strsplit(p_str, " vs ", fixed = TRUE), function(parts) any(parts == cl), logical(1L)))
       if (length(hit) > 0L) {
         c_pair <- p_str[hit[1L]]
         sub_c <- cshap_tab[p_str == c_pair, , drop = FALSE]

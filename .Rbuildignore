@@ -22,5 +22,8 @@
 ^test_.*\.R$
 ^verify_.*\.R$
 ^scratch_tests$
+^figures$
+^paper$
+^docs$
 ^.*\.tar\.gz$
 ^.*\.Rcheck$

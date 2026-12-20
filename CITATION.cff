@@ -5,8 +5,10 @@ type: software
 authors:
   - given-names: Gustavo
     family-names: Pereira
+    email: tanopereira@gmail.com
+    affiliation: "Independent Researcher, Stockholm, Sweden"
 repository-code: "https://github.com/tanopereira/claris"
-url: "https://github.com/tanopereira/claris"
+url: "https://tanopereira.github.io/claris/"
 doi: "10.5281/zenodo.25393516"
 license: MIT
 version: "0.3.0"

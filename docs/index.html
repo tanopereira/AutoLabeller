@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CLARIS — Consensus Linear-Memory Auto-K, Rule Induction &amp; Stability Triage</title>
+<meta name="description" content="Zero-Python R/C++17 framework for single-cell immunology, cancer transcriptomics, borderline biopsy uncertainty triage, and cliff-audited biomarker rule induction.">
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --fg: #0f172a;
+    --slate: #334155;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --navy: #1e3a8a;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --emerald: #059669;
+    --emerald-soft: #ecfdf5;
+    --amber-soft: #fffbeb;
+    --code-bg: #0f172a;
+    --code-fg: #f8fafc;
+    --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --card: #111827;
+    --fg: #f1f5f9;
+    --slate: #cbd5e1;
+    --muted: #94a3b8;
+    --border: #1f2937;
+    --navy: #93c5fd;
+    --primary: #3b82f6;
+    --primary-soft: #1e293b;
+    --emerald: #34d399;
+    --emerald-soft: #064e3b;
+    --amber-soft: #1f2937;
+    --code-bg: #030712;
+    --code-fg: #e2e8f0;
+    --shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.55;
+    font-size: 15px;
+  }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .container { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+
+  /* Top bar */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 0;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--fg);
+  }
+  .badge-ver {
+    font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13.5px;
+    flex-wrap: wrap;
+  }
+  .nav-links a { color: var(--slate); font-weight: 500; }
+  .nav-links a:hover { color: var(--primary); text-decoration: none; }
+  .btn-ghost {
+    font-size: 12.5px;
+    padding: 5px 11px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  /* Hero */
+  .hero {
+    padding: 42px 0 30px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--primary-soft) 0%, var(--bg) 100%);
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--primary);
+    margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: clamp(26px, 3.4vw, 38px);
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    max-width: 980px;
+  }
+  .lead {
+    margin: 0 0 20px;
+    font-size: 16.5px;
+    color: var(--slate);
+    max-width: 940px;
+  }
+  .author-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    font-size: 13.5px;
+    color: var(--slate);
+    margin-bottom: 22px;
+  }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 17px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--fg);
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: transform 0.12s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+  .btn-secondary {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border-color: var(--emerald);
+  }
+
+  /* Metric highlights */
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin: 26px 0 10px;
+  }
+  .metric-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .metric-val {
+    font-size: 22px;
+    font-weight: 750;
+    color: var(--navy);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .metric-lbl {
+    font-size: 13px;
+    font-weight: 650;
+    margin-top: 2px;
+  }
+  .metric-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  /* Sections */
+  section { padding: 34px 0; }
+  h2 {
+    margin: 0 0 8px;
+    font-size: 23px;
+    letter-spacing: -0.01em;
+  }
+  .sec-sub {
+    color: var(--muted);
+    margin: 0 0 18px;
+    font-size: 14.5px;
+    max-width: 880px;
+  }
+
+  /* Interactive Demo Workbench */
+  .workbench {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    padding: 8px 13px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--slate);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+  .cohort-note {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    background: var(--primary-soft);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--slate);
+  }
+  .demo-frame {
+    width: 100%;
+    height: 830px;
+    border: 0;
+    display: block;
+    background: var(--card);
+  }
+
+  /* 3 Pillars */
+  .pillars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .pillar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .pillar h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    color: var(--navy);
+  }
+  .pillar p {
+    margin: 0;
+    font-size: 13.8px;
+    color: var(--slate);
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.88em;
+    background: var(--primary-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* Figures Grid */
+  .fig-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 600px) { .fig-grid { grid-template-columns: 1fr; } }
+  .fig-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .fig-card img {
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    cursor: zoom-in;
+    background: #ffffff;
+  }
+  .fig-cap {
+    margin-top: 10px;
+    font-size: 12.8px;
+    color: var(--slate);
+  }
+
+  /* Code quickstart */
+  pre {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 16px 18px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+    border: 1px solid var(--border);
+    margin: 0;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+
+  /* Lightbox modal */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.86);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    cursor: zoom-out;
+  }
+  .modal img {
+    max-width: 96vw;
+    max-height: 92vh;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 26px 0 38px;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container topbar-inner">
+    <div class="brand">
+      <span>CLARIS</span>
+      <span class="badge-ver">claris v0.3.0 · R / C++17</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#interactive-demos">Live Biomedical Demos</a>
+      <a href="#clinical-pillars">Methodological Highlights</a>
+      <a href="#paper-figures">Manuscript Figures</a>
+      <a href="#quickstart">R &amp; Seurat Quickstart</a>
+      <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">Preprint PDF</a>
+      <button class="btn-ghost" onclick="toggleTheme()">Light / Dark</button>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="container">
+    <div class="eyebrow">Computational Biology · Translational Oncology · Single-Cell Immunology</div>
+    <h1>CLARIS: Consensus Linear-Memory Auto-<em>K</em>, Rule Induction, and Stability Triage</h1>
+    <p class="lead">
+      A self-contained, zero-Python R/C++17 framework for single-cell transcriptomics (<code>Seurat</code> / Bioconductor), cancer subtyping, proteomics, and clinical biopsy stratification—recovering <code>&lt; 1%</code> rare populations without PCA washout, selecting subtype counts automatically, flagging borderline patients before ground-truth labels exist, and inducing cliff-audited 1–2 biomarker gates.
+    </p>
+
+    <div class="author-bar">
+      <span><strong>Gustavo Pereira</strong> · Independent Researcher, Stockholm, Sweden</span>
+      <span>·</span>
+      <span>Correspondence: <a href="mailto:tanopereira@gmail.com">tanopereira@gmail.com</a></span>
+      <span>·</span>
+      <span>Archival DOI: <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank">10.5281/zenodo.25393516</a></span>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">Read Preprint PDF (20 pp.)</a>
+      <a class="btn btn-secondary" href="#interactive-demos">Explore 4 Live Oncology &amp; Immune Cohorts ↓</a>
+      <a class="btn" href="https://github.com/tanopereira/claris" target="_blank">GitHub Repository</a>
+      <a class="btn" href="https://tanopereira.r-universe.dev" target="_blank">R-universe Package</a>
+    </div>
+
+    <div class="metrics-strip">
+      <div class="metric-card">
+        <div class="metric-val">#1 / 9 Methods</div>
+        <div class="metric-lbl">Cross-Modality Fixed-K Rank</div>
+        <div class="metric-sub">Mean Rank 1.8 (Median ARI 0.768, Macro-F1 0.935; 3.2× lower regret than tuned Leiden)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">0.865 – 0.993</div>
+        <div class="metric-lbl">Unsupervised Error-Triage AUROC</div>
+        <div class="metric-sub">Exact O(N·B·K) leave-one-out stability margins flag borderline biopsies strictly label-free</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">Mean |ΔK| = 0.60</div>
+        <div class="metric-lbl">Parameter-Free SWS Auto-K</div>
+        <div class="metric-sub">5.3× lower subtype-count error than untuned Leiden (3.20) &amp; 6.0× lower than mclust BIC (3.60)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">0.81 Platelet F1</div>
+        <div class="metric-lbl">&lt; 1% Rare Single-Cell Lineages</div>
+        <div class="metric-sub">Direct d = ⌈log₂(D)⌉ projection + 1/p_ℓ MCA consensus + FACS-ready 1–2 gene gates</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="interactive-demos">
+  <div class="container">
+    <h2>Interactive Biomedical Discovery Workbench</h2>
+    <p class="sec-sub">
+      Explore four real-world oncology, single-cell immunology, and histopathology runs computed directly with <code>claris_report(fit)</code>. Toggle <strong>Color by → Bootstrap Margin</strong> to inspect borderline patient/cell uncertainty, drag the <strong>Transition cutoff</strong> slider, hover over individual samples, or <strong>click any cluster</strong> to view its Contrastive Sibling TreeSHAP drivers and Cliff-Audited IF-THEN biomarker rule.
+    </p>
+
+    <div class="workbench">
+      <div class="tabs-bar">
+        <button class="tab-btn active" onclick="selectDemo(0)" id="tab-0">1. TCGA Pan-Cancer RNA-Seq (Blind Auto-K* = 5)</button>
+        <button class="tab-btn" onclick="selectDemo(1)" id="tab-1">2. 10x PBMC 3k Single-Cell &amp; NK/T-Cell Gates (K = 10)</button>
+        <button class="tab-btn" onclick="selectDemo(2)" id="tab-2">3. Breast Cancer FNA Cytology Triage (N = 569)</button>
+        <button class="tab-btn" onclick="selectDemo(3)" id="tab-3">4. Clinical Histopathology Differential Diagnosis (K = 6)</button>
+      </div>
+      <div class="cohort-note">
+        <span id="cohort-desc">
+          <strong>TCGA Pan-Cancer Bulk RNA-Seq (N = 801 × 2,000 HVGs):</strong> Blind <code>SWS Auto-K</code> (<code>k_max = 12</code>, zero access to true K) recovers exact <strong>K* = 5</strong> tumor types (<code>BRCA, KIRC, LUAD, PRAD, COAD</code>) at <strong>0.9925 ARI</strong>, flagging the 2 borderline tumors at <strong>0.993 Triage AUROC</strong> with 5/5 cliff-verified transcriptional rules.
+        </span>
+        <a id="open-full" href="demos/tcga_cancer.html" target="_blank" style="font-weight:600; white-space:nowrap;">Open Cohort Fullscreen ↗</a>
+      </div>
+      <iframe id="demo-iframe" class="demo-frame" src="demos/tcga_cancer.html" title="CLARIS Interactive Biomedical Explorer"></iframe>
+    </div>
+  </div>
+</section>
+
+<section id="clinical-pillars" style="padding-top: 10px;">
+  <div class="container">
+    <h2>Why CLARIS Fits Translational Oncology &amp; Single-Cell Workflows</h2>
+    <p class="sec-sub">Designed to bridge high-dimensional unsupervised manifolds and verifiable clinical or wet-lab decision protocols without Python/<code>reticulate</code> dependencies.</p>
+
+    <div class="pillars">
+      <div class="pillar">
+        <h3>1. Preserving &lt; 1% Rare Subpopulations</h3>
+        <p>
+          Global PCA drops rare immune or resistant tumor states whenever <code>π_r(1 − π_r)‖δ_r‖²</code> falls below major-lineage eigenvalues. CLARIS projects directly into <code>d = ⌈log₂(D)⌉ ≤ 12</code> across randomized metrics (<code>Euclidean, Manhattan, Cosine, TSSS</code>) and proves (Proposition 1) that <code>O(N·B·c)</code> MCA consensus upweights rare clusters by <code>≈ 1/p_ℓ</code> while cutting consensus RAM from <code>3.2 PB</code> to <code>31.3 GiB</code> at <code>N = 20M</code>.
+        </p>
+      </div>
+      <div class="pillar">
+        <h3>2. Borderline Patient Triage &amp; SWS Auto-K</h3>
+        <p>
+          Early-phase trials and clinical biopsies demand knowing <em>which patient assignments are uncertain</em>. Proposition 2 computes exact leave-one-out bootstrap co-association margins in <code>O(N·B·K)</code> time—flagging misclassified biopsies at <code>0.865–0.993 AUROC</code>—while parameter-free <strong>Stability-Weighted Silhouette (<code>SWS</code>)</strong> selects <code>K*</code> without resolution tuning.
+        </p>
+      </div>
+      <div class="pillar">
+        <h3>3. FACS- &amp; Clinic-Ready 1–2 Biomarker Gates</h3>
+        <p>
+          Instead of 50-gene Wilcoxon lists, CLARIS combines <strong>Contrastive Sibling TreeSHAP</strong> (isolating what separates sister states, e.g., NK vs. cytotoxic CD8 T cells) with out-of-fold <strong>cliff-audited IF-THEN gates</strong> in native units (<code>GNLY &gt;= 2.29 AND CD3D &lt; 2.23</code>; <code>PF4 &gt;= 4.57</code>), explicitly distinguishing sharp biological switches from smooth continuums.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="paper-figures" style="padding-top: 10px;">
+  <div class="container">
+    <h2>Manuscript Architecture &amp; Benchmark Figures</h2>
+    <p class="sec-sub">Click any figure to zoom at full 300-DPI resolution (full proofs, ablations, and scalability benchmarks in the <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">20-page Preprint PDF</a>).</p>
+
+    <div class="fig-grid">
+      <div class="fig-card">
+        <img src="figures/fig1_pbmc3k_run.png" alt="Figure 1: PBMC 3k Single-Cell Walkthrough" onclick="openModal(this.src)">
+        <div class="fig-cap"><strong>Figure 1 — Single-Cell Transcriptomics (10x PBMC 3k, N = 2,638, K = 10):</strong> 8D MCA consensus manifold, sample-level LOO margin separating discrete islands from T-cell differentiation gradients, and contrastive 2-gene NK gate (<code>GNLY &gt;= 2.29 AND CD3D &lt; 2.23</code>, F1 = 0.890).</div>
+      </div>
+      <div class="fig-card">
+        <img src="figures/fig3_clinical_triage.png" alt="Figure 3: Clinical Biopsy Triage" onclick="openModal(this.src)">
+        <div class="fig-cap"><strong>Figure 3 — Clinical Biopsy Uncertainty Triage &amp; Cliff Audit:</strong> Every misclassified dermatology biopsy sits along the <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> rival bridge and is flagged by low unsupervised LOO stability margins prior to seeing labels.</div>
+      </div>
+      <div class="fig-card">
+        <img src="figures/fig4_sws_autok.png" alt="Figure 4: Parameter-Free SWS Auto-K" onclick="openModal(this.src)">
+        <div class="fig-cap"><strong>Figure 4 — Parameter-Free SWS Auto-K Discovery:</strong> Empirical <code>SWS(K)</code> curves peaking cleanly at <code>K* = 5</code> on TCGA Pan-Cancer and <code>K* = 2</code> on Breast Cancer FNA Cytology, dominating Leiden, <code>mclust</code> BIC, and standalone HDBSCAN across 5 cohorts.</div>
+      </div>
+      <div class="fig-card">
+        <img src="figures/fig2_fixedk_benchmark.png" alt="Figure 2: Cross-Modality Fixed-K Benchmark" onclick="openModal(this.src)">
+        <div class="fig-cap"><strong>Figure 2 — Nine-Paradigm Cross-Modality Benchmark:</strong> Multi-criterion Mean Rank, Median ARI, and Regret across cancer RNA-seq, histopathology, cytology, neuroscience proteomics, and fetal telemetry.</div>
+      </div>
+    </div>
+
+    <div class="fig-card" style="margin-top: 18px;">
+      <img src="figures/fig0_architecture.png" alt="CLARIS End-to-End Architecture" onclick="openModal(this.src)" style="max-height: 620px; object-fit: contain;">
+      <div class="fig-cap"><strong>Architecture Overview:</strong> End-to-end zero-Python R/C++17 CLARIS pipeline from raw dense, mixed-type, or sparse <code>dgCMatrix</code> cohorts to consensus manifolds, <code>SWS Auto-K</code>, LOO stability triage, cliff-audited biomarker gates, and inductive <code>predict()</code> projection.</div>
+    </div>
+  </div>
+</section>
+
+<section id="quickstart" style="padding-top: 10px;">
+  <div class="container">
+    <h2>5-Line R, Seurat &amp; Bioconductor Quickstart</h2>
+    <p class="sec-sub">Zero Python, zero <code>reticulate</code>, zero conda environments—installable directly from R-universe or GitHub.</p>
+<pre><code># Install prebuilt binary or source from R-universe (or remotes::install_github("tanopereira/claris"))
+install.packages("claris", repos = c("https://tanopereira.r-universe.dev", "https://cloud.r-project.org"))
+
+library(claris)
+
+# 1. Blind Auto-K discovery + uncertainty triage + cliff-audited biomarker gates on any matrix / data.frame / dgCMatrix
+fit &lt;- claris(X, estimate_k = TRUE, k = 12L, embedder = "hybrid", cutter = "hdbscan", compute_shap = TRUE)
+claris_report(fit, file = "cohort_triage_report.html")   # Launch interactive offline HTML explorer
+
+# 2. Drop-in Seurat &amp; SingleCellExperiment adapters (writes clusters, LOO margin &amp; transitional flags to metadata)
+seurat_obj &lt;- claris_seurat(seurat_obj, k = 10L, embedder = "hybrid", cutter = "leiden", consensus_cutter = "lumbermark")</code></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px;">
+    <div>
+      <strong>CLARIS (<code>claris v0.3.0</code>)</strong> · Authored by <strong>Gustavo Pereira</strong> (Independent Researcher, Stockholm, Sweden · <a href="mailto:tanopereira@gmail.com">tanopereira@gmail.com</a>)
+    </div>
+    <div>
+      MIT License · <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">Preprint PDF</a> · <a href="https://github.com/tanopereira/claris" target="_blank">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank">Zenodo DOI</a>
+    </div>
+  </div>
+</footer>
+
+<div class="modal" id="img-modal" onclick="this.style.display='none'">
+  <img id="modal-img" src="" alt="Zoomed figure">
+</div>
+
+<script>
+const DEMOS = [
+  {
+    url: "demos/tcga_cancer.html",
+    desc: '<strong>TCGA Pan-Cancer Bulk RNA-Seq (N = 801 × 2,000 HVGs):</strong> Blind <code>SWS Auto-K</code> (<code>k_max = 12</code>, zero access to true K) recovers exact <strong>K* = 5</strong> tumor types (<code>BRCA, KIRC, LUAD, PRAD, COAD</code>) at <strong>0.9925 ARI</strong>, flagging borderline tumors at <strong>0.993 Triage AUROC</strong> with 5/5 cliff-verified transcriptional rules.'
+  },
+  {
+    url: "demos/pbmc3k.html",
+    desc: '<strong>10x Genomics PBMC 3k Single-Cell RNA-Seq (N = 2,638 cells × 2,004 HVGs, 98.35% sparse):</strong> Recovers <code>&lt; 1%</code> Platelets (<code>PF4 &gt;= 4.57</code>, cliff = 18.0) and Dendritic Cells, separates discrete immune islands from continuous T-cell differentiation gradients, and induces the FACS-ready NK gate <code>GNLY &gt;= 2.29 AND CD3D &lt; 2.23</code>.'
+  },
+  {
+    url: "demos/breast_cytology.html",
+    desc: '<strong>Breast Cancer Wisconsin FNA Cytology (N = 569 biopsies × 30 nuclear features):</strong> Unsupervised LOO stability assigns <em>negative</em> mean margin (<code>-0.133</code> vs. <code>+0.571</code>) to misclassified borderline aspirates (<strong>0.926 Triage AUROC</strong>) and induces <code>concave_points_worst &gt;= 0.11 AND radius_worst &gt;= 14.2</code> (F1 = 0.953).'
+  },
+  {
+    url: "demos/dermatology.html",
+    desc: '<strong>Clinical Dermatology Histopathology (N = 366 biopsies × 34 clinical/microscopic features, K = 6):</strong> Achieves <strong>96.7% accuracy (0.945 ARI)</strong> with four 100%-precision cliff-verified biopsy gates while highlighting every borderline case on the <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> rival bridge.'
+  }
+];
+
+function selectDemo(idx) {
+  for (let i = 0; i < DEMOS.length; i++) {
+    document.getElementById("tab-" + i).classList.toggle("active", i === idx);
+  }
+  document.getElementById("demo-iframe").src = DEMOS[idx].url;
+  document.getElementById("open-full").href = DEMOS[idx].url;
+  document.getElementById("cohort-desc").innerHTML = DEMOS[idx].desc;
+}
+
+function openModal(src) {
+  document.getElementById("modal-img").src = src;
+  document.getElementById("img-modal").style.display = "flex";
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const nxt = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", nxt);
+  try { localStorage.setItem("claris-theme", nxt); } catch (e) {}
+}
+try {
+  const saved = localStorage.getItem("claris-theme");
+  if (saved === "dark") document.documentElement.setAttribute("data-theme", "dark");
+} catch (e) {}
+</script>
+</body>
+</html>
