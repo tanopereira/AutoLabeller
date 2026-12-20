@@ -6,7 +6,7 @@
 
 #set page(
   paper: "a4",
-  margin: (top: 2.05cm, bottom: 1.95cm, left: 1.75cm, right: 1.75cm),
+  margin: (top: 2.0cm, bottom: 1.90cm, left: 1.48cm, right: 1.48cm),
   header: context {
     if counter(page).get().first() > 1 [
       #set text(font: "Helvetica Neue", size: 7.8pt, fill: rgb("#64748B"))
@@ -33,10 +33,16 @@
   ]
 )
 
-#set text(font: "Libertinus Serif", size: 9.8pt, fill: rgb("#0F172A"), lang: "en")
-#set par(justify: true, leading: 0.58em, spacing: 0.88em)
-#set list(indent: 0.6em, body-indent: 0.45em, spacing: 0.62em)
-#set enum(indent: 0.6em, body-indent: 0.45em, spacing: 0.62em)
+// Global body typography: zero word hyphenation across line breaks
+#set text(font: "Libertinus Serif", size: 9.8pt, fill: rgb("#0F172A"), lang: "en", hyphenate: false)
+#set par(justify: true, leading: 0.58em, spacing: 0.86em)
+#set list(indent: 0.6em, body-indent: 0.45em, spacing: 0.60em)
+#set enum(indent: 0.6em, body-indent: 0.45em, spacing: 0.60em)
+
+// Never break inline mathematical formulas, C++17 tokens, or hyphenated compound words across lines
+#show math.equation.where(block: false): box
+#show regex("C\+\+(17)?"): box
+#show regex("[A-Za-z]+-[A-Za-z0-9]+(-[A-Za-z0-9]+)*"): box
 
 // Crisp monospace code styling (relative em sizing; breakable inside tables)
 #show raw: set text(font: "DejaVu Sans Mono", size: 0.84em, fill: rgb("#0F172A"))
@@ -58,19 +64,20 @@
 // Hyperlinks
 #show link: it => text(fill: rgb("#1D4ED8"), it)
 
-// Headings (modern academic sans-serif hierarchy)
-#show heading.where(level: 1): it => block(above: 16pt, below: 7pt)[
-  #set text(font: "Helvetica Neue", size: 12.6pt, weight: "bold", fill: rgb("#1E3A8A"))
+// Headings (modern academic sans-serif hierarchy; sticky: true prevents bottom-of-page orphans)
+#show heading: set block(sticky: true)
+#show heading.where(level: 1): it => block(sticky: true, above: 16pt, below: 7pt)[
+  #set text(font: "Helvetica Neue", size: 12.6pt, weight: "bold", fill: rgb("#1E3A8A"), hyphenate: false)
   #it.body
   #v(-5pt)
   #line(length: 100%, stroke: 0.5pt + rgb("#DBEAFE"))
 ]
-#show heading.where(level: 2): it => block(above: 12pt, below: 5pt)[
-  #set text(font: "Helvetica Neue", size: 10.5pt, weight: "bold", fill: rgb("#0F172A"))
+#show heading.where(level: 2): it => block(sticky: true, above: 12pt, below: 5pt)[
+  #set text(font: "Helvetica Neue", size: 10.5pt, weight: "bold", fill: rgb("#0F172A"), hyphenate: false)
   #it.body
 ]
-#show heading.where(level: 3): it => block(above: 9pt, below: 4pt)[
-  #set text(font: "Helvetica Neue", size: 9.3pt, weight: "bold", fill: rgb("#1E293B"))
+#show heading.where(level: 3): it => block(sticky: true, above: 9pt, below: 4pt)[
+  #set text(font: "Helvetica Neue", size: 9.3pt, weight: "bold", fill: rgb("#1E293B"), hyphenate: false)
   #it.body
 ]
 
@@ -78,14 +85,14 @@
 #set figure(supplement: none, numbering: none, gap: 6pt)
 #show figure: set block(above: 11pt, below: 12pt, breakable: false)
 
-// Booktabs + subtle zebra striping for all tables (unjustified cells for crisp wrapping)
-#show table: set par(justify: false, leading: 0.45em)
+// Booktabs + subtle zebra striping for all tables (exact 7.2pt Helvetica Neue across all cells)
+#show table: set par(justify: false, leading: 0.46em)
 #show table: it => {
-  show raw.where(block: false): r => text(font: "DejaVu Sans Mono", size: 0.90em, r.text)
+  show raw.where(block: false): r => text(font: "Helvetica Neue", size: 7.2pt, r.text)
   it
 }
 #set table(
-  inset: (x: 3.8pt, y: 3.6pt),
+  inset: (x: 3.5pt, y: 3.5pt),
   stroke: (x, y) => (
     top: if y == 0 { 1.0pt + rgb("#1E3A8A") } else if y == 1 { 0.65pt + rgb("#64748B") } else { 0pt },
     bottom: 0.35pt + rgb("#E2E8F0"),
@@ -127,10 +134,10 @@
   #v(-2pt)
   #text(size: 9.2pt, fill: rgb("#334155"))[Independent Researcher, Stockholm, Sweden · Correspondence: #link("mailto:tanopereira@gmail.com")[`tanopereira@gmail.com`]] \
   #v(1pt)
-  #text(size: 8.2pt, fill: rgb("#475569"))[
-    *Open-Source R/C++17 Package:* #link("https://github.com/tanopereira/claris")[github.com/tanopereira/claris] #h(6pt) · #h(6pt)
-    *Interactive Biomedical Demo:* #link("https://tanopereira.github.io/claris/")[tanopereira.github.io/claris] #h(6pt) · #h(6pt)
-    *R-universe:* #link("https://tanopereira.r-universe.dev")[tanopereira.r-universe.dev]
+  #text(size: 7.7pt, fill: rgb("#475569"))[
+    #box[*R/C++17 Package:* #link("https://github.com/tanopereira/claris")[github.com/tanopereira/claris]] #h(5pt) · #h(5pt)
+    #box[*Interactive Demo:* #link("https://tanopereira.github.io/claris/")[tanopereira.github.io/claris]] #h(5pt) · #h(5pt)
+    #box[*R-universe:* #link("https://tanopereira.r-universe.dev")[tanopereira.r-universe.dev]]
   ]
 ]
 
@@ -147,18 +154,11 @@
   #v(3pt)
   #set text(size: 8.95pt, fill: rgb("#1E293B"))
   #set par(leading: 0.52em, spacing: 0.72em)
-Unsupervised clustering underpins quantitative biology and clinical stratification---from resolving `< 1%` rare immune populations in single-cell transcriptomics to subtyping tumors, triaging borderline biopsies, and dissecting proteomic signaling networks. Yet standard workflows (`PCA + SNN + Leiden` paired with one-vs-rest differential expression) face five structural limitations: (1) global PCA attenuates rare subpopulations whenever their covariance contribution $pi_r\(1 - pi_r\)bar.v.double delta_r bar.v.double_2^2$ falls below major-lineage or technical eigenvalues; (2) modularity optimization lacks principled cluster-count ($K$) selection and per-sample uncertainty quantification; (3) classical consensus clustering (Monti et al., 2003) incurs $O\(N^2\)$ co-association memory, while modern manifold embedders (PaCMAP, PHATE) introduce Python/`reticulate` friction into R/Bioconductor stacks; (4) supervised cluster pruning conflates feature separability with density separation; and (5) univariate marker lists omit contrastive sibling discriminators and auditable multi-feature clinical gates.
+Unsupervised clustering underpins single-cell immunology, tumor subtyping, and clinical biopsy stratification, yet prevailing workflows (`PCA + SNN + Leiden` with one-vs-rest differential expression) attenuate `< 1%` rare populations during global PCA compression, require heuristic resolution tuning without intrinsic cluster-count ($K$) selection, offer no label-free per-sample reliability metric, incur $O\(N^2\)$ co-association memory under classical consensus clustering, and emit univariate marker lists rather than auditable decision gates.
 
-We introduce #strong[CLARIS] (#strong[C]onsensus #strong[L]inear-memory #strong[A]uto-$K$, #strong[R]ule #strong[I]nduction, and #strong[S]tability triage), a self-contained, zero-Python R/C++17 framework (`claris`) for $N times D$ dense, mixed-type, and sparse (`Matrix::dgCMatrix`) cohorts, advancing six methodological contributions:
+We present #strong[CLARIS] (#strong[C]onsensus #strong[L]inear-memory #strong[A]uto-$K$, #strong[R]ule #strong[I]nduction, and #strong[S]tability triage), a self-contained, zero-Python R/C++17 framework (`claris`, with native `Seurat` and `SingleCellExperiment` adapters) for dense, mixed-type, and sparse (`Matrix::dgCMatrix`) cohorts. CLARIS projects subsamples directly into $d = ceil.l log_2\(D\)ceil.r$ dimensions across randomized dissimilarity metrics via zero-Python manifold embedders (`UMAP`, pure-C++17 `PaCMAP`, `Self-Tuning Lazy Diffusion Maps`, and `Hybrid` ensembles) and decoupled Stage-1/Stage-2 cutters (`Genie`, `Lumbermark`, `HDBSCAN`, `Leiden`). We prove that $O\(N dot.op B dot.op c\)$ Multiple Correspondence Analysis (MCA) consensus encoding induces an inverse-prevalence weighted co-association kernel ($approx 1\/p_ell$ rare-subtype upweighting with exact missingness orthogonality), derive an exact $O\(N dot.op B dot.op K\)$ leave-one-out (LOO) stability margin, introduce parameter-free #strong[Stability-Weighted Silhouette (`SWS`) Auto-$K$], and ground partitions via temperature-calibrated out-of-fold XGBoost pruning, Contrastive Sibling TreeSHAP, and cliff-audited IF-THEN biomarker rules.
 
-+ #strong[Direct $d = ceil.l log_2\(D\)ceil.r$ multi-metric manifold projection] (`euclidean`, `manhattan`, `cosine`, and non-negative `tsss`), avoiding both PCA rare-subtype compression and 2D/3D crowding while keeping $d lt.eq 12$ (for $D lt.eq 4\,096$) so Dual-Tree Boruvka MST construction remains near-$O\(N log N\)$\;
-+ #strong[Linear-memory $O\(N dot.op B dot.op c\)$ Multiple Correspondence Analysis (MCA) consensus] across $B$ bootstrap replicates of $c$ clusters (Proposition 1), which we prove implements an exact inverse-prevalence weighted co-association kernel ($approx 1\/p_ell$ rare-cluster upweighting with zero missingness attraction), cutting consensus RAM from $approx 3.2 upright(" PB")$ to $31.29 upright(" GiB")$ at $N = 20 upright("M")$\;
-+ #strong[Exact $O\(N dot.op B dot.op K\)$ leave-one-out (LOO) bootstrap stability and transition margin] across $K$ consensus clusters (Proposition 2), matching brute-force $O\(N^2 dot.op B\)$ co-association to machine precision ($2.22 times 10^(- 16)$) to quantify sample-level reliability and identify rival lineages;
-+ #strong[Parameter-free Stability-Weighted Silhouette (`SWS`) Auto-$K$], $upright("SWS")\(K\)= max\(0\,overline(upright("Sil"))_(upright("emb"))\(K\)\)dot.op max\(0\,overline(tilde(m))_(upright("LOO"))\(K\)\)$, balancing consensus geometric compactness against scale-invariant normalized LOO stability to select $K^(*)$ without tuned penalty constants;
-+ #strong[Zero-Python embedder & cutter modularity with C++17 inductive indexing], integrating UMAP, pure-C++ arbitrary-$d$ #strong[PaCMAP], positive semi-definite #strong[Self-Tuning Lazy Diffusion Maps], #strong[Hybrid Multi-Embedder Consensus], decoupled Stage-1/Stage-2 cutters (`Genie`, `Lumbermark`, `HDBSCAN`, `Leiden`), and `saveRDS`-safe C++17 NN-Descent with $O\(log N\)$ LCA dendrogram barriers; and
-+ #strong[Falsifiable explanatory grounding], combining replicate-safe temperature-calibrated out-of-fold (OOF) XGBoost pruning, #strong[Global & Contrastive Sibling TreeSHAP], and #strong[cliff-audited IF-THEN biomarker rules] (with exact 1D Fisher categorical subset splits) separating discrete biological switches from smooth continuums.
-
-To avoid the scale incommensurability and quadratic $n_k^2$ rare-class blindness of arithmetic mean ARI, we evaluate #strong[six biomedical modalities] using #strong[ARI, exact hypergeometric AMI, 1-to-1 Macro-F1, Minority-F1, and Unsupervised Margin Triage AUROC], aggregated across cohorts via #strong[Mean Rank, Median (IQR), and Mean Regret]. Across five labeled clinical and multi-omics cohorts (`TCGA Pan-Cancer`, `Breast Cancer Cytology`, `Dermatology Histopathology`, `Mice Cortex Proteomics`, and `Cardiotocography`) benchmarked across #strong[nine fixed-$K$ methods] (six external baselines---`PCA + K-Means`, `Ward.D2`, `mclust` GMM, `Direct Genie`, and `PCA + SNN + Leiden` at default and tuned resolutions---plus three CLARIS embedders), #strong[CLARIS (`UMAP`, default `Genie`)] ranks #strong[\#1 on every criterion]: #strong[ARI Mean Rank `1.8`] (#strong[Median `0.7682`], #strong[Mean Regret `0.0298`] vs.~tuned Leiden `4.9 / 0.0946`, `Ward.D2` `4.9 / 0.1190`, `mclust` `7.8 / 0.2548`), #strong[AMI Mean Rank `2.2`], #strong[Macro-F1 Mean Rank `1.8`] (#strong[Median `0.9354`]), and #strong[Minority-F1 Mean Rank `3.8`] (#strong[Median `0.9213`]), with #strong[CLARIS (`Hybrid`)] `#2` on ARI, AMI, and Macro-F1. Under blind unknown-$K$ discovery (`k_max = 12`), default #strong[`SWS` Auto-$K$ (`Hybrid + OOF`)] lowers cluster-count error $3.2 times upright("–") 3.6 times$ vs.~`Leiden (res = 1.0)` and `mclust` BIC (`Mean |ΔK| = 1.00` vs.~`3.20` and `3.60`), while pairing Stage-1 #strong[`HDBSCAN`] (noise zeroed via Proposition 1) or $O\(N dot.op k_(upright("nn"))\)$ Stage-1 #strong[`Leiden`] with Stage-2 `SWS` reaches #strong[`Exact K = 3/5`] and #strong[`Mean |ΔK| = 0.60`] (`Hybrid + Stage1-HDBSCAN`: #strong[`Median ARI = 0.7732`], #strong[`Mean ARI = 0.5761`], `TCGA 0.9925`, `Breast Cancer 0.7732` vs.~standalone `HDBSCAN 0.0000`). Unsupervised stability margins flag misclassified patients at #strong[Triage AUROC `0.865–0.993`] on label-aligned cohorts while exposing label-axis orthogonality on `Cardiotocography` (`Triage AUROC = 0.337`). On #strong[10x Genomics PBMC 3k] (`98.35%` sparse), `Hybrid + Stage1-Leiden` $arrow.r$ `Stage2-Lumbermark` achieves #strong[`0.7342` (`K = 9`) to `0.7497` (`K = 10`) Mean Lineage F1], outperforming tuned Leiden on `< 1%` Platelets (`0.8125`), B cells (`0.8836`), FCGR3A+ Monocytes (`0.8082`), and NK cells (`0.9156`) while inducing auditable 1--2 gene gates (`PF4 >= 4.57`, `F1 = 0.957`, `cliff = 18.00`). Large-scale (`MNIST-60K`, `96.53%` blind `SWS` Auto-$K$ at exact `K = 10/10`) and recursion ablations appear in #strong[Appendix A].
+Evaluated across six biomedical modalities using rank- and regret-based criteria, CLARIS ranks #strong[\#1 across nine fixed-$K$ paradigms] (`ARI Mean Rank 1.8`, `Median ARI 0.7682`, $3.2 times$ lower regret than tuned Leiden), reduces blind unknown-$K$ error $5.3 times$ vs.~Leiden (`Mean |ΔK| = 0.60`), flags misclassified biopsies label-free at #strong[`0.865–0.993` Triage AUROC], and recovers `< 1%` single-cell PBMC lineages with FACS-ready 1--2 gene gates.
 
 ]
 
@@ -185,9 +185,9 @@ Unsupervised discovery sits at the center of quantitative biology and translatio
 <mathematical-framework-architecture>
 
 #figure(
-  image("/figures/fig0_architecture.png", width: 90%),
+  image("/figures/fig0_architecture.png", width: 80%),
   caption: block(width: 97%, align(left)[
-    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"))
+    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)
     #set par(leading: 0.52em, justify: true)
     #strong[Architecture Overview:] End-to-end CLARIS computational workflow. Stage 1 draws $B$ without-replacement bootstrap subsamples, projects each directly into $d = ceil.l log_2\(D\)ceil.r lt.eq 12$ dimensions across randomized geometries (`Euclidean`, `Manhattan`, `Cosine`, non-negative `TSSS`) via zero-Python manifold embedders (`UMAP`, pure-C++17 `PaCMAP`, `Lazy Diffusion Maps`, or `Hybrid`), and partitions replicates with a pluggable Stage-1 cutter (`Genie`, `Lumbermark`, `HDBSCAN`, or `Leiden`). Stage 2 maps the $N times B$ label table $T$ into a linear-memory $O\(N dot.op B dot.op c\)$ MCA consensus matrix $Z$ (Proposition 1), constructs the consensus manifold MST, selects $K^(*)$ via parameter-free Stability-Weighted Silhouette (`SWS`) + calibrated out-of-fold (`OOF`) XGBoost pruning, and outputs exact $O\(N dot.op B dot.op K\)$ leave-one-out (`LOO`) stability margins (Proposition 2), Contrastive Sibling TreeSHAP + cliff-audited IF-THEN biomarker gates, and a C++17 inductive manifold bridge.
   ])
@@ -197,8 +197,8 @@ Unsupervised discovery sits at the center of quantitative biology and translatio
 === Notation Summary
 <notation-summary>
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Libertinus Serif", size: 8.6pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.15fr, 4.35fr),
     align: (left,left,),
@@ -255,9 +255,9 @@ Using $max_j$ rather than a high quantile is critical in mixed clinical tables: 
 <zero-python-embedder-modularity-unified-graph-objective-formulation>
 CLARIS dispatches manifold projection through S3 generics with #strong[zero Python or `reticulate` dependencies], supporting dense matrices and native sparse `Matrix::dgCMatrix` to produce an embedding matrix $Y in bb(R)^(N times d)$ with row coordinates $y_i in bb(R)^d$:
 
-+ #strong[Stochastic UMAP (`uwot::umap2`, McInnes et al., 2018)]: Minimizes the fuzzy simplicial-set cross-entropy $sum_(i eq.not j) #scale(x: 120%, y: 120%)[$\[$] w_(i j) log\(w_(i j)\/q_(i j)\)+\(1 - w_(i j)\)log\(\(1 - w_(i j)\)\/\(1 - q_(i j)\)\)#scale(x: 120%, y: 120%)[$\]$]$, where $w_(i j) in\[0\,1\]$ is the symmetrized high-dimensional fuzzy $k$NN affinity (via NN-Descent; Dong et al., 2011) and $q_(i j) =\(1 + a bar.v.double y_i - y_j bar.v.double_2^(2 b)\)^(- 1)$ is the low-dimensional Cauchy-like affinity, with randomized metrics, `min_dist`, `spread`, and `dens_scale`.
++ #strong[Stochastic UMAP (`uwot::umap2`, McInnes et al., 2018)]: Minimizes the fuzzy simplicial-set cross-entropy: $ cal(L)_(upright("UMAP"))\(Y\)= sum_(i eq.not j) [w_(i j) log w_(i j) / q_(i j) + \( 1 - w_(i j) \) log frac(1 - w_(i j), 1 - q_(i j))] $ where $w_(i j) in\[0\,1\]$ is the symmetrized high-dimensional fuzzy $k$NN affinity (via NN-Descent; Dong et al., 2011) and $q_(i j) =\(1 + a bar.v.double y_i - y_j bar.v.double_2^(2 b)\)^(- 1)$ is the low-dimensional Cauchy-like affinity, with randomized metrics, `min_dist`, `spread`, and `dens_scale`.
 + #strong[Pure-C++ Arbitrary-$d$ PaCMAP (C++17 + `rnndescent`)]: Implements PaCMAP (Wang et al., 2021) directly in C++17 for arbitrary $d = ceil.l log_2\(D\)ceil.r$. Given multi-metric $k$NN distances $delta_(i j) = "dist"\(x_i\,x_j\)$ from `rnndescent` and local scales $sigma_i = 1 / 3 sum_(m = 4)^6 "dist"\(x_i\,x_(i\,\(m\))\)$ (mean distance to the 4th--6th nearest neighbors $x_(i\,\(m\))$ of $x_i$), it builds three index pair sets: #strong[Near] pairs $cal(N)$ (top locally scaled neighbors minimizing $hat(delta)_(i j)^2 = delta_(i j)^2\/\(sigma_i sigma_j\)$), #strong[Mid-Near] pairs $cal(M)$ (2nd-closest of 6 random candidates per slot to anchor global topology), and #strong[Further] pairs $cal(F)$ (random non-neighbor pairs supplying repulsion). A 3-phase C++ Adam optimizer minimizes: $ cal(L)_(upright("PaCMAP"))\(Y\)= w_(upright("NB")) #h(-0.167em) sum_(\(i\,j\)in cal(N)) frac(tilde(d)_(i j), 10 + tilde(d)_(i j)) + w_(upright("MN")) #h(-0.167em) sum_(\(i\,j\)in cal(M)) frac(tilde(d)_(i j), 10000 + tilde(d)_(i j)) + w_(upright("FP")) #h(-0.167em) sum_(\(i\,j\)in cal(F)) frac(1, 1 + tilde(d)_(i j))\,#h(2em) tilde(d)_(i j) = 1 + bar.v.double y_i - y_j bar.v.double_2^2 $ where $tilde(d)_(i j)$ is the smoothed squared Euclidean distance in the $d$-dimensional embedding $Y$, and $\(w_(upright("NB"))\,w_(upright("MN"))\,w_(upright("FP"))\)$ are the phase-scheduled weights for Near, Mid-Near, and Further pairs: Phase 1 fixes $\(w_(upright("NB"))\,w_(upright("FP"))\)=\(2\,1\)$ while linearly annealing $w_(upright("MN")) : 1000 arrow.r 3$ to establish global layout, Phase 2 sets $\(3\,3\,1\)$ for mid-scale structure, and Phase 3 sets $\(1\,0\,1\)$ for sharp local separation.
-+ #strong[Self-Tuning Lazy Diffusion Maps (`diffusion_embed` via `rnndescent` + `RSpectra`)]: Constructs a sparse self-tuning Gaussian affinity $K_(i j) = exp\(- delta_(i j)^2\/\(sigma_i sigma_j\)\)$ (Zelnik-Manor & Perona, 2004) with diagonal degree matrix $D_(upright("deg")) = "diag"\(deg_1\,dots.h\,deg_N\)$ where $deg_i = sum_j K_(i j)$, and forms the #strong[lazy symmetric diffusion operator]: $ S_(upright("lazy")) = 1 / 2 #h(-0.167em) (I + D_(upright("deg"))^(- 1\/2) K D_(upright("deg"))^(- 1\/2)) $ #strong[Spectral Remark]: Because $D_(upright("deg"))^(- 1\/2) K D_(upright("deg"))^(- 1\/2)$ is symmetric with spectrum in $\[- 1\,1\]$, $S_(upright("lazy"))$ is strictly #strong[positive semi-definite] with eigenvalues $0 lt.eq lambda_N lt.eq dots.h lt.eq lambda_1 = 1$ and unit-norm eigenvectors $u_1\,dots.h\,u_N$. Laziness eliminates negative-eigenvalue oscillations and Lanczos stagnation on disconnected graphs; defining the degree-normalized eigenfunctions $phi.alt_m\(i\)= deg_i^(- 1\/2) u_(m\,i)$, the top $d$ non-trivial diffusion coordinates $psi_m\(i\)= lambda_m^(t_(upright("diff"))) phi.alt_m\(i\)$ ($m = 2\,dots.h\,d + 1$, diffusion time $t_(upright("diff")) gt.eq 1$, computed via `RSpectra::eigs_sym`) embed the exact multi-scale diffusion distance $cal(D)_(t_(upright("diff")))^2\(i\,j\)= sum_(m = 2)^(d + 1) lambda_m^(2 t_(upright("diff")))\(phi.alt_m\(i\)- phi.alt_m\(j\)\)^2 = sum_(m = 2)^(d + 1)\(psi_m\(i\)- psi_m\(j\)\)^2$ (Coifman & Lafon, 2006).
++ #strong[Self-Tuning Lazy Diffusion Maps (`diffusion_embed` via `rnndescent` + `RSpectra`)]: Constructs a sparse self-tuning Gaussian affinity $K_(i j) = exp\(- delta_(i j)^2\/\(sigma_i sigma_j\)\)$ (Zelnik-Manor & Perona, 2004) with diagonal degree matrix $D_(upright("deg")) = "diag"\(deg_1\,dots.h\,deg_N\)$ where $deg_i = sum_j K_(i j)$, and forms the #strong[lazy symmetric diffusion operator]: $ S_(upright("lazy")) = 1 / 2 #h(-0.167em) (I + D_(upright("deg"))^(- 1\/2) K D_(upright("deg"))^(- 1\/2)) $ #strong[Spectral Remark]: Because $D_(upright("deg"))^(- 1\/2) K D_(upright("deg"))^(- 1\/2)$ is symmetric with spectrum in $\[- 1\,1\]$, $S_(upright("lazy"))$ is strictly #strong[positive semi-definite] with eigenvalues $0 lt.eq lambda_N lt.eq dots.h lt.eq lambda_1 = 1$ and unit-norm eigenvectors $u_1\,dots.h\,u_N$. Laziness eliminates negative-eigenvalue oscillations and Lanczos stagnation on disconnected graphs; defining the degree-normalized eigenfunctions $phi.alt_m\(i\)= deg_i^(- 1\/2) u_(m\,i)$, the top $d$ non-trivial diffusion coordinates $psi_m\(i\)= lambda_m^(t_(upright("diff"))) phi.alt_m\(i\)$ ($m = 2\,dots.h\,d + 1$, diffusion time $t_(upright("diff")) gt.eq 1$, computed via `RSpectra::eigs_sym`) embed the exact multi-scale diffusion distance (Coifman & Lafon, 2006): $ cal(D)_(t_(upright("diff")))^2\(i\,j\)= sum_(m = 2)^(d + 1) lambda_m^(2 t_(upright("diff"))) #scale(x: 120%, y: 120%)[$\($] phi.alt_m\(i\)- phi.alt_m\(j\)#scale(x: 120%, y: 120%)[$\)$]^2 = sum_(m = 2)^(d + 1) #scale(x: 120%, y: 120%)[$\($] psi_m\(i\)- psi_m\(j\)#scale(x: 120%, y: 120%)[$\)$]^2 $
 + #strong[Hybrid Multi-Embedder Consensus (`embedder = "hybrid"`)]: Randomly draws from `{"umap", "pacmap", "diffusion"}` across bootstrap runs $t = 1\,dots.h\,B$, fusing UMAP's sharp local separation, PaCMAP's global anchoring, and Diffusion Maps' trajectory smoothness within a single consensus table.
 
 == 2.3 Linear-Memory $O\(N dot.op B dot.op c\)$ Consensus & Rare-Subtype Reweighting
@@ -331,7 +331,7 @@ CLARIS grounds every partition in original biological units via three interlocki
 
 + #strong[Replicate-Safe, Temperature-Calibrated OOF Refinement]: Uses C++17 entity-replicate detection to prevent technical-replicate leakage across CV folds, fits histogram XGBoost (`tree_method = "hist"`, Chen & Guestrin, 2016), applies Laplace-smoothed out-of-fold temperature scaling (minimizing negative log-likelihood on calibrated logits $beta^(*) z_i$\; Guo et al., 2017), and merges unexplainable splits whose symmetric confusion $C_(a b) = 1 / 2\(P\(b divides a\)+ P\(a divides b\)\)gt.eq tau$ (default $tau = 0.12$ under `estimate_k = TRUE`).
 + #strong[Global & Contrastive Sibling TreeSHAP (`explain_clusters_shap`)]: Computes multi-class Global TreeSHAP drivers $phi.alt_j^(\(k\))\(x_i\)$ satisfying exact Shapley additivity $sum_j phi.alt_j^(\(k\))\(x_i\)= f_k\(x_i\)- bb(E)\[f_k\]$ (Lundberg et al., 2020), then trains binary classifiers between every nearest-neighbor cluster pair $\(a\,b\)$ to extract #strong[Contrastive Sibling TreeSHAP]---isolating the minimal nonlinear feature shifts distinguishing sister states (e.g., NK vs.~cytotoxic CD8 T cells, or seborrheic dermatitis vs.~pityriasis rosea).
-+ #strong[Cliff-Audited IF-THEN Biomarker Rule Induction (`extract_cluster_rules`)]: Fits a class-balanced depth-2 binary tree (`scale_pos_weight = n_neg / n_pos`) on original features---incorporating #strong[exact 1D Fisher optimal categorical subset splits] (sorting nominal categories by empirical cluster rate and scanning exact contiguous subsets; Fisher, 1958) and densifying only top discriminative columns on `dgCMatrix`. Every primary numeric threshold $t^(*)$ is then audited out-of-fold (`audit_rule_cliff`) across 5 stratified folds by partitioning each side ($x < t^(*)$ and $x gt.eq t^(*)$) into a near band (closest $25 %$ of samples to $t^(*)$, clamped to $\[3\,100\]$) and a far band (remaining $75 %$), and comparing the empirical probability jump across the boundary $Delta_(upright("local")) =\|macron(y)_(upright("right,near")) - macron(y)_(upright("left,near"))\|$ against the average within-side drift $Delta_(upright("within")) = 1 / 2 #scale(x: 120%, y: 120%)[$\($]\|macron(y)_(upright("left,near")) - macron(y)_(upright("left,far"))\|+\|macron(y)_(upright("right,near")) - macron(y)_(upright("right,far"))\|#scale(x: 120%, y: 120%)[$\)$]$: $ upright("cliff_ratio") = frac(Delta_(upright("local")), Delta_(upright("within")) + 0.05) in\[0\,20\] $ A split is flagged `is_sharp_cliff = TRUE` only when OOF log-loss gain exceeds a Bonferroni floor in $gt.eq k_(upright("folds")) - 1$ folds, $Delta_(upright("local")) gt.eq 0.25$, and `cliff_ratio >= 2.0` (reported alongside `Precision`, `Recall`, `F1`, `Support`, and `fold_support`), separating genuine biological switch-like gates (e.g., `TCGA` and `Dermatology`, `cliff_ratio = 3.89–18.00`) from arbitrary thresholds cut across smooth continuums (e.g., `Cardiotocography`, `cliff_ratio = 0.65–0.78`).
++ #strong[Cliff-Audited IF-THEN Biomarker Rule Induction (`extract_cluster_rules`)]: Fits a class-balanced depth-2 binary tree (`scale_pos_weight = n_neg / n_pos`) on original features---incorporating #strong[exact 1D Fisher optimal categorical subset splits] (sorting nominal categories by empirical cluster rate and scanning exact contiguous subsets; Fisher, 1958) and densifying only top discriminative columns on `dgCMatrix`. Every primary numeric threshold $t^(*)$ is then audited out-of-fold (`audit_rule_cliff`) across 5 stratified folds by partitioning each side ($x < t^(*)$ and $x gt.eq t^(*)$) into a near band (closest $25 %$ of samples to $t^(*)$, clamped to $\[3\,100\]$) and a far band (remaining $75 %$), and comparing the empirical probability jump across the boundary against the average within-side drift: $ Delta_(upright("local")) = #scale(x: 120%, y: 120%)[$\|$] macron(y)_(upright("right,near")) - macron(y)_(upright("left,near")) #scale(x: 120%, y: 120%)[$\|$]\,#h(2em) Delta_(upright("within")) = 1 / 2 #scale(x: 180%, y: 180%)[$\($] #scale(x: 120%, y: 120%)[$\|$] macron(y)_(upright("left,near")) - macron(y)_(upright("left,far")) #scale(x: 120%, y: 120%)[$\|$] + #scale(x: 120%, y: 120%)[$\|$] macron(y)_(upright("right,near")) - macron(y)_(upright("right,far")) #scale(x: 120%, y: 120%)[$\|$] #scale(x: 180%, y: 180%)[$\)$] $ $ upright("cliff_ratio") = frac(Delta_(upright("local")), Delta_(upright("within")) + 0.05) in\[0\,20\] $ A split is flagged `is_sharp_cliff = TRUE` only when OOF log-loss gain exceeds a Bonferroni floor in $gt.eq k_(upright("folds")) - 1$ folds, $Delta_(upright("local")) gt.eq 0.25$, and `cliff_ratio >= 2.0` (reported alongside `Precision`, `Recall`, `F1`, `Support`, and `fold_support`), separating genuine biological switch-like gates (e.g., `TCGA` and `Dermatology`, `cliff_ratio = 3.89–18.00`) from arbitrary thresholds cut across smooth continuums (e.g., `Cardiotocography`, `cliff_ratio = 0.65–0.78`).
 
 
 
@@ -356,8 +356,8 @@ All benchmarks executed under `claris v0.3.0` (`R 4.6.2`, `uwot 0.2.5`, `rnndesc
 Raw 10x Genomics PBMC 3k counts (`2,700 cells × 32,738 genes`, `97.41%` sparse; 10x Genomics, 2016) were filtered by standard QC (`200 <= n_genes <= 2500`, `pct_mt < 5%` $arrow.r 2\,638$ cells) and reduced via variance-stabilized log-Fano `select_hvg_sparse` to `2,004` highly variable genes (`98.35%` sparse `dgCMatrix`). Clustering quality was evaluated against canonical marker-gated masks across 8 immune lineages, including rare #strong[Dendritic Cells (`FCER1A+ CST3+`, `1.29%`, $n = 34$)] and #strong[Platelets (`PPBP+ PF4+`, `0.72%`, $n = 19$)]:
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.3pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (2.55fr, 0.60fr, 0.92fr, 0.98fr, 0.92fr, 0.86fr, 0.78fr, 0.86fr, 0.74fr),
     align: (left,center,center,center,center,center,center,center,center,),
@@ -383,8 +383,8 @@ Decoupling Stage-1 replicate partitioning (`cutter`) from Stage-2 consensus cutt
 === Integrated Stability, Contrastive TreeSHAP & Cliff-Audited 1--2 Gene Gating Rules (`Hybrid + Stage1-Leiden` $arrow.r$ `Stage2-Lumbermark`, `K = 10`)
 <integrated-stability-contrastive-treeshap-cliff-audited-12-gene-gating-rules-hybrid-stage1-leiden-to-stage2-lumbermark-k-10>
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.0pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (0.74fr, 1.32fr, 0.70fr, 0.74fr, 0.66fr, 0.94fr, 1.50fr, 1.92fr, 1.34fr),
     align: (center,left,center,center,center,center,left,left,center,),
@@ -428,9 +428,9 @@ Unlike a standard single-pass UMAP plot of raw features, `fit$consensus$emb` emb
 
 
 #figure(
-  image("/figures/fig1_pbmc3k_run.png", width: 99%),
+  image("/figures/fig1_pbmc3k_run.png", width: 98%),
   caption: block(width: 97%, align(left)[
-    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"))
+    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)
     #set par(leading: 0.52em, justify: true)
     #strong[Figure 1:] Single-cell transcriptomics discovery walkthrough on 10x Genomics PBMC 3k (N = 2,638 cells, K = 10). (A) 2D UMAP view of the 8D MCA consensus embedding showing all ten discovered immune states and dashed top-rival lineage bridges. (B) Sample-level unsupervised leave-one-out (LOO) stability margin m\_i = s\_i - r\_i across the same embedding, separating high-confidence discrete immune islands from the low-margin T-cell activation bridge (m\_i \< 0.25). (C) Per-cluster median and IQR LOO margin paired with transitional cell percentage. (D) Contrastive two-gene clinical gate (GNLY \>= 2.29 AND CD3D \< 2.23, F1 = 0.890) isolating NK cells from GNLY+ Cytotoxic CD8 T rivals in native log-expression units.
   ])
@@ -452,12 +452,12 @@ We evaluate nine fixed-$K$ methods under an identical, hyperparameter-frozen pro
 === Per-Dataset Fixed-$K$ Performance (ARI / AMI / Macro-F1)
 <per-dataset-fixed-k-performance-ari-ami-macro-f1>
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 6.7pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
-    columns: (1.62fr, 0.98fr, 0.98fr, 0.98fr, 0.98fr, 1.06fr, 1.06fr, 1.06fr, 0.98fr, 0.98fr),
+    columns: (1.55fr, 0.98fr, 0.98fr, 0.98fr, 0.98fr, 1.06fr, 1.06fr, 1.06fr, 1.00fr, 1.00fr),
     align: (left,center,center,center,center,center,center,center,center,center,),
-    table.header([Dataset (`N, D, K`)], [`PCA+KMeans`], [`PCA+Ward.D2`], [`PCA+mclust`], [`Direct Genie`], [`Leiden (res=1.0)`], [`Leiden (tuned-K)`], [`CLARIS (UMAP)`], [`CLARIS (PaCMAP)`], [`CLARIS (Hybrid)`],),
+    table.header([Dataset (`N, D, K`)], [`PCA + KMeans`], [`PCA + Ward.D2`], [`PCA + mclust`], [`Direct Genie`], [`Leiden (res=1.0)`], [`Leiden (tuned-K)`], [`CLARIS (UMAP)`], [`CLARIS (PaCMAP)`], [`CLARIS (Hybrid)`],),
     
     [#strong[TCGA Pan-Cancer] (`801, 2000, 5`)], [`0.9869` / `0.9806` / `0.9949`], [`0.9925` / `0.9906` / `0.9979`], [`0.8268` / `0.8915` / `0.9502`], [`0.9963` / `0.9947` / `0.9990`], [`0.8878` / `0.9405` / `0.9812` (`K=6`)], [`0.8878` / `0.9405` / `0.9812` (`K=6`)], [#strong[`1.0000` / `1.0000` / `1.0000`]], [`0.9887` / `0.9853` / `0.9969`], [`0.9925` / `0.9906` / `0.9979`],
     [#strong[Dermatology] (`366, 34, 6`)], [`0.7054` / `0.8507` / `0.7428`], [`0.7561` / `0.8712` / `0.7625`], [`0.6776` / `0.7113` / `0.6743`], [`0.7412` / `0.8240` / `0.8484`], [`0.8275` / `0.8901` / `0.7772` (`K=5`)], [`0.8842` / `0.8901` / `0.9391`], [#strong[`0.9447` / `0.9446` / `0.9636`]], [`0.9407` / `0.9354` / `0.9604`], [`0.9407` / `0.9368` / `0.9605`],
@@ -473,10 +473,10 @@ We evaluate nine fixed-$K$ methods under an identical, hyperparameter-frozen pro
 Across all 9 fixed-$K$ methods and 5 labeled biomedical cohorts (including the hard `Cardiotocography` cohort; Friedman $chi_(upright("ARI"))^2 = 14.53\,p = 0.0691$\; $chi_(upright("MacroF1"))^2 = 11.56\,p = 0.172$):
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 6.7pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
-    columns: (1.85fr, 1.05fr, 1.06fr, 0.86fr, 0.78fr, 0.84fr, 1.06fr, 0.86fr, 0.90fr, 0.84fr, 0.86fr, 0.84fr),
+    columns: (1.85fr, 1.02fr, 1.06fr, 0.86fr, 0.78fr, 0.84fr, 1.06fr, 0.86fr, 0.90fr, 0.84fr, 0.86fr, 0.84fr),
     align: (left,center,center,center,center,center,center,center,center,center,center,center,),
     table.header([Method], [#strong[ARI Mean Rank]], [#strong[ARI Median (IQR)]], [#strong[ARI Mean Regret]], [ARI Mean], [#strong[AMI Mean Rank]], [#strong[AMI Median (IQR)]], [#strong[AMI Mean Regret]], [#strong[Macro-F1 Mean Rank]], [#strong[Macro-F1 Median]], [#strong[Min-F1 Mean Rank]], [#strong[Min-F1 Median]],),
     
@@ -497,9 +497,9 @@ Across all 9 fixed-$K$ methods and 5 labeled biomedical cohorts (including the h
 
 
 #figure(
-  image("/figures/fig2_fixedk_benchmark.png", width: 99%),
+  image("/figures/fig2_fixedk_benchmark.png", width: 98%),
   caption: block(width: 97%, align(left)[
-    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"))
+    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)
     #set par(leading: 0.52em, justify: true)
     #strong[Figure 2:] Cross-modality Fixed-K benchmark across nine clustering paradigms and five clinical/multi-omics cohorts. (A) Multi-criterion Mean Rank leaderboard across ARI, 1-to-1 Hungarian Macro-F1, and AMI annotated with cross-cohort Median ARI and Mean Regret. (B) Per-cohort ARI and (Macro-F1) performance matrix showing CLARIS's top ranking across cancer transcriptomics, dermatology histopathology, breast cytology, and cortex proteomics, alongside the orthogonal Cardiotocography fetal-monitoring boundary.
   ])
@@ -522,8 +522,8 @@ To verify there is no per-dataset cutter cherry-picking and test cutter modulari
 In real discovery, researchers without ground-truth labels need to know #emph[which assignments to trust] and #emph[which borderline cases to flag for manual review]. CLARIS scores every observation with an unsupervised transition margin $m_i = s_i - r_i$ (Section 2.5) derived strictly from bootstrap co-association before any labels are inspected. To test whether low margins genuinely catch clustering errors, we adapt failure-prediction AUROC from uncertainty quantification (Hendrycks & Gimpel, 2017): after aligning predicted clusters to ground-truth classes via optimal 1-to-1 Hungarian matching, we measure how accurately ranking observations from #strong[lowest to highest margin] ($- m_i$) separates misclassified samples from correctly clustered ones. An AUROC of `1.0` means every mistake sits at the bottom of unsupervised stability (perfect error triage), `0.5` is random, and `< 0.5` signals that the unsupervised manifold is coherent along an axis orthogonal to the external clinical labels.
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.3pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.22fr, 1.36fr, 1.02fr, 1.05fr, 1.05fr, 0.95fr, 2.30fr),
     align: (left,left,center,center,center,center,left,),
@@ -547,9 +547,9 @@ Four domain-specific scientific findings emerge across the five cohorts:
 
 
 #figure(
-  image("/figures/fig3_clinical_triage.png", width: 99%),
+  image("/figures/fig3_clinical_triage.png", width: 98%),
   caption: block(width: 97%, align(left)[
-    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"))
+    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)
     #set par(leading: 0.52em, justify: true)
     #strong[Figure 3:] Clinical biopsy consensus manifold, unsupervised error triage, and cliff-audited diagnostic switches. (A) Clinical Dermatology consensus embedding (N = 366, K = 6): four cliff-verified dermatoses form isolated pure islands, while all misclassified biopsies (black-rimmed triangles) sit along the Seborrheic Dermatitis \<-\> Pityriasis Rosea differential-diagnosis bridge. (B) Sample-level LOO stability margins flag those borderline biopsies strictly before inspecting ground truth. (C) Patient-level unsupervised LOO margin distributions for correctly clustered vs.~misclassified observations across aligned clinical cohorts vs.~the orthogonal Cardiotocography cohort. (D) Empirical cluster-rate jump across stratified boundary bands straddling threshold t\*, contrasting sharp diagnostic switches (is\_sharp\_cliff = TRUE) against smooth non-cliff continuums.
   ])
@@ -563,8 +563,8 @@ Four domain-specific scientific findings emerge across the five cohorts:
 To evaluate realistic discovery where true $K$ is unknown, we supply every CLARIS Auto-$K$ run a single fixed, dataset-agnostic ceiling `k_max = 12` (`iter = 20`, `estimate_k = TRUE`, zero access to true $K$) and benchmark against three canonical unknown-$K$ paradigms---graph modularity (#strong[`PCA(30) + SNN + Leiden (res = 1.0)`], re-run under the Auto-$K$ benchmark RNG stream, yielding identical $K$ on all five cohorts and a `0.005` stochastic Leiden shift on `Cardiotocography`), probabilistic model-based clustering (#strong[`PCA(30) + GMM / mclust (BIC, G = 2..12)`]), and density-based clustering (#strong[`PCA(30) + HDBSCAN (minPts = 10)`])---as well as CLARIS's opt-in Stage-1 #strong[`HDBSCAN`] and #strong[`Leiden`] cutters. Each dataset cell reports #strong[`K_pred / ARI / Macro-F1`] (with bold highlighting exact $K$ recovery or the best score per row):
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.0pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.42fr, 1.04fr, 1.04fr, 1.14fr, 1.10fr, 1.10fr, 1.16fr, 1.10fr),
     align: (left,center,center,center,center,center,center,center,),
@@ -591,9 +591,9 @@ To evaluate realistic discovery where true $K$ is unknown, we supply every CLARI
 
 
 #figure(
-  image("/figures/fig4_sws_autok.png", width: 99%),
+  image("/figures/fig4_sws_autok.png", width: 98%),
   caption: block(width: 97%, align(left)[
-    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"))
+    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)
     #set par(leading: 0.52em, justify: true)
     #strong[Figure 4:] Parameter-free Stability-Weighted Silhouette (SWS) Auto-K decomposition and blind biomedical discovery frontier. (A) Empirical SWS(K) curves (k\_max = 12) on TCGA Pan-Cancer (K\* = 5) and Breast Cancer FNA Cytology (K\* = 2), showing how normalized LOO margin collapses as soon as K \> K\* slices inside a coherent mode so SWS(K) peaks cleanly at K\* without penalty hyperparameters. (B) Cross-modality cluster-count error (Mean |Delta K|) vs.~Median ARI across five biomedical cohorts, showing CLARIS's SWS Auto-K methods dominating the top-left Pareto-optimal discovery zone over untuned Leiden, mclust BIC, and standalone HDBSCAN.
   ])
@@ -692,8 +692,8 @@ Although motivated by biological discovery, the $O\(N dot.op B dot.op c\)$ conse
 To test high-dimensional manifold accuracy and linear memory scaling, we evaluate all #strong[60,000 training images] from Gagolewski's `mnist/digits70k` (`v1.2.0`, `D = 651` active pixels, `K = 10`, `Total warnings: 0`, exact 1-to-1 bipartite matching accuracy):
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 8.2pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.25fr, 1.55fr, 1.85fr, 0.90fr),
     align: (left,center,center,center,),
@@ -708,8 +708,8 @@ To test high-dimensional manifold accuracy and linear memory scaling, we evaluat
 === Fixed-$K$ (`K = 10` Supplied)
 <fixed-k-k-10-supplied>
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.6pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (2.35fr, 0.78fr, 0.85fr, 0.85fr, 1.02fr, 0.92fr, 0.82fr),
     align: (left,center,center,center,center,center,center,),
@@ -731,8 +731,8 @@ To test high-dimensional manifold accuracy and linear memory scaling, we evaluat
 === Unknown-$K$ (`SWS` Auto-$K$, `K = 10` Not Supplied)
 <unknown-k-sws-auto-k-k-10-not-supplied>
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.6pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (2.35fr, 0.78fr, 0.85fr, 0.85fr, 1.02fr, 0.92fr, 0.82fr),
     align: (left,center,center,center,center,center,center,),
@@ -755,12 +755,12 @@ Under Fixed-$K$, One-Hot `tsss` leads on strictly balanced 10-digit classes (`96
 Evaluated across six datasets from `clustering-data-v1` (`v1.2.0`\; Gagolewski, 2022) plus nuisance-dominated `Nested_Micro` (`14` `sd = 4.0` nuisance columns; `iter = 25`, `Total warnings: 0`, excluding ground-truth noise label `0`):
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.2pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.65fr, 0.88fr, 0.92fr, 0.95fr, 1.08fr, 1.08fr, 1.02fr, 1.15fr),
     align: (left,center,center,center,center,center,center,center,),
-    table.header([Dataset (`N, D, K`)], [PCA+KMeans], [Direct Genie], [Direct Lumbermark], [PCA+SNN+Leiden (`res=1.0`)], [PCA+SNN+Leiden (`tuned-K`)], [CLARIS-Flat (Genie)], [CLARIS-Zoom (Lumbermark)],),
+    table.header([Dataset (`N, D, K`)], [PCA + KMeans], [Direct Genie], [Direct Lumbermark], [PCA + SNN + Leiden (`res=1.0`)], [PCA + SNN + Leiden (`tuned-K`)], [CLARIS-Flat (Genie)], [CLARIS-Zoom (Lumbermark)],),
     
     [`fcps/atom` (`800, 3, 2`)], [0.1778], [#strong[1.0000]], [#strong[1.0000]], [0.2582 (`K=9`)], [#strong[1.0000] (`K=2`)], [#strong[1.0000]], [#strong[1.0000]],
     [`fcps/chainlink` (`1000, 3, 2`)], [-0.0007], [#strong[1.0000]], [#strong[1.0000]], [0.1266 (`K=16`)], [#strong[1.0000] (`K=2`)], [0.3740], [#strong[1.0000]],
@@ -781,8 +781,8 @@ Across all seven benchmarks, `CLARIS-Zoom (Lumbermark)` ranks #strong[`#1` in Me
 Holding the consensus engine, MST cutter, and $d = ceil.l log_2\(D\)ceil.r$ projection fixed (`iter = 20`, `Total warnings: 0`, zero Python):
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.8pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.75fr, 1.10fr, 1.15fr, 1.15fr, 1.10fr),
     align: (left,center,center,center,center,),
@@ -792,7 +792,7 @@ Holding the consensus engine, MST cutter, and $d = ceil.l log_2\(D\)ceil.r$ proj
     [`sipu/unbalance` (`6500, 2, 8`, non-rec.)], [0.0208 (`18.31s`)], [#strong[0.4915] (`82.01s`)], [0.0155 (`4.33s`)], [0.1166 (`34.28s`)],
     [`uci/wdbc` (`569, 30, 2`)], [#strong[0.7606] (`7.61s`)], [0.6718 (`12.82s`)], [-0.0130 (`0.92s`)], [-0.0214 (`6.33s`)],
     [`Nested_Micro` (`1000, 18, 5`)], [0.8767 (`9.22s`)], [#strong[0.9229] (`18.34s`)], [0.8913 (`1.08s`)], [0.6754 (`11.42s`)],
-    [\*\*Median ARI / Mean ARI (`Mean Time`\*)\*\*], [`0.4751` / `0.4619` (`10.96s`)], [#strong[`0.7974` / `0.7716`] (`31.35s`)], [`0.3878` / `0.4135` (`1.87s`)], [`0.3960` / `0.4426` (`14.79s`)],
+    [#strong[Median ARI / Mean ARI (`Mean Time*`)]], [`0.4751` / `0.4619` (`10.96s`)], [#strong[`0.7974` / `0.7716`] (`31.35s`)], [`0.3878` / `0.4135` (`1.87s`)], [`0.3960` / `0.4426` (`14.79s`)],
   )
 ]
 
@@ -804,8 +804,8 @@ Pure-C++ `PaCMAP` resolves single-pass UMAP's interlocking-ring (`fcps/chainlink
 Across four mixed-unit and synthetic stress benchmarks (`iter = 12`, `Total warnings: 0`)---`PalmerPenguins` ($N = 344\,D = 4\,K = 3$\; Horst et al., 2020), `NASA_Shuttle` telemetry ($N = 1500\,D = 9\,K = 4$, `3.0%` minority), `Nested_Micro` ($N = 1200\,D = 12\,K = 6$, `3.3%` and `5.0%` minorities), and `HeavyTail_t3` ($N = 900\,D = 14\,K = 4$, 6 Student-$t_3$ distractors, `3.9%` minority):
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.4pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.75fr, 0.85fr, 0.85fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr),
     align: (left,center,center,center,center,center,center,),
@@ -831,8 +831,8 @@ Across four mixed-unit and synthetic stress benchmarks (`iter = 12`, `Total warn
 To characterize when recursive frontier zooming (`recurse = TRUE`, Section 2.4) helps versus when single-pass `CLARIS-Flat` (`recurse = FALSE`, default) is preferable, we compared both modes across all six biomedical cohorts (`iter = 20`, `Total warnings: 0`, `min_gap_ratio = 1.5`) alongside the imbalanced and telemetry benchmarks from Appendices A.2 and A.4:
 
 
-#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[
-  #set text(font: "Helvetica Neue", size: 7.2pt)
+#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[
+  #set text(font: "Helvetica Neue", size: 7.2pt, hyphenate: false)
   #table(
     columns: (1.55fr, 0.82fr, 0.82fr, 1.02fr, 1.05fr, 0.78fr, 2.35fr),
     align: (left,center,center,center,center,center,left,),

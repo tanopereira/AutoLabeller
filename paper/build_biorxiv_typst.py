@@ -34,37 +34,39 @@ def pandoc_to_typst(md_text: str) -> str:
     return p.stdout
 
 
-def choose_table_spec(table_block: str, ncols: int) -> tuple[str, str]:
-    """Return optimal fractional column widths and font size for each table in PAPER.md."""
+UNIFORM_TABLE_FONT_SIZE = "7.2pt"
+
+
+def choose_table_spec(table_block: str, ncols: int) -> str:
+    """Return optimal fractional column widths; all tables share UNIFORM_TABLE_FONT_SIZE."""
     if ncols == 2 and "Symbol" in table_block and "Meaning" in table_block:
-        return "(1.15fr, 4.35fr)", "8.6pt"
+        return "(1.15fr, 4.35fr)"
     if ncols == 4 and "Reduction Factor" in table_block:
-        return "(1.25fr, 1.55fr, 1.85fr, 0.90fr)", "8.2pt"
+        return "(1.25fr, 1.55fr, 1.85fr, 0.90fr)"
     if ncols == 9 and "Rare Pop F1" in table_block:
-        return "(2.55fr, 0.60fr, 0.92fr, 0.98fr, 0.92fr, 0.86fr, 0.78fr, 0.86fr, 0.74fr)", "7.3pt"
+        return "(2.55fr, 0.60fr, 0.92fr, 0.98fr, 0.92fr, 0.86fr, 0.78fr, 0.86fr, 0.74fr)"
     if ncols == 9 and "Induced 1" in table_block and "Gene Gating Rule" in table_block:
-        return "(0.74fr, 1.32fr, 0.70fr, 0.74fr, 0.66fr, 0.94fr, 1.50fr, 1.92fr, 1.34fr)", "7.0pt"
-    if ncols == 10 and "PCA+KMeans" in table_block:
-        return "(1.62fr, 0.98fr, 0.98fr, 0.98fr, 0.98fr, 1.06fr, 1.06fr, 1.06fr, 0.98fr, 0.98fr)", "6.7pt"
+        return "(0.74fr, 1.32fr, 0.70fr, 0.74fr, 0.66fr, 0.94fr, 1.50fr, 1.92fr, 1.34fr)"
+    if ncols == 10 and "PCA + KMeans" in table_block:
+        return "(1.55fr, 0.98fr, 0.98fr, 0.98fr, 0.98fr, 1.06fr, 1.06fr, 1.06fr, 1.00fr, 1.00fr)"
     if ncols == 12 and "ARI Mean Rank" in table_block:
-        return "(1.85fr, 1.05fr, 1.06fr, 0.86fr, 0.78fr, 0.84fr, 1.06fr, 0.86fr, 0.90fr, 0.84fr, 0.86fr, 0.84fr)", "6.7pt"
+        return "(1.85fr, 1.02fr, 1.06fr, 0.86fr, 0.78fr, 0.84fr, 1.06fr, 0.86fr, 0.90fr, 0.84fr, 0.86fr, 0.84fr)"
     if ncols == 7 and "Triage AUROC" in table_block:
-        return "(1.22fr, 1.36fr, 1.02fr, 1.05fr, 1.05fr, 0.95fr, 2.30fr)", "7.3pt"
+        return "(1.22fr, 1.36fr, 1.02fr, 1.05fr, 1.05fr, 0.95fr, 2.30fr)"
     if ncols == 8 and "Stage1-HDBSCAN" in table_block:
-        return "(1.42fr, 1.04fr, 1.04fr, 1.14fr, 1.10fr, 1.10fr, 1.16fr, 1.10fr)", "7.0pt"
+        return "(1.42fr, 1.04fr, 1.04fr, 1.14fr, 1.10fr, 1.10fr, 1.16fr, 1.10fr)"
     if ncols == 7 and "Empirical Regime Verdict" in table_block:
-        return "(1.55fr, 0.82fr, 0.82fr, 1.02fr, 1.05fr, 0.78fr, 2.35fr)", "7.2pt"
+        return "(1.55fr, 0.82fr, 0.82fr, 1.02fr, 1.05fr, 0.78fr, 2.35fr)"
     if ncols == 8 and "CLARIS-Zoom (Lumbermark)" in table_block:
-        return "(1.65fr, 0.88fr, 0.92fr, 0.95fr, 1.08fr, 1.08fr, 1.02fr, 1.15fr)", "7.2pt"
+        return "(1.65fr, 0.88fr, 0.92fr, 0.95fr, 1.08fr, 1.08fr, 1.02fr, 1.15fr)"
     if ncols == 7 and "1-to-1 Accuracy" in table_block:
-        return "(2.35fr, 0.78fr, 0.85fr, 0.85fr, 1.02fr, 0.92fr, 0.82fr)", "7.6pt"
+        return "(2.35fr, 0.78fr, 0.85fr, 0.85fr, 1.02fr, 0.92fr, 0.82fr)"
     if ncols == 5 and "Pure-C++" in table_block:
-        return "(1.75fr, 1.10fr, 1.15fr, 1.15fr, 1.10fr)", "7.8pt"
+        return "(1.75fr, 1.10fr, 1.15fr, 1.15fr, 1.10fr)"
     if ncols == 7 and "PalmerPenguins" in table_block:
-        return "(1.75fr, 0.85fr, 0.85fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr)", "7.4pt"
-    # Generic fallback: wider first column, equal remaining columns
+        return "(1.75fr, 0.85fr, 0.85fr, 1.15fr, 0.95fr, 1.08fr, 0.95fr)"
     cols = ["1.9fr"] + ["1.0fr"] * (ncols - 1)
-    return "(" + ", ".join(cols) + ")", "7.5pt"
+    return "(" + ", ".join(cols) + ")"
 
 
 def upgrade_typst_tables_and_figures(typ: str) -> str:
@@ -81,12 +83,10 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
         rest = m.group(2)
         # Remove pandoc's single `table.hline(),` so our clean global booktabs strokes handle rules cleanly
         rest_clean = rest.replace("table.hline(),", "")
-        col_spec, fsize = choose_table_spec(rest_clean, ncols)
-        is_notation = ncols == 2 and "Symbol" in rest_clean and "Meaning" in rest_clean
-        font_family = '"Libertinus Serif"' if is_notation else '"Helvetica Neue"'
+        col_spec = choose_table_spec(rest_clean, ncols)
         return (
-            "\n#block(breakable: false, width: 100%, above: 9pt, below: 9pt)[\n"
-            f'  #set text(font: {font_family}, size: {fsize})\n'
+            "\n#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[\n"
+            f'  #set text(font: "Helvetica Neue", size: {UNIFORM_TABLE_FONT_SIZE}, hyphenate: false)\n'
             f"  #table(\n    columns: {col_spec},{rest_clean})\n"
             "]\n"
         )
@@ -109,12 +109,12 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
             r"#strong[\1]",
             cap,
         )
-        width = "90%" if "fig0_architecture" in img_path else "99%"
+        width = "80%" if "fig0_architecture" in img_path else "98%"
         return (
             "\n#figure(\n"
             f'  image("{img_path}", width: {width}),\n'
             "  caption: block(width: 97%, align(left)[\n"
-            '    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"))\n'
+            '    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)\n'
             "    #set par(leading: 0.52em, justify: true)\n"
             f"    {cap}\n"
             "  ])\n"
@@ -216,7 +216,7 @@ def main():
 
 #set page(
   paper: "a4",
-  margin: (top: 2.05cm, bottom: 1.95cm, left: 1.75cm, right: 1.75cm),
+  margin: (top: 2.0cm, bottom: 1.90cm, left: 1.48cm, right: 1.48cm),
   header: context {
     if counter(page).get().first() > 1 [
       #set text(font: "Helvetica Neue", size: 7.8pt, fill: rgb("#64748B"))
@@ -243,10 +243,16 @@ def main():
   ]
 )
 
-#set text(font: "Libertinus Serif", size: 9.8pt, fill: rgb("#0F172A"), lang: "en")
-#set par(justify: true, leading: 0.58em, spacing: 0.88em)
-#set list(indent: 0.6em, body-indent: 0.45em, spacing: 0.62em)
-#set enum(indent: 0.6em, body-indent: 0.45em, spacing: 0.62em)
+// Global body typography: zero word hyphenation across line breaks
+#set text(font: "Libertinus Serif", size: 9.8pt, fill: rgb("#0F172A"), lang: "en", hyphenate: false)
+#set par(justify: true, leading: 0.58em, spacing: 0.86em)
+#set list(indent: 0.6em, body-indent: 0.45em, spacing: 0.60em)
+#set enum(indent: 0.6em, body-indent: 0.45em, spacing: 0.60em)
+
+// Never break inline mathematical formulas, C++17 tokens, or hyphenated compound words across lines
+#show math.equation.where(block: false): box
+#show regex("C\+\+(17)?"): box
+#show regex("[A-Za-z]+-[A-Za-z0-9]+(-[A-Za-z0-9]+)*"): box
 
 // Crisp monospace code styling (relative em sizing; breakable inside tables)
 #show raw: set text(font: "DejaVu Sans Mono", size: 0.84em, fill: rgb("#0F172A"))
@@ -268,19 +274,20 @@ def main():
 // Hyperlinks
 #show link: it => text(fill: rgb("#1D4ED8"), it)
 
-// Headings (modern academic sans-serif hierarchy)
-#show heading.where(level: 1): it => block(above: 16pt, below: 7pt)[
-  #set text(font: "Helvetica Neue", size: 12.6pt, weight: "bold", fill: rgb("#1E3A8A"))
+// Headings (modern academic sans-serif hierarchy; sticky: true prevents bottom-of-page orphans)
+#show heading: set block(sticky: true)
+#show heading.where(level: 1): it => block(sticky: true, above: 16pt, below: 7pt)[
+  #set text(font: "Helvetica Neue", size: 12.6pt, weight: "bold", fill: rgb("#1E3A8A"), hyphenate: false)
   #it.body
   #v(-5pt)
   #line(length: 100%, stroke: 0.5pt + rgb("#DBEAFE"))
 ]
-#show heading.where(level: 2): it => block(above: 12pt, below: 5pt)[
-  #set text(font: "Helvetica Neue", size: 10.5pt, weight: "bold", fill: rgb("#0F172A"))
+#show heading.where(level: 2): it => block(sticky: true, above: 12pt, below: 5pt)[
+  #set text(font: "Helvetica Neue", size: 10.5pt, weight: "bold", fill: rgb("#0F172A"), hyphenate: false)
   #it.body
 ]
-#show heading.where(level: 3): it => block(above: 9pt, below: 4pt)[
-  #set text(font: "Helvetica Neue", size: 9.3pt, weight: "bold", fill: rgb("#1E293B"))
+#show heading.where(level: 3): it => block(sticky: true, above: 9pt, below: 4pt)[
+  #set text(font: "Helvetica Neue", size: 9.3pt, weight: "bold", fill: rgb("#1E293B"), hyphenate: false)
   #it.body
 ]
 
@@ -288,14 +295,14 @@ def main():
 #set figure(supplement: none, numbering: none, gap: 6pt)
 #show figure: set block(above: 11pt, below: 12pt, breakable: false)
 
-// Booktabs + subtle zebra striping for all tables (unjustified cells for crisp wrapping)
-#show table: set par(justify: false, leading: 0.45em)
+// Booktabs + subtle zebra striping for all tables (exact 7.2pt Helvetica Neue across all cells)
+#show table: set par(justify: false, leading: 0.46em)
 #show table: it => {
-  show raw.where(block: false): r => text(font: "DejaVu Sans Mono", size: 0.90em, r.text)
+  show raw.where(block: false): r => text(font: "Helvetica Neue", size: 7.2pt, r.text)
   it
 }
 #set table(
-  inset: (x: 3.8pt, y: 3.6pt),
+  inset: (x: 3.5pt, y: 3.5pt),
   stroke: (x, y) => (
     top: if y == 0 { 1.0pt + rgb("#1E3A8A") } else if y == 1 { 0.65pt + rgb("#64748B") } else { 0pt },
     bottom: 0.35pt + rgb("#E2E8F0"),
@@ -337,10 +344,10 @@ def main():
   #v(-2pt)
   #text(size: 9.2pt, fill: rgb("#334155"))[Independent Researcher, Stockholm, Sweden · Correspondence: #link("mailto:tanopereira@gmail.com")[`tanopereira@gmail.com`]] \
   #v(1pt)
-  #text(size: 8.2pt, fill: rgb("#475569"))[
-    *Open-Source R/C++17 Package:* #link("https://github.com/tanopereira/claris")[github.com/tanopereira/claris] #h(6pt) · #h(6pt)
-    *Interactive Biomedical Demo:* #link("https://tanopereira.github.io/claris/")[tanopereira.github.io/claris] #h(6pt) · #h(6pt)
-    *R-universe:* #link("https://tanopereira.r-universe.dev")[tanopereira.r-universe.dev]
+  #text(size: 7.7pt, fill: rgb("#475569"))[
+    #box[*R/C++17 Package:* #link("https://github.com/tanopereira/claris")[github.com/tanopereira/claris]] #h(5pt) · #h(5pt)
+    #box[*Interactive Demo:* #link("https://tanopereira.github.io/claris/")[tanopereira.github.io/claris]] #h(5pt) · #h(5pt)
+    #box[*R-universe:* #link("https://tanopereira.r-universe.dev")[tanopereira.r-universe.dev]]
   ]
 ]
 
