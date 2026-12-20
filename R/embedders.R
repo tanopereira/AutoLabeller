@@ -254,10 +254,13 @@ diffusion_embed <- function(
   psi <- sweep(vecs, 1L, inv_sqrt_d, "*")
   psi <- sweep(psi, 2L, vals^t_diff, "*")
 
-  # Column-standardize diffusion coordinates for balanced MST distances
-  col_sds <- apply(psi, 2L, stats::sd)
-  col_sds[!is.finite(col_sds) | col_sds < 1e-12] <- 1.0
-  sweep(psi, 2L, col_sds, "/")
+  # Preserve lambda_m^{t_diff} weighting ratios exactly; apply a single global
+  # RMS scalar normalization for downstream numerical stability
+  rms <- sqrt(mean(psi^2))
+  if (is.finite(rms) && rms > 1e-12) {
+    psi <- psi / rms
+  }
+  psi
 }
 
 cut_embedding_hdbscan <- function(emb, min_pts = 8L, randomize = FALSE) {
@@ -330,6 +333,7 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
 #' @param n_neighbors Neighborhood size for embedders (default 15)
 #' @param metric Distance metric (default `"euclidean"`)
 #' @param randomize Logical; randomize embedder/metric/k per iteration
+#' @param recurse Logical; enable frontier-queue recursive UMAP zooming (default `FALSE`)
 #' @param estimate_k Logical; estimate K automatically
 #' @param min_cluster_frac Minimum cluster fraction of N allowed during SWS Auto-K selection (default 0.05)
 #' @param local_scale Local scaling mode (default `"robust_bimodal"`)
@@ -351,6 +355,7 @@ embedder_spec_v2 <- function(
   n_neighbors = 15L,
   metric = "euclidean",
   randomize = TRUE,
+  recurse = FALSE,
   estimate_k = FALSE,
   min_cluster_frac = 0.05,
   local_scale = "robust_bimodal",
@@ -391,7 +396,7 @@ embedder_spec_v2 <- function(
       n_neighbors = as.integer(n_neighbors),
       metric = metric,
       randomize = randomize,
-      recurse = FALSE,
+      recurse = isTRUE(recurse),
       estimate_k = estimate_k,
       min_cluster_frac = as.numeric(min_cluster_frac),
       threshold = 0.025,
@@ -409,6 +414,9 @@ embedder_spec_v2 <- function(
 
 #' @export
 fit_clusters.embedder_spec_v2 <- function(spec, df, ...) {
+  if (isTRUE(spec$recurse)) {
+    return(format_cluster_labels_v2(run_frontier_umap_v2(df, spec)))
+  }
   col_f <- if (isTRUE(spec$randomize)) spec$col_subsample else 1.0
   dfs <- local_scale_v2(df, mode = spec$local_scale, col_frac = col_f)
   n <- nrow(dfs)
@@ -461,7 +469,7 @@ fit_clusters.embedder_spec_v2 <- function(spec, df, ...) {
       n_components = n_comp,
       n_neighbors = nn,
       metric = met,
-      t_diff = if (isTRUE(spec$randomize)) stats::runif(1L, 0.5, 2.0) else 1.0,
+      t_diff = if (isTRUE(spec$randomize)) stats::runif(1L, 1.0, 2.0) else 1.0,
       n_threads = th
     )
   } else {

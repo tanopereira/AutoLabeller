@@ -55,7 +55,7 @@ its \code{top_rival} when \code{type = "embedding"} (default \code{TRUE}).}
 A \code{ggplot} object when \code{ggplot2} is installed, or invisible \code{x} in base R mode.
 }
 \description{
-General-purpose visualizer for any \code{"claris_fit"} (or \code{"autolabeller_fit"} /
-\code{"consensus_result"}) object. Uses \code{ggplot2} when installed and falls back
-cleanly to base R graphics.
+General-purpose visualizer for any \code{"claris_fit"} (or \code{"autolabeller_fit"})
+object. Uses \code{ggplot2} when installed and falls back cleanly to base R
+graphics.
 }

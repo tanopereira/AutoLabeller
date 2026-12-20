@@ -10,7 +10,7 @@ clustering_spec_v2(
   n_neighbors = 20,
   metric = "euclidean",
   randomize = TRUE,
-  recurse = TRUE,
+  recurse = FALSE,
   estimate_k = FALSE,
   threshold = 0.025,
   max_splits = NULL,
@@ -35,7 +35,7 @@ clustering_spec_v2(
 
 \item{randomize}{Logical; randomize per-iteration metric/k/gini for ensemble diversity}
 
-\item{recurse}{Logical; enable frontier-queue recursive UMAP zooming}
+\item{recurse}{Logical; enable frontier-queue recursive UMAP zooming (default FALSE)}
 
 \item{estimate_k}{Logical; estimate cluster count automatically}
 

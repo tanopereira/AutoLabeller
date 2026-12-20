@@ -21,7 +21,7 @@ audit_rule_cliff(x_col, y_bin, threshold, k_folds = 5L, n_features = 1L)
 List with \code{is_sharp_cliff}, \code{cliff_ratio}, \code{local_jump}, \code{within_drift}, \code{folds_pos}, \code{fold_support}, \code{oof_gain}
 }
 \description{
-Inspired by GLT's Bonferroni + local adjacent-boundary jump test:
+Performs a Bonferroni-adjusted OOF fold-support and local adjacent-boundary jump test:
 (1) Checks K-fold stratified OOF log-loss gain consistency (\code{fold_support}).
 (2) Compares the immediate positive-rate jump across the threshold against the
 within-side smooth drift (\code{cliff_ratio}). True binary switches yield high

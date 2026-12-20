@@ -7,7 +7,7 @@
 explain_clusters_shap(consensus, raw_df = NULL, top_n = 5L)
 }
 \arguments{
-\item{consensus}{Result from resolve_consensus (or cluster vector when raw_df provided)}
+\item{consensus}{Result from \code{claris()} or \code{resolve_consensus()} (or cluster vector when \code{raw_df} provided)}
 
 \item{raw_df}{Original feature matrix or data.frame}
 

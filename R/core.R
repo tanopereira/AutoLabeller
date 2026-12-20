@@ -19,7 +19,7 @@ NULL
 
 .default_threads <- function() {
   chk <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
-  if (nzchar(chk) && tolower(chk) == "true") {
+  if (nzchar(chk) && tolower(chk) != "false") {
     return(2L)
   }
   cores <- parallel::detectCores()
@@ -300,7 +300,7 @@ encode_ensemble_mca <- function(X, reg = 0.01) {
 
 #' Smooth 3-step skew-aware z_soft column standardization
 #'
-#' Mirrors TabWeave DualFeatureGrid scaling:
+#' Three-step skew-aware column scaling:
 #' (1) heavy-tail detection (sd / IQR_s > 3.5 -> robust scale + median center),
 #' (2) signed-log warp for skewed continuous columns (|skew| > 1.5, n_unique > 16),
 #' (3) algebraic soft-clip z1 / sqrt(1 + (z1 / bound)^2) preserving strict monotonicity.
@@ -795,7 +795,7 @@ cut_mst_lumbermark <- function(tree_or_emb, n, k, min_cluster_size = 3L, min_clu
 #' @param n_neighbors Neighborhood size for UMAP (default 20)
 #' @param metric Distance metric for UMAP (default "euclidean")
 #' @param randomize Logical; randomize per-iteration metric/k/gini for ensemble diversity
-#' @param recurse Logical; enable frontier-queue recursive UMAP zooming
+#' @param recurse Logical; enable frontier-queue recursive UMAP zooming (default FALSE)
 #' @param estimate_k Logical; estimate cluster count automatically
 #' @param threshold Minimum fraction of total N required to attempt a recursive split
 #' @param max_splits Maximum recursive zoom splits per iteration
@@ -815,7 +815,7 @@ clustering_spec_v2 <- function(
   n_neighbors = 20,
   metric = "euclidean",
   randomize = TRUE,
-  recurse = TRUE,
+  recurse = FALSE,
   estimate_k = FALSE,
   threshold = 0.025,
   max_splits = NULL,
@@ -868,7 +868,7 @@ clustering_spec_v2 <- function(
 #' @param n_neighbors Neighborhood size for UMAP (default 20)
 #' @param metric Distance metric for UMAP (default "euclidean")
 #' @param randomize Logical; randomize per-iteration metric/k for ensemble diversity
-#' @param recurse Logical; enable frontier-queue recursive UMAP zooming
+#' @param recurse Logical; enable frontier-queue recursive UMAP zooming (default FALSE)
 #' @param estimate_k Logical; estimate cluster count automatically
 #' @param threshold Minimum fraction of total N required to attempt a recursive split
 #' @param max_splits Maximum recursive zoom splits per iteration
@@ -888,7 +888,7 @@ lumbermark_spec_v2 <- function(
   n_neighbors = 20,
   metric = "euclidean",
   randomize = TRUE,
-  recurse = TRUE,
+  recurse = FALSE,
   estimate_k = FALSE,
   threshold = 0.025,
   max_splits = NULL,
@@ -1236,7 +1236,7 @@ fit_clusters.v2_spec <- function(spec, df, ...) {
     spec$n_neighbors
   }
   if (isTRUE(spec$randomize)) {
-    nn <- max(4L, stats::rpois(1L, nn))
+    nn <- max(5L, stats::rpois(1L, nn))
   }
   nn <- max(2L, min(nn, n - 1L))
 
@@ -1872,7 +1872,10 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
 #' @param overcluster_factor Initial over-clustering multiplier prior to OOF merging (default 1.35)
 #' @param min_cluster_frac Optional minimum cluster fraction of N allowed during SWS Auto-K selection (overrides `ensemble$spec$min_cluster_frac`; default `0.05`)
-#' @param merge_threshold Optional symmetric OOF confusion merge threshold
+#' @param merge_threshold Optional symmetric OOF confusion merge threshold in `(0, 1)`.
+#'   Default `NULL` uses `0.12` when `estimate_k = TRUE` and disables forced pruning
+#'   below `k_final` when `estimate_k = FALSE` (passing a numeric value opts into OOF
+#'   pruning below `k_final` under fixed-K).
 #' @param raw_df Original input data for OOF refinement and downstream explanations
 #' @param n_threads Number of threads for consensus UMAP
 #' @param verbose Logical; print progress details
@@ -2008,12 +2011,11 @@ resolve_consensus.cluster_ensemble_v2 <- function(
       randomize = FALSE,
       ...
     )
-    eff_thresh <- if (!is.null(merge_threshold)) merge_threshold else 0.22
     refined <- refine_clusters_oof(
       clus_init,
       raw_df = raw_df,
       target_k = as.integer(k_final),
-      merge_threshold = eff_thresh,
+      merge_threshold = merge_threshold,
       prune_unexplainable = !is.null(merge_threshold)
     )
     clus_vec <- refined$clusters
@@ -2051,7 +2053,7 @@ resolve_consensus.cluster_ensemble_v2 <- function(
 #' Constructs a bitwise-deterministic mixed-type NN-Descent CSR graph, UMAP fuzzy +
 #' mutual-reachability core distances, and O(log N) Genie-MST Binary-Lifting LCA barriers
 #' over the consensus partition—enabling fast inductive out-of-sample projection + OOD detection.
-#' @param consensus Result from resolve_consensus() (or cluster label vector when raw_df supplied)
+#' @param consensus Result from `claris()` or `resolve_consensus()` (or cluster label vector when `raw_df` supplied)
 #' @param raw_df Original raw data.frame, numeric matrix, or sparse dgCMatrix
 #' @param k Number of manifold neighbors (default 16)
 #' @param gini_threshold Genie-MST Gini threshold for LCA barrier tree (default 0.45)
@@ -2070,6 +2072,9 @@ build_manifold_index <- function(
   scale_mode <- match.arg(scale_mode)
   if (!ensure_manifold_bridge()) {
     stop("C++ manifold_bridge.cpp is required for build_manifold_index().")
+  }
+  if (inherits(consensus, c("claris_fit", "autolabeller_fit"))) {
+    consensus <- consensus$consensus
   }
   if (is.null(raw_df) && is.list(consensus)) {
     raw_df <- consensus$raw_df
@@ -2365,12 +2370,15 @@ get_big_model <- function(cl, newres) {
 #' Global SHAP identifies macro features defining each cluster overall; Contrastive
 #' Sibling SHAP trains lightweight binary XGBoost models between nearest-neighbor
 #' cluster pairs to uncover the exact local micro-features separating sibling sub-clusters.
-#' @param consensus Result from resolve_consensus (or cluster vector when raw_df provided)
+#' @param consensus Result from `claris()` or `resolve_consensus()` (or cluster vector when `raw_df` provided)
 #' @param raw_df Original feature matrix or data.frame
 #' @param top_n Number of top SHAP features to return per cluster / sibling pair
 #' @return Object of class "cluster_shap_explanation"
 #' @export
 explain_clusters_shap <- function(consensus, raw_df = NULL, top_n = 5L) {
+  if (inherits(consensus, c("claris_fit", "autolabeller_fit"))) {
+    consensus <- consensus$consensus
+  }
   if (is.null(raw_df) && is.list(consensus)) {
     raw_df <- consensus$raw_df
   }
@@ -2589,12 +2597,15 @@ select_hvg_sparse <- function(counts, n_top = 2000L, scale_factor = NULL, keep_f
 #' Quantifies how consistently each observation co-clusters with its own final cluster
 #' across bootstrap iterations versus its strongest rival cluster, flagging transitional
 #' or boundary observations without constructing an O(N^2) matrix.
-#' @param consensus Result returned by resolve_consensus (V1 or V2)
+#' @param consensus Result returned by `claris()` or `resolve_consensus()` (V1 or V2)
 #' @param cluster_table Optional N x iter character matrix override
 #' @param transition_threshold Stability margin below which an observation is flagged transitional
 #' @return Object of class "cluster_stability"
 #' @export
 compute_cluster_stability <- function(consensus, cluster_table = NULL, transition_threshold = 0.25) {
+  if (inherits(consensus, c("claris_fit", "autolabeller_fit"))) {
+    consensus <- consensus$consensus
+  }
   X <- if (!is.null(cluster_table)) as.matrix(cluster_table) else as.matrix(consensus$cluster_table)
   storage.mode(X) <- "character"
   clusters <- if (inherits(consensus, "consensus_result")) {
@@ -2760,7 +2771,7 @@ print.cluster_stability <- function(x, ...) {
 
 #' Audit whether a numeric rule split is a sharp local discontinuity ("cliff") vs. a smooth gradient
 #'
-#' Inspired by GLT's Bonferroni + local adjacent-boundary jump test:
+#' Performs a Bonferroni-adjusted OOF fold-support and local adjacent-boundary jump test:
 #' (1) Checks K-fold stratified OOF log-loss gain consistency (`fold_support`).
 #' (2) Compares the immediate positive-rate jump across the threshold against the
 #'     within-side smooth drift (`cliff_ratio`). True binary switches yield high
@@ -3041,9 +3052,9 @@ parse_single_tree_rules <- function(bst, mat, y_bin, min_support = 5L) {
 #'
 #' Fits shallow class-balanced binary decision trees (works natively on dense and sparse dgCMatrix),
 #' competes exact 1D Fisher target-ordered categorical subset rules on nominal columns (<= 64 levels),
-#' and audits every primary numeric threshold with GLT's local-boundary cliff test (`is_sharp_cliff`,
+#' and audits every primary numeric threshold with the local-boundary cliff test (`is_sharp_cliff`,
 #' `cliff_ratio`, `fold_support`) to separate crisp biological switches from smooth gradient cutpoints.
-#' @param consensus Result returned by resolve_consensus (or cluster vector when raw_df provided)
+#' @param consensus Result returned by `claris()` or `resolve_consensus()` (or cluster vector when `raw_df` provided)
 #' @param raw_df Original feature matrix, sparse dgCMatrix, or data.frame
 #' @param max_depth Maximum number of conjunctive conditions per rule (default 2)
 #' @param min_support Minimum observations matched by a rule (default 5)
@@ -3057,6 +3068,9 @@ extract_cluster_rules <- function(
   min_support = 5L,
   audit_cliffs = TRUE
 ) {
+  if (inherits(consensus, c("claris_fit", "autolabeller_fit"))) {
+    consensus <- consensus$consensus
+  }
   if (is.null(raw_df) && is.list(consensus)) {
     raw_df <- consensus$raw_df
   }
@@ -3152,7 +3166,7 @@ extract_cluster_rules <- function(
       }
     }
 
-    # Audit primary split with GLT local-boundary cliff test
+    # Audit primary split with local-boundary cliff test
     is_sharp <- NA
     c_ratio <- NA_real_
     f_sup <- NA_character_

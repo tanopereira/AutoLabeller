@@ -13,7 +13,7 @@ extract_cluster_rules(
 )
 }
 \arguments{
-\item{consensus}{Result returned by resolve_consensus (or cluster vector when raw_df provided)}
+\item{consensus}{Result returned by \code{claris()} or \code{resolve_consensus()} (or cluster vector when \code{raw_df} provided)}
 
 \item{raw_df}{Original feature matrix, sparse dgCMatrix, or data.frame}
 
@@ -29,6 +29,6 @@ Object of class "cluster_rules"
 \description{
 Fits shallow class-balanced binary decision trees (works natively on dense and sparse dgCMatrix),
 competes exact 1D Fisher target-ordered categorical subset rules on nominal columns (<= 64 levels),
-and audits every primary numeric threshold with GLT's local-boundary cliff test (\code{is_sharp_cliff},
+and audits every primary numeric threshold with the local-boundary cliff test (\code{is_sharp_cliff},
 \code{cliff_ratio}, \code{fold_support}) to separate crisp biological switches from smooth gradient cutpoints.
 }

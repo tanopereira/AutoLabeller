@@ -17,6 +17,7 @@ embedder_spec_v2(
   n_neighbors = 15L,
   metric = "euclidean",
   randomize = TRUE,
+  recurse = FALSE,
   estimate_k = FALSE,
   min_cluster_frac = 0.05,
   local_scale = "robust_bimodal",
@@ -55,6 +56,8 @@ sparse scRNA-seq to preserve \verb{< 1\%} rare subpopulations).}
 \item{metric}{Distance metric (default \code{"euclidean"})}
 
 \item{randomize}{Logical; randomize embedder/metric/k per iteration}
+
+\item{recurse}{Logical; enable frontier-queue recursive UMAP zooming (default \code{FALSE})}
 
 \item{estimate_k}{Logical; estimate K automatically}
 

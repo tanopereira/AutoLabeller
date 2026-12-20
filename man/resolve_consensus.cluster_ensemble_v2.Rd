@@ -37,7 +37,10 @@
 
 \item{min_cluster_frac}{Optional minimum cluster fraction of N allowed during SWS Auto-K selection (overrides \code{ensemble$spec$min_cluster_frac}; default \code{0.05})}
 
-\item{merge_threshold}{Optional symmetric OOF confusion merge threshold}
+\item{merge_threshold}{Optional symmetric OOF confusion merge threshold in \verb{(0, 1)}.
+Default \code{NULL} uses \code{0.12} when \code{estimate_k = TRUE} and disables forced pruning
+below \code{k_final} when \code{estimate_k = FALSE} (passing a numeric value opts into OOF
+pruning below \code{k_final} under fixed-K).}
 
 \item{raw_df}{Original input data for OOF refinement and downstream explanations}
 

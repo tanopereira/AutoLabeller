@@ -381,14 +381,14 @@
   <div class="container topbar-inner">
     <div class="brand">
       <span>CLARIS</span>
-      <span class="badge-ver">claris v0.3.0 · R / C++17</span>
+      <span class="badge-ver">claris v0.3.1 · R / C++17</span>
     </div>
     <nav class="nav-links">
       <a href="#interactive-demos">Live Biomedical Demos</a>
       <a href="#clinical-pillars">Methodological Highlights</a>
       <a href="#paper-figures">Manuscript Figures</a>
       <a href="#quickstart">R &amp; Seurat Quickstart</a>
-      <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">Preprint PDF</a>
+      <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">Preprint PDF</a>
       <button class="btn-ghost" onclick="toggleTheme()">Light / Dark</button>
     </nav>
   </div>
@@ -407,24 +407,24 @@
       <span>·</span>
       <span>Correspondence: <a href="mailto:tanopereira@gmail.com">tanopereira@gmail.com</a></span>
       <span>·</span>
-      <span>Archival DOI: <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank">10.5281/zenodo.25393516</a></span>
+      <span>Archival DOI: <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank" rel="noopener noreferrer">10.5281/zenodo.25393516</a></span>
     </div>
 
     <div class="cta-row">
-      <a class="btn btn-primary" href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">Read Preprint PDF (20 pp.)</a>
+      <a class="btn btn-primary" href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">Read Preprint PDF (19 pp.)</a>
       <a class="btn btn-secondary" href="#interactive-demos">Explore 4 Live Oncology &amp; Immune Cohorts ↓</a>
-      <a class="btn" href="https://github.com/tanopereira/claris" target="_blank">GitHub Repository</a>
-      <a class="btn" href="https://tanopereira.r-universe.dev" target="_blank">R-universe Package</a>
+      <a class="btn" href="https://github.com/tanopereira/claris" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+      <a class="btn" href="https://tanopereira.r-universe.dev" target="_blank" rel="noopener noreferrer">R-universe Package</a>
     </div>
 
     <div class="metrics-strip">
       <div class="metric-card">
         <div class="metric-val">#1 / 9 Methods</div>
         <div class="metric-lbl">Cross-Modality Fixed-K Rank</div>
-        <div class="metric-sub">Mean Rank 1.8 (Median ARI 0.768, Macro-F1 0.935; 3.2× lower regret than tuned Leiden)</div>
+        <div class="metric-sub">CLARIS (PaCMAP C++): Mean Rank 3.1 (Median ARI 0.773, Macro-F1 0.935; 1.75× lower regret than tuned Leiden)</div>
       </div>
       <div class="metric-card">
-        <div class="metric-val">0.865 – 0.993</div>
+        <div class="metric-val">0.862 – 1.000</div>
         <div class="metric-lbl">Unsupervised Error-Triage AUROC</div>
         <div class="metric-sub">Exact O(N·B·K) leave-one-out stability margins flag borderline biopsies strictly label-free</div>
       </div>
@@ -451,16 +451,16 @@
 
     <div class="workbench">
       <div class="tabs-bar">
-        <button class="tab-btn active" onclick="selectDemo(0)" id="tab-0">1. TCGA Pan-Cancer RNA-Seq (Blind Auto-K* = 5)</button>
+        <button class="tab-btn active" onclick="selectDemo(0)" id="tab-0">1. TCGA Pan-Cancer RNA-Seq (Fixed-K = 5, ARI = 1.0000)</button>
         <button class="tab-btn" onclick="selectDemo(1)" id="tab-1">2. 10x PBMC 3k Single-Cell &amp; NK/T-Cell Gates (K = 10)</button>
         <button class="tab-btn" onclick="selectDemo(2)" id="tab-2">3. Breast Cancer FNA Cytology Triage (N = 569)</button>
         <button class="tab-btn" onclick="selectDemo(3)" id="tab-3">4. Clinical Histopathology Differential Diagnosis (K = 6)</button>
       </div>
       <div class="cohort-note">
         <span id="cohort-desc">
-          <strong>TCGA Pan-Cancer Bulk RNA-Seq (N = 801 × 2,000 HVGs):</strong> Blind <code>SWS Auto-K</code> (<code>k_max = 12</code>, zero access to true K) recovers exact <strong>K* = 5</strong> tumor types (<code>BRCA, KIRC, LUAD, PRAD, COAD</code>) at <strong>0.9925 ARI</strong>, flagging the 2 borderline tumors at <strong>0.993 Triage AUROC</strong> with 5/5 cliff-verified transcriptional rules.
+          <strong>TCGA Pan-Cancer Bulk RNA-Seq (N = 801 × 2,000 HVGs):</strong> Fixed-<code>K = 5</code> <code>CLARIS (UMAP)</code> consensus recovers all <strong>801/801</strong> tumors (<code>BRCA, KIRC, LUAD, PRAD, COAD</code>) at <strong>1.0000 ARI</strong>, flags only 1 transitional sample (LOO margin <code>&lt; 0.25</code>), and induces 5/5 cliff-verified transcriptional rules (F1 = 0.982–0.997, cliff = 3.89–18.00).
         </span>
-        <a id="open-full" href="demos/tcga_cancer.html" target="_blank" style="font-weight:600; white-space:nowrap;">Open Cohort Fullscreen ↗</a>
+        <a id="open-full" href="demos/tcga_cancer.html" target="_blank" rel="noopener noreferrer" style="font-weight:600; white-space:nowrap;">Open Cohort Fullscreen ↗</a>
       </div>
       <iframe id="demo-iframe" class="demo-frame" src="demos/tcga_cancer.html" title="CLARIS Interactive Biomedical Explorer"></iframe>
     </div>
@@ -482,13 +482,13 @@
       <div class="pillar">
         <h3>2. Borderline Patient Triage &amp; SWS Auto-K</h3>
         <p>
-          Early-phase trials and clinical biopsies demand knowing <em>which patient assignments are uncertain</em>. Proposition 2 computes exact leave-one-out bootstrap co-association margins in <code>O(N·B·K)</code> time—flagging misclassified biopsies at <code>0.865–0.993 AUROC</code>—while parameter-free <strong>Stability-Weighted Silhouette (<code>SWS</code>)</strong> selects <code>K*</code> without resolution tuning.
+          Early-phase trials and clinical biopsies demand knowing <em>which patient assignments are uncertain</em>. Proposition 2 computes exact leave-one-out bootstrap co-association margins in <code>O(N·B·K)</code> time—flagging misclassified biopsies at <code>0.862–1.000 AUROC</code> across aligned clinical cohorts—while parameter-free <strong>Stability-Weighted Silhouette (<code>SWS</code>)</strong> selects <code>K*</code> without resolution tuning.
         </p>
       </div>
       <div class="pillar">
         <h3>3. FACS- &amp; Clinic-Ready 1–2 Biomarker Gates</h3>
         <p>
-          Instead of 50-gene Wilcoxon lists, CLARIS combines <strong>Contrastive Sibling TreeSHAP</strong> (isolating what separates sister states, e.g., NK vs. cytotoxic CD8 T cells) with out-of-fold <strong>cliff-audited IF-THEN gates</strong> in native units (<code>GNLY &gt;= 2.29 AND CD3D &lt; 2.23</code>; <code>PF4 &gt;= 4.57</code>), explicitly distinguishing sharp biological switches from smooth continuums.
+          Instead of 50-gene Wilcoxon lists, CLARIS combines <strong>Contrastive Sibling TreeSHAP</strong> (isolating what separates sister states, e.g., NK vs. cytotoxic CD8 T cells) with out-of-fold <strong>cliff-audited IF-THEN gates</strong> in native units (<code>GNLY &gt;= 2.47 AND CD3D &lt; 2.61</code>; <code>SDPR &gt;= 2.08 AND PF4 &gt;= 3.29</code>), explicitly distinguishing sharp biological switches from smooth continuums.
         </p>
       </div>
     </div>
@@ -498,24 +498,24 @@
 <section id="paper-figures" style="padding-top: 10px;">
   <div class="container">
     <h2>Manuscript Architecture &amp; Benchmark Figures</h2>
-    <p class="sec-sub">Click any figure to zoom at full 300-DPI resolution (full proofs, ablations, and scalability benchmarks in the <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">20-page Preprint PDF</a>).</p>
+    <p class="sec-sub">Click any figure to zoom at full 300-DPI resolution (full proofs, ablations, and scalability benchmarks in the <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">19-page Preprint PDF</a>).</p>
 
     <div class="fig-grid">
       <div class="fig-card">
         <img src="figures/fig1_pbmc3k_run.png" alt="Figure 1: PBMC 3k Single-Cell Walkthrough" onclick="openModal(this.src)">
-        <div class="fig-cap"><strong>Figure 1 — Single-Cell Transcriptomics (10x PBMC 3k, N = 2,638, K = 10):</strong> 8D MCA consensus manifold, sample-level LOO margin separating discrete islands from T-cell differentiation gradients, and contrastive 2-gene NK gate (<code>GNLY &gt;= 2.29 AND CD3D &lt; 2.23</code>, F1 = 0.890).</div>
+        <div class="fig-cap"><strong>Figure 1 — Single-Cell Transcriptomics (10x PBMC 3k, N = 2,638, K = 10):</strong> 8D MCA consensus manifold, sample-level LOO margin separating discrete islands from T-cell differentiation gradients, and contrastive 2-gene NK gate (<code>GNLY &gt;= 2.47 AND CD3D &lt; 2.61</code>, F1 = 0.881).</div>
       </div>
       <div class="fig-card">
         <img src="figures/fig3_clinical_triage.png" alt="Figure 3: Clinical Biopsy Triage" onclick="openModal(this.src)">
-        <div class="fig-cap"><strong>Figure 3 — Clinical Biopsy Uncertainty Triage &amp; Cliff Audit:</strong> Every misclassified dermatology biopsy sits along the <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> rival bridge and is flagged by low unsupervised LOO stability margins prior to seeing labels.</div>
+        <div class="fig-cap"><strong>Figure 3 — Clinical Biopsy Uncertainty Triage &amp; Cliff Audit (<code>CLARIS PaCMAP C++</code>):</strong> All 14/14 misclassified dermatology biopsies (ARI = 0.9368, 96.17% accuracy) sit strictly along the <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> rival bridge and are flagged by depressed unsupervised LOO margins (Triage AUROC = 0.954; Breast Cancer AUROC = 0.862; orthogonal Cardiotocography AUROC = 0.266).</div>
       </div>
       <div class="fig-card">
         <img src="figures/fig4_sws_autok.png" alt="Figure 4: Parameter-Free SWS Auto-K" onclick="openModal(this.src)">
-        <div class="fig-cap"><strong>Figure 4 — Parameter-Free SWS Auto-K Discovery:</strong> Empirical <code>SWS(K)</code> curves peaking cleanly at <code>K* = 5</code> on TCGA Pan-Cancer and <code>K* = 2</code> on Breast Cancer FNA Cytology, dominating Leiden, <code>mclust</code> BIC, and standalone HDBSCAN across 5 cohorts.</div>
+        <div class="fig-cap"><strong>Figure 4 — Parameter-Free SWS Auto-K Discovery:</strong> Empirical <code>SWS(K)</code> curves peaking cleanly at <code>K* = 5</code> on TCGA Pan-Cancer and <code>K* = 2</code> on Breast Cancer FNA Cytology, with CLARIS SWS variants achieving <code>Mean |ΔK| = 0.60–1.20</code> and dominating Leiden (<code>3.20</code>), <code>mclust</code> BIC (<code>3.60</code>), and standalone HDBSCAN (<code>2.20</code>) across 5 cohorts.</div>
       </div>
       <div class="fig-card">
         <img src="figures/fig2_fixedk_benchmark.png" alt="Figure 2: Cross-Modality Fixed-K Benchmark" onclick="openModal(this.src)">
-        <div class="fig-cap"><strong>Figure 2 — Nine-Paradigm Cross-Modality Benchmark:</strong> Multi-criterion Mean Rank, Median ARI, and Regret across cancer RNA-seq, histopathology, cytology, neuroscience proteomics, and fetal telemetry.</div>
+        <div class="fig-cap"><strong>Figure 2 — Nine-Paradigm Cross-Modality Benchmark:</strong> Multi-criterion Mean Rank, Median ARI, and Regret across cancer RNA-seq, histopathology, cytology, neuroscience proteomics, and fetal telemetry, with <code>CLARIS (PaCMAP C++)</code> ranking #1 on ARI, AMI, and Macro-F1.</div>
       </div>
     </div>
 
@@ -547,10 +547,10 @@ seurat_obj &lt;- claris_seurat(seurat_obj, k = 10L, embedder = "hybrid", cutter 
 <footer>
   <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px;">
     <div>
-      <strong>CLARIS (<code>claris v0.3.0</code>)</strong> · Authored by <strong>Gustavo Pereira</strong> (Independent Researcher, Stockholm, Sweden · <a href="mailto:tanopereira@gmail.com">tanopereira@gmail.com</a>)
+      <strong>CLARIS (<code>claris v0.3.1</code>)</strong> · Authored by <strong>Gustavo Pereira</strong> (Independent Researcher, Stockholm, Sweden · <a href="mailto:tanopereira@gmail.com">tanopereira@gmail.com</a>)
     </div>
     <div>
-      MIT License · <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank">Preprint PDF</a> · <a href="https://github.com/tanopereira/claris" target="_blank">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank">Zenodo DOI</a>
+      MIT License · <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">Preprint PDF</a> · <a href="https://github.com/tanopereira/claris" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank" rel="noopener noreferrer">Zenodo DOI</a>
     </div>
   </div>
 </footer>
@@ -563,19 +563,19 @@ seurat_obj &lt;- claris_seurat(seurat_obj, k = 10L, embedder = "hybrid", cutter 
 const DEMOS = [
   {
     url: "demos/tcga_cancer.html",
-    desc: '<strong>TCGA Pan-Cancer Bulk RNA-Seq (N = 801 × 2,000 HVGs):</strong> Blind <code>SWS Auto-K</code> (<code>k_max = 12</code>, zero access to true K) recovers exact <strong>K* = 5</strong> tumor types (<code>BRCA, KIRC, LUAD, PRAD, COAD</code>) at <strong>0.9925 ARI</strong>, flagging borderline tumors at <strong>0.993 Triage AUROC</strong> with 5/5 cliff-verified transcriptional rules.'
+    desc: '<strong>TCGA Pan-Cancer Bulk RNA-Seq (N = 801 × 2,000 HVGs):</strong> Fixed-<code>K = 5</code> <code>CLARIS (UMAP)</code> consensus recovers all <strong>801/801</strong> tumors (<code>BRCA, KIRC, LUAD, PRAD, COAD</code>) at <strong>1.0000 ARI</strong>, flags only 1 transitional sample (LOO margin <code>&lt; 0.25</code>), and induces 5/5 cliff-verified transcriptional rules (F1 = 0.982–0.997, cliff = 3.89–18.00).'
   },
   {
     url: "demos/pbmc3k.html",
-    desc: '<strong>10x Genomics PBMC 3k Single-Cell RNA-Seq (N = 2,638 cells × 2,004 HVGs, 98.35% sparse):</strong> Recovers <code>&lt; 1%</code> Platelets (<code>PF4 &gt;= 4.57</code>, cliff = 18.0) and Dendritic Cells, separates discrete immune islands from continuous T-cell differentiation gradients, and induces the FACS-ready NK gate <code>GNLY &gt;= 2.29 AND CD3D &lt; 2.23</code>.'
+    desc: '<strong>10x Genomics PBMC 3k Single-Cell RNA-Seq (N = 2,638 cells × 2,004 HVGs, 98.35% sparse, K = 10):</strong> Recovers rare Platelets (<code>0.61%</code>, <code>SDPR &gt;= 2.08 AND PF4 &gt;= 3.29</code>, Prec = 1.000, F1 = 0.897) and Dendritic Cells (<code>1.59%</code>, <code>FCER1A &gt;= 0.815 AND LYZ &gt;= 1.7</code>), separates discrete immune islands from continuous T-cell differentiation gradients, and induces the FACS-ready NK gate <code>GNLY &gt;= 2.47 AND CD3D &lt; 2.61</code> (F1 = 0.881; 10/10 rules 5/5 fold support).'
   },
   {
     url: "demos/breast_cytology.html",
-    desc: '<strong>Breast Cancer Wisconsin FNA Cytology (N = 569 biopsies × 30 nuclear features):</strong> Unsupervised LOO stability assigns <em>negative</em> mean margin (<code>-0.133</code> vs. <code>+0.571</code>) to misclassified borderline aspirates (<strong>0.926 Triage AUROC</strong>) and induces <code>concave_points_worst &gt;= 0.11 AND radius_worst &gt;= 14.2</code> (F1 = 0.953).'
+    desc: '<strong>Breast Cancer Wisconsin FNA Cytology (N = 569 biopsies × 30 nuclear features, Fixed-<code>K = 2</code> <code>PaCMAP C++</code>):</strong> Achieves <strong>94.02% accuracy (0.7734 ARI)</strong>, flags misclassified borderline aspirates label-free via depressed LOO margins (mean <code>+0.368</code> vs. <code>+0.687</code>, <strong>0.8615 Triage AUROC</strong>), and induces the malignancy gate <code>concave_points_mean &gt;= 0.053 AND perimeter_worst &gt;= 91.4</code> (Prec = 0.915, F1 = 0.932; Benign F1 = 0.954).'
   },
   {
     url: "demos/dermatology.html",
-    desc: '<strong>Clinical Dermatology Histopathology (N = 366 biopsies × 34 clinical/microscopic features, K = 6):</strong> Achieves <strong>96.7% accuracy (0.945 ARI)</strong> with four 100%-precision cliff-verified biopsy gates while highlighting every borderline case on the <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> rival bridge.'
+    desc: '<strong>Clinical Dermatology Histopathology (N = 366 biopsies × 34 clinical/microscopic features, Fixed-<code>K = 6</code> <code>PaCMAP C++</code>):</strong> Achieves <strong>96.17% accuracy (0.9368 ARI, 0.9537 Triage AUROC)</strong> with four 100%-precision cliff-verified biopsy gates (Psoriasis, Lichen Planus, Chronic Dermatitis, Pityriasis Rubra Pilaris; F1 = 0.968–0.993), while all 14/14 misclassified biopsies are strictly <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> swaps.'
   }
 ];
 
@@ -593,16 +593,37 @@ function openModal(src) {
   document.getElementById("img-modal").style.display = "flex";
 }
 
+function syncIframeTheme() {
+  // Same-origin only (GitHub Pages); silently ignored where the browser isolates the iframe (e.g. file://)
+  try {
+    const doc = document.getElementById("demo-iframe").contentDocument;
+    if (doc && doc.documentElement) {
+      const t = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      doc.documentElement.setAttribute("data-theme", t);
+    }
+  } catch (e) {}
+}
+
 function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme");
   const nxt = cur === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", nxt);
   try { localStorage.setItem("claris-theme", nxt); } catch (e) {}
+  syncIframeTheme();
 }
 try {
   const saved = localStorage.getItem("claris-theme");
   if (saved === "dark") document.documentElement.setAttribute("data-theme", "dark");
 } catch (e) {}
+document.getElementById("demo-iframe").addEventListener("load", syncIframeTheme);
+syncIframeTheme();
+
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" || e.key === "Esc") {
+    const m = document.getElementById("img-modal");
+    if (m && m.style.display !== "none" && m.style.display !== "") m.style.display = "none";
+  }
+});
 </script>
 </body>
 </html>

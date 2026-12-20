@@ -157,8 +157,9 @@ claris_sce <- function(
   ...
 ) {
   if (!requireNamespace("SingleCellExperiment", quietly = TRUE) ||
-      !requireNamespace("SummarizedExperiment", quietly = TRUE)) {
-    stop("Packages 'SingleCellExperiment' and 'SummarizedExperiment' are required for claris_sce().")
+      !requireNamespace("SummarizedExperiment", quietly = TRUE) ||
+      !requireNamespace("S4Vectors", quietly = TRUE)) {
+    stop("Packages 'SingleCellExperiment', 'SummarizedExperiment', and 'S4Vectors' are required for claris_sce().")
   }
   assay_name <- match.arg(assay_name)
   embedder <- match.arg(embedder)

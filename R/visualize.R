@@ -40,6 +40,7 @@
     s <- gsub("\n", "\\\\n", s, fixed = TRUE)
     s <- gsub("\r", "\\\\r", s, fixed = TRUE)
     s <- gsub("\t", "\\\\t", s, fixed = TRUE)
+    s <- gsub("</", "<\\/", s, fixed = TRUE)
     return(paste0("\"", s, "\""))
   }
   if (is.data.frame(x)) {
@@ -78,11 +79,24 @@
   paste0("[", paste(vals, collapse = ","), "]")
 }
 
+.escape_html <- function(x) {
+  s <- gsub("&", "&amp;", as.character(x), fixed = TRUE)
+  s <- gsub("<", "&lt;", s, fixed = TRUE)
+  s <- gsub(">", "&gt;", s, fixed = TRUE)
+  s <- gsub("\"", "&quot;", s, fixed = TRUE)
+  gsub("'", "&#39;", s, fixed = TRUE)
+}
+
+.fmt_cl_label <- function(x) {
+  s <- as.character(x)
+  ifelse(grepl("^[0-9]+$", s), paste0("C", s), s)
+}
+
 #' Plot Diagnostics and Explanations for a CLARIS Fit
 #'
-#' General-purpose visualizer for any `"claris_fit"` (or `"autolabeller_fit"` /
-#' `"consensus_result"`) object. Uses `ggplot2` when installed and falls back
-#' cleanly to base R graphics.
+#' General-purpose visualizer for any `"claris_fit"` (or `"autolabeller_fit"`)
+#' object. Uses `ggplot2` when installed and falls back cleanly to base R
+#' graphics.
 #'
 #' @param x A `"claris_fit"` object returned by `claris()` (or `"autolabeller_fit"`).
 #' @param type Visualization type:
@@ -141,7 +155,7 @@ plot.claris_fit <- function(
       n = vapply(lvls, function(l) sum(df_p$cluster == l), integer(1L)),
       stringsAsFactors = FALSE
     )
-    cents$label <- paste0("C", cents$cluster, " (n=", cents$n, ")")
+    cents$label <- paste0(.fmt_cl_label(cents$cluster), " (n=", cents$n, ")")
 
     rival_edges <- NULL
     if (isTRUE(show_rivals) && !is.null(x$stability)) {
@@ -214,7 +228,7 @@ plot.claris_fit <- function(
       stop("Stability summary not found; refit with compute_stability = TRUE.")
     }
     cs <- as.data.frame(x$stability$cluster_summary)
-    cs$cluster_lbl <- paste0("C", cs$cluster, " (n=", cs$n, ")")
+    cs$cluster_lbl <- paste0(.fmt_cl_label(cs$cluster), " (n=", cs$n, ")")
     ord <- order(cs$median_margin)
     cs$cluster_lbl <- factor(cs$cluster_lbl, levels = cs$cluster_lbl[ord])
     cs$status <- ifelse(cs$median_margin < transition_threshold, "Transitional / Borderline", "Crisp Discrete")
@@ -247,7 +261,7 @@ plot.claris_fit <- function(
       stop("Cluster rules not found; refit with compute_rules = TRUE.")
     }
     rf <- as.data.frame(x$rules$rules)
-    rf$label <- paste0("C", rf$cluster, ": ", ifelse(nchar(rf$rule) > 36L, paste0(substr(rf$rule, 1L, 33L), "..."), rf$rule))
+    rf$label <- paste0(.fmt_cl_label(rf$cluster), ": ", ifelse(nchar(rf$rule) > 36L, paste0(substr(rf$rule, 1L, 33L), "..."), rf$rule))
     ord <- order(rf$f1)
     rf$label <- factor(rf$label, levels = rf$label[ord])
     rf$cliff_tag <- ifelse(!is.na(rf$is_sharp_cliff) & rf$is_sharp_cliff, "Sharp Cliff", "Gradient / Other")
@@ -259,7 +273,7 @@ plot.claris_fit <- function(
           ggplot2::xlim(0, 1.05) +
           ggplot2::theme_minimal(base_size = 11) +
           ggplot2::labs(
-            title = "Induced IF-THEN Biomarker Rules & GLT Cliff Audit",
+            title = "Induced IF-THEN Biomarker Rules & OOF Cliff Audit",
             subtitle = "F1 fidelity in raw original feature units",
             x = "Rule F1 Score", y = NULL, fill = "Boundary Type"
           )
@@ -267,7 +281,7 @@ plot.claris_fit <- function(
     }
 
     graphics::barplot(
-      rf$f1[ord], names.arg = paste0("C", rf$cluster[ord]),
+      rf$f1[ord], names.arg = .fmt_cl_label(rf$cluster[ord]),
       horiz = TRUE, las = 1, xlim = c(0, 1), xlab = "Rule F1",
       main = "Induced Cluster IF-THEN Rule Fidelity"
     )
@@ -305,7 +319,7 @@ plot.claris_fit <- function(
   # type == "shap"
   shap_obj <- x$shap
   if (is.null(shap_obj)) {
-    stop("TreeSHAP explanation not found; fit with compute_shap = TRUE or run explain_clusters_shap(fit$consensus).")
+    stop("TreeSHAP explanation not found; fit with compute_shap = TRUE or run explain_clusters_shap(fit).")
   }
   g_raw <- if (!is.null(shap_obj$global_drivers)) shap_obj$global_drivers else shap_obj$global_shap
   if (is.null(g_raw) || nrow(g_raw) == 0L) {
@@ -328,7 +342,7 @@ plot.claris_fit <- function(
     )
   }
 
-  graphics::barplot(gdf$mean_abs_shap, names.arg = paste0("C", gdf$cluster, ":", gdf$feature), las = 2, main = "Global TreeSHAP")
+  graphics::barplot(gdf$mean_abs_shap, names.arg = paste0(.fmt_cl_label(gdf$cluster), ":", gdf$feature), las = 2, main = "Global TreeSHAP")
   invisible(x)
 }
 
@@ -522,7 +536,7 @@ claris_report <- function(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>', title, '</title>
+<title>', .escape_html(title), '</title>
 <style>
   :root {
     --bg: #f8fafc; --card: #ffffff; --fg: #0f172a; --muted: #64748b;
@@ -589,7 +603,7 @@ claris_report <- function(
       <button class="btn active" id="m-cluster" onclick="setMode(\'cluster\')">Cluster</button>
       <button class="btn" id="m-margin" onclick="setMode(\'margin\')">Bootstrap Margin</button>
       <button class="btn" id="m-stability" onclick="setMode(\'stability\')">Stability</button>
-      <button class="btn" id="m-cliff" onclick="setMode(\'cliff\')">GLT Cliff Audit</button>
+      <button class="btn" id="m-cliff" onclick="setMode(\'cliff\')">OOF Cliff Audit</button>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:12px; color:var(--muted);">
       <label>Transition cutoff:
@@ -604,7 +618,7 @@ claris_report <- function(
     <div class="card" style="position:relative;">
       <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:12px;">
         <strong>2D Consensus Manifold</strong>
-        <span style="color:var(--muted);">Click any cluster to inspect dossier</span>
+        <span style="color:var(--muted);">Hover points for sample triage &middot; Click any cluster to inspect dossier</span>
       </div>
       <div style="position:relative;">
         <canvas id="cv"></canvas>
@@ -643,6 +657,18 @@ let selId = DATA.clusters.length ? DATA.clusters[0].id : null;
 const byId = Object.fromEntries(DATA.clusters.map((c, idx) => [c.id, Object.assign({col: PALETTE[idx % PALETTE.length]}, c)]));
 
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function escHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/\'/g, "&#39;");
+}
+function fmtCl(id) {
+  const s = String(id == null ? "" : id);
+  return /^\\d+$/.test(s) ? ("C" + s) : s;
+}
 function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme");
   document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
@@ -670,7 +696,11 @@ function initHeader() {
   const meanStab = DATA.clusters.reduce((a,c)=>a+(c.stab||0)*c.n,0) / Math.max(1, DATA.n_total);
   const sharpCnt = DATA.clusters.filter(c=>c.sharp).length;
   const medF1 = DATA.clusters.map(c=>c.f1).filter(v=>v!=null).sort((a,b)=>a-b);
-  const f1Mid = medF1.length ? medF1[Math.floor(medF1.length/2)].toFixed(3) : "&mdash;";
+  const midIdx = Math.floor(medF1.length / 2);
+  const f1Val = medF1.length
+    ? (medF1.length % 2 === 1 ? medF1[midIdx] : 0.5 * (medF1[midIdx - 1] + medF1[midIdx]))
+    : null;
+  const f1Mid = f1Val != null ? f1Val.toFixed(3) : "&mdash;";
   document.getElementById("kpi-strip").innerHTML = `
     <div class="card"><div class="kpi-lbl">Observations &times; Clusters</div><div class="kpi-val">${DATA.n_total.toLocaleString()} / K=${DATA.k}</div></div>
     <div class="card"><div class="kpi-lbl">Weighted Mean Stability</div><div class="kpi-val">${DATA.has_stability ? meanStab.toFixed(3) : "&mdash;"}</div></div>
@@ -682,26 +712,34 @@ function renderDossier() {
   const c = byId[selId];
   if (!c) return;
   const isTrans = c.margin != null && c.margin < thresh;
+  let pctTrans = c.pct_trans;
+  if (DATA.has_stability && DATA.points && DATA.points.length) {
+    const cPts = DATA.points.filter(p => p.c === c.id && p.m != null);
+    if (cPts.length > 0 && (Math.abs(thresh - 0.25) > 1e-9 || cPts.length === c.n)) {
+      pctTrans = (100 * cPts.filter(p => p.m < thresh).length) / cPts.length;
+    }
+  }
   let shapHtml = "";
   if (c.gshap && c.gshap.length) {
     const mx = Math.max(...c.gshap.map(x=>x.v), 0.01);
     shapHtml += `<div style="margin-top:10px;"><strong style="font-size:12px;">Global TreeSHAP Drivers</strong>` +
-      c.gshap.map(g => `<div class="shap-row"><span class="mono" style="width:110px;overflow:hidden;text-overflow:ellipsis;">${g.f}</span><div class="shap-bar-bg"><div class="shap-bar" style="width:${Math.round(g.v/mx*100)}%;background:var(--primary);"></div></div><span class="mono" style="width:42px;text-align:right;color:var(--muted);">${g.v.toFixed(2)}</span></div>`).join("") + `</div>`;
+      c.gshap.map(g => `<div class="shap-row"><span class="mono" style="width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(g.f)}">${escHtml(g.f)}</span><div class="shap-bar-bg"><div class="shap-bar" style="width:${Math.round(g.v/mx*100)}%;background:var(--primary);"></div></div><span class="mono" style="width:42px;text-align:right;color:var(--muted);">${g.v.toFixed(2)}</span></div>`).join("") + `</div>`;
   }
   if (c.cshap && c.cshap.length) {
     const mx = Math.max(...c.cshap.map(x=>x.v), 0.01);
-    shapHtml += `<div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);"><strong style="font-size:12px;">Contrastive Sibling TreeSHAP (${c.cshap_pair})</strong>` +
-      c.cshap.map(g => `<div class="shap-row"><span class="mono" style="width:110px;overflow:hidden;text-overflow:ellipsis;">${g.f}</span><div class="shap-bar-bg"><div class="shap-bar" style="width:${Math.round(g.v/mx*100)}%;background:var(--warn);"></div></div><span class="mono" style="width:42px;text-align:right;color:var(--muted);">${g.v.toFixed(2)}</span></div>`).join("") + `</div>`;
+    shapHtml += `<div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);"><strong style="font-size:12px;">Contrastive Sibling TreeSHAP (${escHtml(c.cshap_pair)})</strong>` +
+      c.cshap.map(g => `<div class="shap-row"><span class="mono" style="width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(g.f)}">${escHtml(g.f)}</span><div class="shap-bar-bg"><div class="shap-bar" style="width:${Math.round(g.v/mx*100)}%;background:var(--warn);"></div></div><span class="mono" style="width:42px;text-align:right;color:var(--muted);">${g.v.toFixed(2)}</span></div>`).join("") + `</div>`;
   }
   if (!shapHtml) {
     shapHtml = `<div style="margin-top:10px; font-size:12px; color:var(--muted);">TreeSHAP not computed on this fit (re-run with <code>compute_shap = TRUE</code> to include SHAP drivers).</div>`;
   }
 
+  const hdrTitle = /^\\d+$/.test(String(c.id)) ? ("Cluster " + escHtml(c.id)) : escHtml(c.id);
   document.getElementById("dossier").innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
       <div>
-        <div style="font-size:16px; font-weight:650;">Cluster ${c.id}</div>
-        <div style="font-size:12px; color:var(--muted);">${c.n} rows (${c.pct}%) ${c.rival ? "&middot; Top Rival: C" + c.rival : ""}</div>
+        <div style="font-size:16px; font-weight:650;">${hdrTitle}</div>
+        <div style="font-size:12px; color:var(--muted);">${c.n} rows (${c.pct}%) ${c.rival ? "&middot; Top Rival: " + escHtml(fmtCl(c.rival)) : ""}</div>
       </div>
       <span class="badge" style="color:${c.sharp ? "var(--ok)" : "var(--warn)"}; border-color:${c.sharp ? "var(--ok)" : "var(--warn)"};">
         ${c.sharp ? "SHARP CLIFF" : "GRADIENT / CONTINUUM"}
@@ -710,13 +748,13 @@ function renderDossier() {
     <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0; text-align:center;">
       <div class="card" style="padding:8px;"><div class="kpi-lbl">Stability</div><div class="mono" style="font-weight:650;">${c.stab != null ? c.stab.toFixed(3) : "&mdash;"}</div></div>
       <div class="card" style="padding:8px;"><div class="kpi-lbl">Med Margin</div><div class="mono" style="font-weight:650; color:${isTrans ? "var(--warn)" : "var(--ok)"};">${c.margin != null ? c.margin.toFixed(3) : "&mdash;"}</div></div>
-      <div class="card" style="padding:8px;"><div class="kpi-lbl">Transitional</div><div class="mono" style="font-weight:650;">${c.pct_trans != null ? c.pct_trans.toFixed(1) + "%" : "&mdash;"}</div></div>
+      <div class="card" style="padding:8px;"><div class="kpi-lbl">Transitional</div><div class="mono" style="font-weight:650;">${pctTrans != null ? pctTrans.toFixed(1) + "%" : "&mdash;"}</div></div>
     </div>
     <div style="font-size:12px; display:flex; justify-content:space-between;">
       <strong>Induced IF-THEN Rule</strong>
-      <span class="mono" style="color:var(--muted);">${c.cliff != null ? "Cliff " + c.cliff.toFixed(2) + "x" : ""} ${c.folds ? "&middot; " + c.folds + " folds" : ""}</span>
+      <span class="mono" style="color:var(--muted);">${c.cliff != null ? "Cliff " + c.cliff.toFixed(2) + "x" : ""} ${c.folds ? "&middot; " + escHtml(c.folds) + " folds" : ""}</span>
     </div>
-    <div class="rule-box mono">${c.rule}</div>
+    <div class="rule-box mono">${escHtml(c.rule)}</div>
     <div class="mono" style="font-size:12px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap;">
       <span>Prec: ${c.prec != null ? c.prec.toFixed(3) : "&mdash;"}</span>
       <span>Rec: ${c.rec != null ? c.rec.toFixed(3) : "&mdash;"}</span>
@@ -728,15 +766,15 @@ function renderDossier() {
 
 function renderTable() {
   document.getElementById("tbl-body").innerHTML = DATA.clusters.map(c => `
-    <tr class="row-click ${c.id === selId ? "row-sel" : ""}" onclick="selectCluster(\'${c.id}\')">
-      <td class="mono">C${c.id}</td>
+    <tr class="row-click ${c.id === selId ? "row-sel" : ""}" data-cid="${escHtml(c.id)}" onclick="selectCluster(this.dataset.cid)">
+      <td class="mono">${escHtml(fmtCl(c.id))}</td>
       <td class="mono">${c.n}</td>
       <td class="mono">${c.pct}%</td>
       <td class="mono">${c.stab != null ? c.stab.toFixed(3) : "&mdash;"}</td>
       <td class="mono" style="color:${c.margin != null && c.margin < thresh ? "var(--warn)" : "var(--ok)"};">${c.margin != null ? c.margin.toFixed(3) : "&mdash;"}</td>
-      <td class="mono">${c.rival ? "C" + c.rival : "&mdash;"}</td>
+      <td class="mono">${c.rival ? escHtml(fmtCl(c.rival)) : "&mdash;"}</td>
       <td class="mono">${c.cliff != null ? c.cliff.toFixed(2) + "x" + (c.sharp ? " &#9733;" : "") : "&mdash;"}</td>
-      <td class="mono">${c.rule}</td>
+      <td class="mono">${escHtml(c.rule)}</td>
       <td class="mono">${c.f1 != null ? c.f1.toFixed(3) : "&mdash;"}</td>
     </tr>`).join("");
 }
@@ -749,10 +787,12 @@ function renderBarriers() {
   let mx = 0.01;
   for (const r of B) for (const v of r) if (v > mx) mx = v;
   const g = document.getElementById("barrier-grid");
-  g.style.gridTemplateColumns = `60px repeat(${L.length}, minmax(48px, 1fr))`;
-  let html = `<div></div>` + L.map(l => `<div class="bcell" style="font-weight:600;color:var(--muted);">C${l}</div>`).join("");
+  const maxLbl = Math.max(...L.map(l => fmtCl(l).length), 4);
+  const hdrW = Math.min(220, Math.max(84, maxLbl * 7 + 16));
+  g.style.gridTemplateColumns = `${hdrW}px repeat(${L.length}, minmax(64px, 1fr))`;
+  let html = `<div></div>` + L.map(l => `<div class="bcell" style="font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(fmtCl(l))}">${escHtml(fmtCl(l))}</div>`).join("");
   for (let i = 0; i < L.length; i++) {
-    html += `<div class="bcell" style="font-weight:600;color:var(--muted);">C${L[i]}</div>`;
+    html += `<div class="bcell" style="font-weight:600;color:var(--muted);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(fmtCl(L[i]))}">${escHtml(fmtCl(L[i]))}</div>`;
     for (let j = 0; j < L.length; j++) {
       const v = B[i][j];
       const a = i === j ? 0.05 : (0.12 + 0.72 * (v / mx));
@@ -815,7 +855,7 @@ function draw() {
   for (const c of DATA.clusters) {
     const x = c.cx * W, y = (1 - c.cy) * H;
     const isSel = c.id === selId;
-    const lbl = "C" + c.id + " (" + c.n + ")";
+    const lbl = fmtCl(c.id) + " (" + c.n + ")";
     const tw = ctx.measureText(lbl).width + 10;
     ctx.fillStyle = css("--card");
     ctx.strokeStyle = isSel ? css("--fg") : css("--border");
@@ -828,7 +868,45 @@ function draw() {
   }
 }
 
-document.getElementById("cv").addEventListener("click", (e) => {
+const cvEl = document.getElementById("cv");
+const tipEl = document.getElementById("tip");
+
+cvEl.addEventListener("mousemove", (e) => {
+  const r = cvEl.getBoundingClientRect();
+  const W = r.width, H = r.height;
+  const px = e.clientX - r.left;
+  const py = e.clientY - r.top;
+  let best = null, bd = 100;
+  for (const p of DATA.points) {
+    const dx = p.x * W - px;
+    const dy = (1 - p.y) * H - py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = p; }
+  }
+  if (!best) {
+    tipEl.style.display = "none";
+    return;
+  }
+  const isT = best.m != null && best.m < thresh;
+  const statusLbl = isT ? `<span style="color:var(--warn);font-weight:600;">Transitional</span>` : `<span style="color:var(--ok);font-weight:600;">Crisp Core</span>`;
+  tipEl.innerHTML = `
+    <div class="mono" style="font-weight:650;">Sample #${escHtml(best.id)} &middot; ${escHtml(fmtCl(best.c))}</div>
+    <div class="mono" style="font-size:11px;color:var(--muted);">Margin m<sub>i</sub>=${best.m != null ? best.m.toFixed(3) : "&mdash;"} &middot; Stab=${best.s != null ? best.s.toFixed(3) : "&mdash;"}</div>
+    <div style="font-size:11px;">Status: ${statusLbl}${best.r ? " &middot; Rival: " + escHtml(fmtCl(best.r)) : ""}</div>`;
+  tipEl.style.display = "block";
+  const tw = tipEl.offsetWidth || 180;
+  const th = tipEl.offsetHeight || 56;
+  const left = (px + 12 + tw > W) ? Math.max(4, px - tw - 12) : (px + 12);
+  const top = (py + 12 + th > H) ? Math.max(4, py - th - 12) : (py + 12);
+  tipEl.style.left = left + "px";
+  tipEl.style.top = top + "px";
+});
+
+cvEl.addEventListener("mouseleave", () => {
+  tipEl.style.display = "none";
+});
+
+cvEl.addEventListener("click", (e) => {
   const r = e.currentTarget.getBoundingClientRect();
   const mx = (e.clientX - r.left) / r.width;
   const my = 1 - (e.clientY - r.top) / r.height;

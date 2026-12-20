@@ -42,7 +42,7 @@ List select_pacmap_pairs_cpp(
 
   // 1. Local neighborhood scale sigma_i = mean of 4th..6th NN distances (skipping self col 0)
   std::vector<double> sigma(N, 1.0);
-  int c_start = (k_avail > 4) ? 3 : 1;
+  int c_start = (k_avail > 4) ? 4 : 1;
   int c_end = std::min(k_avail - 1, c_start + 2);
   for (int i = 0; i < N; ++i) {
     double s = 0.0;

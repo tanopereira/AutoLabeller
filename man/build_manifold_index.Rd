@@ -14,7 +14,7 @@ build_manifold_index(
 )
 }
 \arguments{
-\item{consensus}{Result from resolve_consensus() (or cluster label vector when raw_df supplied)}
+\item{consensus}{Result from \code{claris()} or \code{resolve_consensus()} (or cluster label vector when \code{raw_df} supplied)}
 
 \item{raw_df}{Original raw data.frame, numeric matrix, or sparse dgCMatrix}
 

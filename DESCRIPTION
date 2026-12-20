@@ -1,11 +1,11 @@
 Package: claris
 Type: Package
 Title: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: person(
     given = "Gustavo",
     family = "Pereira",
-    email = "tanopereira@users.noreply.github.com",
+    email = "tanopereira@gmail.com",
     role = c("aut", "cre")
   )
 Description: Zero-Python framework for Consensus Linear-memory Auto-K, Rule

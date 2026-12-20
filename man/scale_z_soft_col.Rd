@@ -17,7 +17,7 @@ scale_z_soft_col(x, bound = 8, spec = NULL)
 List with scaled vector \code{z} and reusable \code{spec}
 }
 \description{
-Mirrors TabWeave DualFeatureGrid scaling:
+Three-step skew-aware column scaling:
 (1) heavy-tail detection (sd / IQR_s > 3.5 -> robust scale + median center),
 (2) signed-log warp for skewed continuous columns (|skew| > 1.5, n_unique > 16),
 (3) algebraic soft-clip z1 / sqrt(1 + (z1 / bound)^2) preserving strict monotonicity.

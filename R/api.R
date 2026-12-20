@@ -30,13 +30,18 @@
 #' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).
 #' @param estimate_k Logical; estimate cluster count automatically via `SWS`
 #'   Auto-K + optional OOF explainability merging (default `FALSE`).
+#' @param recurse Logical; enable frontier-queue recursive UMAP zooming
+#'   (`CLARIS-Zoom`) instead of single-pass flat manifold consensus
+#'   (`CLARIS-Flat`, default `FALSE`).
 #' @param min_cluster_frac Minimum valid cluster size as a fraction of `N` in
 #'   `[0, 0.5)` during `SWS` Auto-K selection (default `0.05`, i.e. `5%` for
 #'   macro-populations; lower to e.g. `0.005`–`0.02` when searching for rare
 #'   `< 1%–3%` single-cell or anomaly subpopulations).
 #' @param merge_threshold Optional symmetric out-of-fold (`OOF`) confusion
-#'   threshold `tau` in `(0, 1)` for `oof_refine` merging (default `NULL` uses
-#'   `0.12` when `estimate_k = TRUE` and `0.22` when `estimate_k = FALSE`).
+#'   threshold `tau` in `(0, 1)` for `oof_refine` merging. Default `NULL` uses
+#'   `0.12` when `estimate_k = TRUE` and disables forced merging below `k` when
+#'   `estimate_k = FALSE` (supplying a numeric value, e.g. `0.22`, opts into
+#'   OOF pruning below `k` under fixed-K).
 #' @param local_scale Local scaling mode inside embeddings: `"robust_bimodal"`
 #'   (default), `"z_soft"`, `"z_soft_bimodal"`, `"robust"`, or `"none"`.
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
@@ -79,6 +84,7 @@ claris <- function(
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
+  recurse = FALSE,
   min_cluster_frac = 0.05,
   merge_threshold = NULL,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
@@ -99,7 +105,21 @@ claris <- function(
   if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
     stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
   }
+  if (!is.null(merge_threshold) &&
+      (!is.numeric(merge_threshold) || length(merge_threshold) != 1L ||
+       !is.finite(merge_threshold) || merge_threshold <= 0.0 || merge_threshold >= 1.0)) {
+    stop("'merge_threshold' must be NULL or a finite number in (0, 1).")
+  }
   if (!is.null(seed)) {
+    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv, inherits = FALSE) else NULL
+    on.exit({
+      if (had_seed) {
+        assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+        rm(".Random.seed", envir = .GlobalEnv)
+      }
+    }, add = TRUE)
     set.seed(as.integer(seed))
   }
 
@@ -110,6 +130,7 @@ claris <- function(
         k = as.integer(k),
         min_cluster_factor = lumb_factor,
         n_neighbors = as.integer(n_neighbors),
+        recurse = isTRUE(recurse),
         estimate_k = isTRUE(estimate_k),
         min_cluster_frac = as.numeric(min_cluster_frac),
         local_scale = local_scale,
@@ -119,6 +140,7 @@ claris <- function(
       clustering_spec_v2(
         k = as.integer(k),
         n_neighbors = as.integer(n_neighbors),
+        recurse = isTRUE(recurse),
         estimate_k = isTRUE(estimate_k),
         min_cluster_frac = as.numeric(min_cluster_frac),
         local_scale = local_scale,
@@ -133,6 +155,7 @@ claris <- function(
       consensus_cutter = consensus_cutter,
       min_cluster_factor = lumb_factor,
       n_neighbors = as.integer(n_neighbors),
+      recurse = isTRUE(recurse),
       estimate_k = isTRUE(estimate_k),
       min_cluster_frac = as.numeric(min_cluster_frac),
       local_scale = local_scale,
@@ -178,11 +201,10 @@ claris <- function(
   }
 
   mf_idx <- if (isTRUE(build_index)) {
-    idx_scale <- if (local_scale %in% c("z_soft", "z_soft_bimodal")) "z_soft" else "z_soft"
     build_manifold_index(
       cons,
       k = min(16L, max(4L, as.integer(n_neighbors))),
-      scale_mode = idx_scale,
+      scale_mode = "z_soft",
       seed = if (is.null(seed)) 42L else as.integer(seed)
     )
   } else {
@@ -204,6 +226,7 @@ claris <- function(
         cutter = cutter,
         iter = as.integer(iter),
         estimate_k = isTRUE(estimate_k),
+        recurse = isTRUE(recurse),
         min_cluster_frac = as.numeric(min_cluster_frac),
         merge_threshold = merge_threshold
       ),
@@ -235,7 +258,7 @@ print.claris_fit <- function(x, ...) {
     ))
   }
   if (!is.null(x$rules)) {
-    n_sharp <- sum(isTRUE(x$rules$rules$is_sharp_cliff) | (!is.na(x$rules$rules$is_sharp_cliff) & x$rules$rules$is_sharp_cliff))
+    n_sharp <- sum(x$rules$rules$is_sharp_cliff %in% TRUE)
     cat(sprintf(
       "  Induced rules = %d (median F1 = %.3f, sharp cliffs = %d/%d)\n",
       nrow(x$rules$rules),

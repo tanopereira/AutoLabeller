@@ -14,9 +14,8 @@ suppressPackageStartupMessages({
   library(deadwood)
   library(lumbermark)
   library(xgboost)
+  library(claris)
 })
-
-source("Consensus_with_UMAP_v2.R")
 
 warnings_seen <- character(0)
 
@@ -80,7 +79,9 @@ run_pca_snn_leiden_sparse <- function(X_sp, res = 0.5, n_pcs = 30L, knn_k = 20L)
   Z <- sweep(sv$u, 2L, sv$d, "*")
 
   N <- nrow(Z)
-  nn <- rnndescent::nnd_knn(Z, k = as.integer(knn_k + 1L), n_threads = .default_threads, verbose = FALSE)
+  n_thr <- parallel::detectCores()
+  if (is.na(n_thr) || n_thr < 1L) n_thr <- 1L
+  nn <- rnndescent::nnd_knn(Z, k = as.integer(knn_k + 1L), n_threads = as.integer(n_thr), verbose = FALSE)
   i_idx <- c(seq_len(N), rep(seq_len(N), times = ncol(nn$idx)))
   j_idx <- c(seq_len(N), as.vector(nn$idx))
   B <- Matrix::sparseMatrix(i = i_idx, j = j_idx, x = 1.0, dims = c(N, N))

@@ -2,7 +2,7 @@
 
 [![R-CMD-check](https://github.com/tanopereira/claris/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/tanopereira/claris/actions/workflows/R-CMD-check.yaml)
 [![Interactive Demo](https://img.shields.io/badge/Interactive_Demo-Live_Cohorts-059669.svg)](https://tanopereira.github.io/claris/)
-[![Preprint PDF](https://img.shields.io/badge/Preprint-PDF_(20_pp.)-1E3A8A.svg)](paper/CLARIS_bioRxiv_Preprint.pdf)
+[![Preprint PDF](https://img.shields.io/badge/Preprint-PDF_(19_pp.)-1E3A8A.svg)](paper/CLARIS_bioRxiv_Preprint.pdf)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393516.svg)](https://doi.org/10.5281/zenodo.25393516)
 [![R-universe](https://tanopereira.r-universe.dev/badges/claris)](https://tanopereira.r-universe.dev/claris)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -15,7 +15,7 @@
 
 1. **Direct $d = \lceil \log_2(D) \rceil$ Multi-Metric Manifold Projection**: Projects directly inside UMAP (`uwot`), pure-C++ arbitrary-$d$ **PaCMAP**, positive semi-definite **Self-Tuning Lazy Diffusion Maps**, or **Hybrid Multi-Embedder Consensus** across stochastic metrics (`euclidean`, `manhattan`, `cosine`, and non-negative `tsss`), avoiding PCA compression of `< 1%` rare populations.
 2. **Linear-Memory $O(N \cdot B \cdot c)$ MCA Consensus & Pluggable Cutters**: Implements an exact inverse-prevalence weighted co-association kernel ($\approx 1/p_\ell$ rare-cluster upweighting with missingness orthogonality), paired with decoupled Stage-1 / Stage-2 cutters (`"genie"`, `"lumbermark"`, `"hdbscan"`, `"leiden"`).
-3. **Parameter-Free `SWS` Auto-$K$ & Exact $O(N \cdot B \cdot K)$ LOO Stability Triage**: Balances consensus geometric compactness against scale-invariant leave-one-out bootstrap transition margins (`Triage AUROC = 0.865–0.993` for flagging misclassified clinical samples before inspecting ground truth).
+3. **Parameter-Free `SWS` Auto-$K$ & Exact $O(N \cdot B \cdot K)$ LOO Stability Triage**: Balances consensus geometric compactness against scale-invariant leave-one-out bootstrap transition margins (`Triage AUROC = 0.862–1.000` across the aligned clinical cohorts for flagging misclassified samples before inspecting ground truth).
 4. **Falsifiable Explanatory Grounding & Inductive OOD Deployment**: Combines replicate-safe temperature-calibrated OOF XGBoost pruning, **Global & Contrastive Sibling TreeSHAP**, **cliff-audited IF-THEN biomarker gates** (with exact 1D Fisher categorical subset splits), and `saveRDS`-safe C++17 NN-Descent + $O(\log N)$ LCA barrier indexing (`predict(fit, newdata)`).
 
 Full mathematical proofs, six-modality biomedical evaluations, and scalability benchmarks are detailed in **[PAPER.md](PAPER.md)** (compiled preprint PDF: **[paper/CLARIS_bioRxiv_Preprint.pdf](paper/CLARIS_bioRxiv_Preprint.pdf)**; live interactive oncology & single-cell explorer: **https://tanopereira.github.io/claris/**).
@@ -108,19 +108,19 @@ sce_obj <- claris_sce(
 
 | Regime | Recommended Configuration |
 | :--- | :--- |
-| **Dense clinical / omics tables (known $K$)** | `claris(X, k = K, embedder = "umap", cutter = "genie")` |
+| **Dense clinical / omics tables (known $K$)** | `claris(X, k = K, embedder = "pacmap", cutter = "genie")` (or `embedder = "umap"` for bulk transcriptomics) |
 | **Blind unknown-$K$ discovery ($N \le 10{,}000$)** | `claris(X, k = 12, estimate_k = TRUE, embedder = "hybrid", cutter = "hdbscan")` |
 | **Blind unknown-$K$ discovery (large $N$, $O(N \cdot k_{\text{nn}})$)** | `claris(X, k = 12, estimate_k = TRUE, embedder = "hybrid", cutter = "leiden")` |
 | **Sparse scRNA-seq (`dgCMatrix`) with `< 1%` rare populations** | `claris(X_hvg, k = 10, embedder = "hybrid", cutter = "leiden", consensus_cutter = "lumbermark")` |
 | **Smooth interlocking manifolds** | `claris(X, k = K, embedder = "pacmap")` |
-| **20:1 density imbalance / multi-scale nested regimes** | `lumbermark_spec_v2(..., recurse = TRUE)` + `build_cluster_ensemble_v2()` + `resolve_consensus()` |
+| **20:1 density imbalance / multi-scale nested regimes** | `claris(X, k = K, recurse = TRUE)` (opt-in `CLARIS-Zoom`; default `recurse = FALSE` runs `CLARIS-Flat`) |
 
 ---
 
 ## Reproducing Manuscript Benchmarks & Tests
 
 ```bash
-# Full unit test suite (50 assertions, 0 warnings)
+# Full unit test suite (82 assertions, 0 warnings)
 Rscript -e 'testthat::test_local(".")'
 
 # Biomedical benchmarks (Section 3 of PAPER.md)
@@ -148,7 +148,7 @@ If you use **CLARIS** (`claris`) in academic, clinical, or biological research, 
   author       = {Pereira, Gustavo},
   title        = {{CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage}},
   year         = {2026},
-  version      = {0.3.0},
+  version      = {0.3.1},
   publisher    = {Zenodo},
   doi          = {10.5281/zenodo.25393516},
   url          = {https://doi.org/10.5281/zenodo.25393516}

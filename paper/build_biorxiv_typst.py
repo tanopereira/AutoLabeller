@@ -54,17 +54,17 @@ def choose_table_spec(table_block: str, ncols: int) -> str:
     if ncols == 7 and "Triage AUROC" in table_block:
         return "(1.22fr, 1.36fr, 1.02fr, 1.05fr, 1.05fr, 0.95fr, 2.30fr)"
     if ncols == 8 and "Stage1-HDBSCAN" in table_block:
-        return "(1.42fr, 1.04fr, 1.04fr, 1.14fr, 1.10fr, 1.10fr, 1.16fr, 1.10fr)"
+        return "(1.30fr, 1.00fr, 1.00fr, 1.10fr, 1.08fr, 1.08fr, 1.36fr, 1.10fr)"
     if ncols == 7 and "Empirical Regime Verdict" in table_block:
         return "(1.55fr, 0.82fr, 0.82fr, 1.02fr, 1.05fr, 0.78fr, 2.35fr)"
     if ncols == 8 and "CLARIS-Zoom (Lumbermark)" in table_block:
-        return "(1.65fr, 0.88fr, 0.92fr, 0.95fr, 1.08fr, 1.08fr, 1.02fr, 1.15fr)"
+        return "(1.95fr, 0.86fr, 0.88fr, 0.92fr, 1.04fr, 1.04fr, 0.98fr, 1.12fr)"
     if ncols == 7 and "1-to-1 Accuracy" in table_block:
         return "(2.35fr, 0.78fr, 0.85fr, 0.85fr, 1.02fr, 0.92fr, 0.82fr)"
     if ncols == 5 and "Pure-C++" in table_block:
         return "(1.75fr, 1.10fr, 1.15fr, 1.15fr, 1.10fr)"
     if ncols == 8 and "PalmerPenguins" in table_block:
-        return "(1.60fr, 0.88fr, 0.85fr, 0.88fr, 1.05fr, 0.98fr, 0.98fr, 0.98fr)"
+        return "(1.55fr, 0.85fr, 0.84fr, 0.86fr, 1.04fr, 0.96fr, 1.12fr, 0.96fr)"
     if ncols == 7 and "min_cluster_frac" in table_block:
         return "(1.08fr, 1.05fr, 0.82fr, 1.25fr, 1.18fr, 1.18fr, 1.18fr)"
     if ncols == 7 and "Bootstrap Replicates" in table_block:
@@ -88,8 +88,11 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
         # Remove pandoc's single `table.hline(),` so our clean global booktabs strokes handle rules cleanly
         rest_clean = rest.replace("table.hline(),", "")
         col_spec = choose_table_spec(rest_clean, ncols)
+        # Long tables (>= 8 body rows, with repeating table.header) may break across pages to avoid large page-bottom gaps
+        n_rows = len(re.findall(r"^\s*\[", rest_clean, flags=re.MULTILINE))
+        breakable = "true" if n_rows >= 9 else "false"
         return (
-            "\n#block(breakable: false, width: 100%, above: 8pt, below: 8pt)[\n"
+            f"\n#block(breakable: {breakable}, width: 100%, above: 8pt, below: 8pt)[\n"
             f'  #set text(font: "Helvetica Neue", size: {UNIFORM_TABLE_FONT_SIZE}, hyphenate: false)\n'
             f"  #table(\n    columns: {col_spec},{rest_clean})\n"
             "]\n"
@@ -114,8 +117,10 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
             cap,
         )
         width = "80%" if "fig0_architecture" in img_path else "98%"
+        placement_line = "  placement: auto,\n" if "fig0_architecture" not in img_path else ""
         return (
             "\n#figure(\n"
+            f"{placement_line}"
             f'  image("{img_path}", width: {width}),\n'
             "  caption: block(width: 97%, align(left)[\n"
             '    #set text(font: "Helvetica Neue", size: 8.1pt, fill: rgb("#334155"), hyphenate: false)\n'
@@ -127,14 +132,45 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
 
     typ = fig_re.sub(repl_fig, typ)
 
-    # 3. Remove Pandoc's horizontal rules (#divider() / #horizontalrule), keep $k$NN unbroken, and tighten |...| / ||...|| math delimiters
+    # 3. Remove Pandoc's horizontal rules (#divider() / #horizontalrule), keep $k$NN and hyphen-math compounds unbroken,
+    #    and tighten |...| / ||...|| math delimiters, thousands commas, unit spacing, QED square, and em-dash linebreaks
     typ = typ.replace("#horizontalrule", "").replace("#divider()", "").replace("$k$NN", "#box[$k$NN]")
     typ = re.sub(r"\\\|\s+([^\|\$]+?)\s+\\\|", r"abs(\1)", typ)
     typ = re.sub(r"bar\.v\.double\s+([^\|]+?)\s+bar\.v\.double", r"norm(\1)", typ)
+    typ = typ.replace("square.stroked.tiny", "square.stroked")
 
-    # 4. Style blockquotes (#quote(block: true)[...]) as clean callout notes
+    # Protect hyphenated math compounds (Auto-$K$, Fixed-$K$, unknown-$K$, rank-$d$, $d$-dimensional) from breaking
+    typ = re.sub(r"([A-Za-z0-9]+-\$[^$\n]+\$)", r"#box[\1]", typ)
+    typ = re.sub(r"(\$[^$\n]+\$-[A-Za-z0-9]+)", r"#box[\1]", typ)
+
+    # Fix math-mode thousands commas (e.g. 2\,004 -> "2,004") and extra-wide math unit spacing
     typ = re.sub(
-        r"#quote\(block:\s*true\)\[(.*?)\]",
+        r"\b(\d{1,3}(?:\\,\d{3})+)\b",
+        lambda m: '"' + m.group(1).replace(r"\,", ",") + '"',
+        typ,
+    )
+    typ = re.sub(r'upright\("\s+(GiB|PB|MB|KB|GB|s)"\)', r'thin upright("\1")', typ)
+    typ = re.sub(r'\b(\d+(?:\.\d+)?)\s+upright\("(D|K|M)"\)', r'"\1\2"', typ)
+    typ = re.sub(r'\b(\d+(?:\.\d+)?)\s+upright\("s"\)', r'\1 thin upright("s")', typ)
+    typ = re.sub(r'\b(\d+)\s+upright\("–"\)\s*(\d+)\b', r'"\1–\2"', typ)
+
+    # Fix Pandoc wrapping a newline inside #strong[...]: (e.g. "Wall-Clock Timing Note :")
+    typ = re.sub(r"#strong\[([^\]]+?)\s*\n\s*\]:", r"#strong[\1]:", typ)
+
+    # Prevent em-dashes from starting a new line
+    typ = re.sub(r"(?<=[^\s\n-])---(?=[^\s-])", "\u2060---", typ)
+
+    # Keep short lead-in lines ending with ":" sticky to their following list/table (e.g. "Why SWS(K) works:")
+    typ = re.sub(
+        r"^(Why\s+\$[^$\n]+\$\s+works:|Four domain-specific scientific findings emerge[^\n]+:|#strong\[Takeaways\]:)$",
+        r"#block(sticky: true, below: 4pt)[\1]",
+        typ,
+        flags=re.MULTILINE,
+    )
+
+    # 4. Style blockquotes (#quote(block: true)[\n...\n]) as clean callout notes (anchor closing \n] so nested [...] stay intact!)
+    typ = re.sub(
+        r"#quote\(block:\s*true\)\[\n(.*?)\n\]",
         r'#block(fill: rgb("#F8FAFC"), stroke: (left: 2.5pt + rgb("#2563EB"), rest: 0.5pt + rgb("#E2E8F0")), inset: 9pt, radius: 3pt, width: 100%)[\n  #set text(size: 8.8pt, fill: rgb("#334155"))\n\1\n]',
         typ,
         flags=re.DOTALL,
@@ -200,15 +236,21 @@ def main():
     body_md_shifted = "\n".join(shifted)
 
     abs_typ = pandoc_to_typst(abstract_md)
+    abs_typ = abs_typ.replace("$k$NN", "#box[$k$NN]")
+    abs_typ = re.sub(r"([A-Za-z0-9]+-\$[^$\n]+\$)", r"#box[\1]", abs_typ)
+    abs_typ = re.sub(r"(\$[^$\n]+\$-[A-Za-z0-9]+)", r"#box[\1]", abs_typ)
+    abs_typ = re.sub(
+        r"\b(\d{1,3}(?:\\,\d{3})+)\b",
+        lambda m: '"' + m.group(1).replace(r"\,", ",") + '"',
+        abs_typ,
+    )
+    abs_typ = re.sub(r'upright\("\s+(GiB|PB|MB|KB|GB|s)"\)', r'thin upright("\1")', abs_typ)
     body_typ = upgrade_typst_tables_and_figures(pandoc_to_typst(body_md_shifted))
 
     # Add clean weak pagebreaks before Appendix A and A.4.2 so A.4.2 stays together with its table
     body_typ = body_typ.replace(
         "= Appendix A:",
         "#pagebreak(weak: true)\n= Appendix A:",
-    ).replace(
-        "=== A.4.2 Bootstrap Ensemble Convergence",
-        "#pagebreak(weak: true)\n=== A.4.2 Bootstrap Ensemble Convergence",
     )
 
     # Compact academic formatting for References list
@@ -220,13 +262,16 @@ def main():
         refs_typ = (
             "= References <references>\n"
             "#block[\n"
-            "  #set text(size: 8.6pt)\n"
-            "  #set list(marker: none, body-indent: 0pt, spacing: 0.58em)\n"
-            "  #show list.item: it => par(hanging-indent: 1.4em, leading: 0.50em)[#it.body]\n"
+            "  #set text(size: 8.15pt)\n"
+            "  #set list(marker: none, body-indent: 0pt, spacing: 0.42em)\n"
+            "  #show list.item: it => par(hanging-indent: 1.4em, leading: 0.44em)[#it.body]\n"
             + refs_chunk
             + "\n]\n"
         )
         body_typ = pre + refs_typ + "#pagebreak(weak: true)\n= Appendix A:" + post
+
+    # Let Appendix A flow directly after References (avoids a near-blank References spill page)
+    body_typ = body_typ.replace("#pagebreak(weak: true)\n= Appendix A:", "#v(6pt)\n= Appendix A:")
 
     typst_header = r'''// CLARIS bioRxiv Preprint Manuscript (Typst 0.15)
 #set document(
@@ -257,7 +302,7 @@ def main():
     #grid(
       columns: (1fr, auto),
       align: (left, right),
-      [`claris v0.3.0` · #link("https://github.com/tanopereira/claris")[github.com/tanopereira/claris] · DOI: #link("https://doi.org/10.5281/zenodo.25393516")[10.5281/zenodo.25393516]],
+      [`claris v0.3.1` · #link("https://github.com/tanopereira/claris")[github.com/tanopereira/claris] · DOI: #link("https://doi.org/10.5281/zenodo.25393516")[10.5281/zenodo.25393516]],
       [Page #counter(page).display("1 of 1", both: true)]
     )
   ]
@@ -269,20 +314,22 @@ def main():
 #set list(indent: 0.6em, body-indent: 0.45em, spacing: 0.60em)
 #set enum(indent: 0.6em, body-indent: 0.45em, spacing: 0.60em)
 
-// Never break inline mathematical formulas, C++17 tokens, or hyphenated compound words across lines
+// Never break inline mathematical formulas, C++17 tokens (including pure-C++), or hyphenated compound words across lines
 #show math.equation.where(block: false): box
-#show regex("C\+\+(17)?"): box
-#show regex("[A-Za-z]+-[A-Za-z0-9]+(-[A-Za-z0-9]+)*"): box
+#show regex("(?:[A-Za-z0-9]+-)*C\+\+(?:17)?|[A-Za-z0-9]+-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"): box
 
-// Crisp monospace code styling (relative em sizing; breakable inside tables)
+// Crisp monospace code styling (relative em sizing; keep short inline tokens unbroken in prose, breakable inside tables)
 #show raw: set text(font: "DejaVu Sans Mono", size: 0.84em, fill: rgb("#0F172A"))
-#show raw.where(block: false): it => highlight(
-  fill: rgb("#F1F5F9"),
-  radius: 2pt,
-  top-edge: "ascender",
-  bottom-edge: "descender",
-  it
-)
+#show raw.where(block: false): it => {
+  let h = highlight(
+    fill: rgb("#F1F5F9"),
+    radius: 2pt,
+    top-edge: "ascender",
+    bottom-edge: "descender",
+    it
+  )
+  if it.text.len() <= 32 { box(h) } else { h }
+}
 #show raw.where(block: true): block.with(
   fill: rgb("#F8FAFC"),
   stroke: 0.6pt + rgb("#CBD5E1"),
@@ -346,7 +393,7 @@ def main():
     columns: (1fr, auto),
     align: (left, right),
     [PREPRINT · BIOINFORMATICS & COMPUTATIONAL BIOLOGY],
-    [#text(weight: "regular", fill: rgb("#475569"))[`claris v0.3.0` · DOI: #link("https://doi.org/10.5281/zenodo.25393516")[10.5281/zenodo.25393516]]]
+    [#text(weight: "regular", fill: rgb("#475569"))[`claris v0.3.1` · DOI: #link("https://doi.org/10.5281/zenodo.25393516")[10.5281/zenodo.25393516]]]
   )
   #v(-4pt)
   #line(length: 100%, stroke: 1.2pt + rgb("#1E3A8A"))

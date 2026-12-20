@@ -16,11 +16,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Gustavo Pereira \email{tanopereira@users.noreply.github.com}
+\strong{Maintainer}: Gustavo Pereira \email{tanopereira@gmail.com}
 
 Authors:
 \itemize{
-  \item Gustavo Pereira \email{tanopereira@users.noreply.github.com}
+  \item Gustavo Pereira \email{tanopereira@gmail.com}
 }
 
 }

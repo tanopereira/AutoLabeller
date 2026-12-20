@@ -304,3 +304,139 @@ test_that("min_cluster_frac controls SWS Auto-K rare-population resolution", {
   expect_true(is.data.frame(fit_api$consensus$k_selection))
   expect_error(claris(X_api, k = 4L, min_cluster_frac = 0.6), "min_cluster_frac")
 })
+
+test_that("claris() defaults to Flat (recurse = FALSE), supports recurse = TRUE, and preserves .Random.seed", {
+  set.seed(101)
+  X <- rbind(
+    matrix(rnorm(40 * 3, 0, 0.35), 40, 3),
+    matrix(rnorm(40 * 3, 5, 0.35), 40, 3)
+  )
+  colnames(X) <- c("F1", "F2", "F3")
+
+  # Preserve caller's .Random.seed when seed is non-NULL
+  set.seed(777)
+  expected_draws <- rnorm(5)
+  set.seed(777)
+  fit_flat <- claris(
+    X,
+    k = 2L,
+    embedder = "umap",
+    cutter = "genie",
+    iter = 4L,
+    oof_refine = FALSE,
+    compute_stability = TRUE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+  actual_draws <- rnorm(5)
+  expect_identical(actual_draws, expected_draws)
+
+  expect_false(fit_flat$params$recurse)
+  expect_false(fit_flat$ensemble$spec$recurse)
+  expect_equal(length(unique(fit_flat$clusters)), 2L)
+
+  # Opt-in CLARIS-Zoom via recurse = TRUE
+  fit_zoom <- claris(
+    X,
+    k = 2L,
+    embedder = "umap",
+    cutter = "genie",
+    iter = 4L,
+    recurse = TRUE,
+    oof_refine = FALSE,
+    compute_stability = FALSE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+  expect_true(fit_zoom$params$recurse)
+  expect_true(fit_zoom$ensemble$spec$recurse)
+  expect_equal(length(fit_zoom$clusters), nrow(X))
+})
+
+test_that("diffusion_embed() preserves eigenvalue power weighting ratios across t_diff", {
+  set.seed(2026)
+  X <- rbind(
+    matrix(rnorm(35 * 4, 0, 0.4), 35, 4),
+    matrix(rnorm(35 * 4, 4, 0.4), 35, 4),
+    matrix(rnorm(35 * 4, -4, 0.4), 35, 4)
+  )
+  psi1 <- diffusion_embed(
+    X, n_components = 4L, n_neighbors = 12L,
+    t_diff = 1.0, seed = 42L, graph_backend = "deterministic_cpp"
+  )
+  psi3 <- diffusion_embed(
+    X, n_components = 4L, n_neighbors = 12L,
+    t_diff = 3.0, seed = 42L, graph_backend = "deterministic_cpp"
+  )
+  expect_equal(dim(psi1), c(nrow(X), 4L))
+  expect_equal(dim(psi3), c(nrow(X), 4L))
+  r1 <- stats::sd(psi1[, 4L]) / stats::sd(psi1[, 1L])
+  r3 <- stats::sd(psi3[, 4L]) / stats::sd(psi3[, 1L])
+  # Higher diffusion time attenuates faster-decaying modes strictly more than leading mode
+  expect_lt(r3, r1 * 0.95)
+})
+
+test_that("post-hoc helpers unwrap claris_fit and claris_report() avoids double-C, GLT, and adds hover tooltip", {
+  set.seed(303)
+  X <- rbind(
+    matrix(rnorm(40 * 3, 0, 0.3), 40, 3),
+    matrix(rnorm(40 * 3, 4.5, 0.3), 40, 3)
+  )
+  colnames(X) <- c("MarkerA", "MarkerB", "MarkerC")
+
+  fit <- claris(
+    X,
+    k = 2L,
+    embedder = "pacmap",
+    iter = 6L,
+    oof_refine = FALSE,
+    compute_stability = TRUE,
+    compute_rules = TRUE,
+    compute_shap = FALSE,
+    build_index = TRUE,
+    seed = 42L
+  )
+
+  # Direct claris_fit unwrapping in all 4 post-hoc helpers
+  shap_fit <- explain_clusters_shap(fit, top_n = 2L)
+  expect_s3_class(shap_fit, "cluster_shap_explanation")
+  stab_fit <- compute_cluster_stability(fit)
+  expect_s3_class(stab_fit, "cluster_stability")
+  rules_fit <- extract_cluster_rules(fit, max_depth = 2L)
+  expect_s3_class(rules_fit, "cluster_rules")
+  idx_fit <- build_manifold_index(fit, k = 8L)
+  expect_s3_class(idx_fit, "claris_manifold_index")
+
+  # Relabel clusters with biological C-prefixed names to verify no CC1 / no GLT / tooltip / escaping
+  fit$shap <- shap_fit
+  cl_map <- c("1" = "C1 (SubtypeA)", "2" = "C2 (SubtypeB)")
+  fit$clusters <- unname(cl_map[as.character(fit$clusters)])
+  fit$stability$obs$cluster <- unname(cl_map[as.character(fit$stability$obs$cluster)])
+  fit$stability$obs$rival_cluster <- unname(cl_map[as.character(fit$stability$obs$rival_cluster)])
+  fit$stability$cluster_summary$cluster <- unname(cl_map[as.character(fit$stability$cluster_summary$cluster)])
+  fit$stability$cluster_summary$top_rival <- unname(cl_map[as.character(fit$stability$cluster_summary$top_rival)])
+  fit$rules$rules$cluster <- unname(cl_map[as.character(fit$rules$rules$cluster)])
+  rownames(fit$manifold_index$cluster_barriers) <- unname(cl_map[rownames(fit$manifold_index$cluster_barriers)])
+  colnames(fit$manifold_index$cluster_barriers) <- unname(cl_map[colnames(fit$manifold_index$cluster_barriers)])
+
+  tmp_html <- tempfile(fileext = ".html")
+  on.exit(unlink(tmp_html), add = TRUE)
+  rep_path <- claris_report(fit, file = tmp_html, title = "Bio Report </script> <Test>", open = FALSE)
+  html_txt <- paste(readLines(rep_path, warn = FALSE), collapse = "\n")
+
+  expect_false(grepl("CC1", html_txt, fixed = TRUE))
+  expect_false(grepl("GLT", html_txt, fixed = TRUE))
+  expect_true(grepl("OOF Cliff Audit", html_txt, fixed = TRUE))
+  expect_true(grepl("mousemove", html_txt, fixed = TRUE))
+  expect_true(grepl("mouseleave", html_txt, fixed = TRUE))
+  expect_true(grepl("fmtCl(", html_txt, fixed = TRUE))
+  # Numeric-ID detection regex must be emitted as a real JS digit class (/^\d+$/), not a literal backslash
+  expect_true(grepl("/^\\d+$/", html_txt, fixed = TRUE))
+  expect_false(grepl("/^\\\\d+$/", html_txt, fixed = TRUE))
+  expect_true(grepl("<\\/script>", html_txt, fixed = TRUE))
+  expect_true(grepl("&lt;/script&gt;", html_txt, fixed = TRUE))
+})

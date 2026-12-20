@@ -11,7 +11,7 @@ repository-code: "https://github.com/tanopereira/claris"
 url: "https://tanopereira.github.io/claris/"
 doi: "10.5281/zenodo.25393516"
 license: MIT
-version: "0.3.0"
+version: "0.3.1"
 date-released: "2026-12-20"
 abstract: >-
   A zero-Python R/C++17 framework for Consensus Linear-memory Auto-K, Rule

@@ -14,6 +14,7 @@ claris(
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
+  recurse = FALSE,
   min_cluster_frac = 0.05,
   merge_threshold = NULL,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
@@ -37,6 +38,7 @@ autolabeller(
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
+  recurse = FALSE,
   min_cluster_frac = 0.05,
   merge_threshold = NULL,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
@@ -80,14 +82,20 @@ matches \code{"lumbermark"} when \code{cutter == "lumbermark"}, else \code{"geni
 \item{estimate_k}{Logical; estimate cluster count automatically via \code{SWS}
 Auto-K + optional OOF explainability merging (default \code{FALSE}).}
 
+\item{recurse}{Logical; enable frontier-queue recursive UMAP zooming
+(\code{CLARIS-Zoom}) instead of single-pass flat manifold consensus
+(\code{CLARIS-Flat}, default \code{FALSE}).}
+
 \item{min_cluster_frac}{Minimum valid cluster size as a fraction of \code{N} in
 \verb{[0, 0.5)} during \code{SWS} Auto-K selection (default \code{0.05}, i.e. \verb{5\%} for
 macro-populations; lower to e.g. \code{0.005}–\code{0.02} when searching for rare
 \verb{< 1\%–3\%} single-cell or anomaly subpopulations).}
 
 \item{merge_threshold}{Optional symmetric out-of-fold (\code{OOF}) confusion
-threshold \code{tau} in \verb{(0, 1)} for \code{oof_refine} merging (default \code{NULL} uses
-\code{0.12} when \code{estimate_k = TRUE} and \code{0.22} when \code{estimate_k = FALSE}).}
+threshold \code{tau} in \verb{(0, 1)} for \code{oof_refine} merging. Default \code{NULL} uses
+\code{0.12} when \code{estimate_k = TRUE} and disables forced merging below \code{k} when
+\code{estimate_k = FALSE} (supplying a numeric value, e.g. \code{0.22}, opts into
+OOF pruning below \code{k} under fixed-K).}
 
 \item{local_scale}{Local scaling mode inside embeddings: \code{"robust_bimodal"}
 (default), \code{"z_soft"}, \code{"z_soft_bimodal"}, \code{"robust"}, or \code{"none"}.}

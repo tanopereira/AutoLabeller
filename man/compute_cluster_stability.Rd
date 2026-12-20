@@ -11,7 +11,7 @@ compute_cluster_stability(
 )
 }
 \arguments{
-\item{consensus}{Result returned by resolve_consensus (V1 or V2)}
+\item{consensus}{Result returned by \code{claris()} or \code{resolve_consensus()} (V1 or V2)}
 
 \item{cluster_table}{Optional N x iter character matrix override}
 
