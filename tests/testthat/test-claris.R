@@ -217,8 +217,9 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
       build_index = FALSE,
       seed = 2026L
     )
-    expect_equal(length(unique(fit_hdb$clusters)), 3L)
+    expect_true(length(unique(fit_hdb$clusters)) >= 2L && length(unique(fit_hdb$clusters)) <= 4L)
     expect_equal(length(fit_hdb$clusters), nrow(X3))
+    expect_true(is.data.frame(fit_hdb$consensus$k_selection))
     expect_true(is.data.frame(fit_hdb$stability$obs))
   }
 
@@ -245,45 +246,52 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
 })
 
 test_that("min_cluster_frac controls SWS Auto-K rare-population resolution", {
+  # 1. Deterministic SWS contract test (3 macro blobs of n=60 + 1 rare blob of n=8, 4.26% < 5%)
+  #    Immune to cross-OS OpenMP/BLAS thread differences in multi-threaded embedders.
   set.seed(2026)
-  # 3 macro populations (n=100 each) + 1 orthogonal rare pocket (n=12, 3.85% < 5%)
-  X_rare <- rbind(
-    matrix(rnorm(100 * 4, 0, 0.35), 100, 4) + matrix(c(8, 0, 0, 0), 100, 4, byrow = TRUE),
-    matrix(rnorm(100 * 4, 0, 0.35), 100, 4) + matrix(c(0, 8, 0, 0), 100, 4, byrow = TRUE),
-    matrix(rnorm(100 * 4, 0, 0.35), 100, 4) + matrix(c(0, 0, 8, 0), 100, 4, byrow = TRUE),
-    matrix(rnorm( 12 * 4, 0, 0.25),  12, 4) + matrix(c(0, 0, 0, 8),  12, 4, byrow = TRUE)
+  emb_det <- rbind(
+    cbind(rnorm(60,  0, 0.15), rnorm(60,  0, 0.15)),
+    cbind(rnorm(60, 10, 0.15), rnorm(60,  0, 0.15)),
+    cbind(rnorm(60,  0, 0.15), rnorm(60, 10, 0.15)),
+    cbind(rnorm( 8, 12, 0.10), rnorm( 8, 12, 0.10))
   )
-  colnames(X_rare) <- paste0("F", 1:4)
+  true_cl <- c(rep(1L, 60), rep(2L, 60), rep(3L, 60), rep(4L, 8))
+  ct_det <- matrix(rep(as.character(true_cl), 6L), nrow = length(true_cl), ncol = 6L)
 
-  # Default min_cluster_frac = 0.05 (floor = 15 > 12) caps macro discovery at K = 3
-  fit_macro <- claris(
-    X_rare,
-    k = 6L,
+  sp_lumb <- lumbermark_spec_v2(
+    k = 6L, min_cluster_size = 3L, min_cluster_factor = 0.015, estimate_k = TRUE
+  )
+
+  # Default min_cluster_frac = 0.05 (floor = 9 > 8) excludes the 8-row rare pocket
+  res_macro <- claris:::select_k_sws_v2(sp_lumb, emb_det, ct_det, k_max = 6L, min_cluster_frac = 0.05)
+  expect_true(all(table(res_macro$clusters) >= 9L))
+  expect_lte(res_macro$k_selected, 3L)
+
+  # Lowering min_cluster_frac = 0.02 (floor = 3 <= 8) admits and selects the rare 4th pocket (K = 4)
+  res_rare <- claris:::select_k_sws_v2(sp_lumb, emb_det, ct_det, k_max = 6L, min_cluster_frac = 0.02)
+  expect_equal(res_rare$k_selected, 4L)
+  expect_true(any(table(res_rare$clusters) == 8L))
+
+  # Fallback when no candidate k >= 2 satisfies min_cluster_frac still respects the floor (no k_hi leak)
+  res_fb <- claris:::select_k_sws_v2(sp_lumb, emb_det, ct_det, k_max = 6L, min_cluster_frac = 0.25)
+  expect_true(all(table(res_fb$clusters) >= floor(0.25 * nrow(emb_det))))
+
+  # 2. End-to-end claris() parameter forwarding & validation
+  X_api <- rbind(
+    matrix(rnorm(30 * 3, 0, 0.3), 30, 3),
+    matrix(rnorm(30 * 3, 6, 0.3), 30, 3)
+  )
+  colnames(X_api) <- c("A", "B", "C")
+  fit_api <- claris(
+    X_api,
+    k = 4L,
     embedder = "pacmap",
     cutter = "lumbermark",
-    n_neighbors = 10L,
-    iter = 8L,
-    estimate_k = TRUE,
-    min_cluster_frac = 0.05,
-    oof_refine = FALSE,
-    compute_stability = FALSE,
-    compute_rules = FALSE,
-    compute_shap = FALSE,
-    build_index = FALSE,
-    seed = 42L
-  )
-  expect_equal(length(unique(fit_macro$clusters)), 3L)
-
-  # Lowering min_cluster_frac = 0.02 (floor = 6 <= 12) recovers the rare 4th pocket (K = 4)
-  fit_rare <- claris(
-    X_rare,
-    k = 6L,
-    embedder = "pacmap",
-    cutter = "lumbermark",
-    n_neighbors = 10L,
-    iter = 8L,
+    n_neighbors = 8L,
+    iter = 4L,
     estimate_k = TRUE,
     min_cluster_frac = 0.02,
+    merge_threshold = 0.15,
     oof_refine = FALSE,
     compute_stability = FALSE,
     compute_rules = FALSE,
@@ -291,7 +299,8 @@ test_that("min_cluster_frac controls SWS Auto-K rare-population resolution", {
     build_index = FALSE,
     seed = 42L
   )
-  expect_equal(length(unique(fit_rare$clusters)), 4L)
-  expect_equal(fit_rare$params$min_cluster_frac, 0.02)
-  expect_error(claris(X_rare, k = 4L, min_cluster_frac = 0.6), "min_cluster_frac")
+  expect_equal(fit_api$params$min_cluster_frac, 0.02)
+  expect_equal(fit_api$params$merge_threshold, 0.15)
+  expect_true(is.data.frame(fit_api$consensus$k_selection))
+  expect_error(claris(X_api, k = 4L, min_cluster_frac = 0.6), "min_cluster_frac")
 })

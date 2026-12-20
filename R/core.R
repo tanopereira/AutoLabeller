@@ -1839,8 +1839,24 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
   }
 
   if (is.null(best_cl)) {
-    best_cl <- cluster_embedding(spec, final_emb, k = k_hi, estimate_k = TRUE, randomize = FALSE)
-    best_k <- length(unique(best_cl))
+    if (is_lumb) {
+      # No lumbermark cut satisfied min_cnt (e.g. a tiny pocket peeled off at k = 2).
+      # Delegate to Gini-constrained MST (Genie) scored by SWS to recover macro modes cleanly.
+      spec_fb <- spec
+      class(spec_fb) <- c("clustering_spec_v2", "v2_spec")
+      spec_fb$consensus_cutter <- "genie"
+      spec_fb$cutter <- "genie"
+      return(select_k_sws_v2(
+        spec_fb,
+        final_emb,
+        cluster_table,
+        k_max = k_max,
+        min_cluster_frac = eff_frac
+      ))
+    } else {
+      best_cl <- cluster_embedding(spec, final_emb, k = k_hi, estimate_k = TRUE, randomize = FALSE)
+      best_k <- length(unique(best_cl))
+    }
   }
   k_sel_df <- do.call(rbind, rows)
   k_sel_df$selected <- (k_sel_df$k == best_k)
