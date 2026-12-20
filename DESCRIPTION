@@ -6,7 +6,8 @@ Authors@R: person(
     given = "Gustavo",
     family = "Pereira",
     email = "tanopereira@gmail.com",
-    role = c("aut", "cre")
+    role = c("aut", "cre"),
+    comment = c(ORCID = "0009-0007-5319-7504")
   )
 Description: Zero-Python framework for Consensus Linear-memory Auto-K, Rule
     Induction, and Stability triage (CLARIS): multi-metric manifold consensus

@@ -132,7 +132,7 @@
 
 #block(width: 100%, below: 10pt)[
   #set text(font: "Helvetica Neue")
-  #text(size: 11.2pt, weight: "bold", fill: rgb("#0F172A"))[Gustavo Pereira] \
+  #text(size: 11.2pt, weight: "bold", fill: rgb("#0F172A"))[Gustavo Pereira] #h(5pt) #text(size: 8.6pt, fill: rgb("#475569"))[· ORCID: #link("https://orcid.org/0009-0007-5319-7504")[0009-0007-5319-7504]] \
   #v(-2pt)
   #text(size: 9.2pt, fill: rgb("#334155"))[Independent Researcher, Stockholm, Sweden · Correspondence: #link("mailto:tanopereira@gmail.com")[`tanopereira@gmail.com`]] \
   #v(1pt)

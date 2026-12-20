@@ -1,6 +1,6 @@
 # CLARIS: Consensus Linear-Memory Auto-$K$, Rule Induction, and Stability Triage on Multi-Metric $\lceil \log_2(D) \rceil$ Manifolds
 
-**Gustavo Pereira**  
+**Gustavo Pereira** · ORCID: [0009-0007-5319-7504](https://orcid.org/0009-0007-5319-7504)  
 Independent Researcher, Stockholm, Sweden · Correspondence: [tanopereira@gmail.com](mailto:tanopereira@gmail.com)
 
 > **Manuscript** — A zero-Python R/C++17 framework for multi-metric consensus clustering, parameter-free Stability-Weighted Silhouette (`SWS`) model selection, exact $O(N \cdot B \cdot K)$ leave-one-out uncertainty triage, and cliff-audited biomarker rule induction, evaluated across six biomedical modalities (single-cell RNA-seq, pan-cancer bulk RNA-seq, clinical cytology, dermatological histopathology, neuroscience proteomics, and obstetric fetal telemetry), with large-scale and geometric stress benchmarks in Appendix A.

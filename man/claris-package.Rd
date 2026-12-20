@@ -16,11 +16,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Gustavo Pereira \email{tanopereira@gmail.com}
+\strong{Maintainer}: Gustavo Pereira \email{tanopereira@gmail.com} (\href{https://orcid.org/0009-0007-5319-7504}{ORCID})
 
 Authors:
 \itemize{
-  \item Gustavo Pereira \email{tanopereira@gmail.com}
+  \item Gustavo Pereira \email{tanopereira@gmail.com} (\href{https://orcid.org/0009-0007-5319-7504}{ORCID})
 }
 
 }

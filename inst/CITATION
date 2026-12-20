@@ -1,7 +1,11 @@
 bibentry(
   bibtype = "Manual",
   title = "CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage",
-  author = person(given = "Gustavo", family = "Pereira"),
+  author = person(
+    given = "Gustavo",
+    family = "Pereira",
+    comment = c(ORCID = "0009-0007-5319-7504")
+  ),
   year = "2026",
   note = sprintf("R package version %s", meta$Version),
   url = "https://github.com/tanopereira/claris",
