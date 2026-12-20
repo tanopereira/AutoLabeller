@@ -1,7 +1,7 @@
 # CLARIS: Consensus Linear-Memory Auto-$K$, Rule Induction, and Stability Triage on Multi-Metric $\lceil \log_2(D) \rceil$ Manifolds
 
 > **Manuscript** — A zero-Python R/C++17 framework for multi-metric consensus clustering, parameter-free Stability-Weighted Silhouette (`SWS`) model selection, exact $O(N \cdot B \cdot K)$ leave-one-out uncertainty triage, and cliff-audited biomarker rule induction, evaluated across six biomedical modalities (single-cell RNA-seq, pan-cancer bulk RNA-seq, clinical cytology, dermatological histopathology, neuroscience proteomics, and obstetric fetal telemetry), with large-scale and geometric stress benchmarks in Appendix A.
-> **Software & Archival DOI**: https://github.com/tanopereira/claris · R Package `claris v0.3.0` · DOI: [10.5281/zenodo.25393517](https://doi.org/10.5281/zenodo.25393517)
+> **Software & Archival DOI**: https://github.com/tanopereira/claris · R Package `claris v0.3.0` · DOI: [10.5281/zenodo.25393516](https://doi.org/10.5281/zenodo.25393516)
 
 ---
 
@@ -379,7 +379,7 @@ Although motivated by biological discovery, the $O(N \cdot B \cdot c)$ consensus
 
 ## 5. Software & Data Availability
 
-`claris v0.3.0` is archived on Zenodo ([10.5281/zenodo.25393517](https://doi.org/10.5281/zenodo.25393517)) and openly available as an installable zero-Python R/C++17 package at https://github.com/tanopereira/claris (and via R-universe at https://tanopereira.r-universe.dev), together with deterministic scripts reproducing every biomedical cohort evaluation (Section 3) and scalability/geometric benchmark (Appendix A). All benchmark datasets evaluated in this work are publicly accessible from 10x Genomics, the UCI Machine Learning Repository, `palmerpenguins`, `mlbench`, and the `clustering-data-v1` benchmark archive (Gagolewski, 2022).
+`claris v0.3.0` is archived on Zenodo ([10.5281/zenodo.25393516](https://doi.org/10.5281/zenodo.25393516)) and openly available as an installable zero-Python R/C++17 package at https://github.com/tanopereira/claris (and via R-universe at https://tanopereira.r-universe.dev), together with deterministic scripts reproducing every biomedical cohort evaluation (Section 3) and scalability/geometric benchmark (Appendix A). All benchmark datasets evaluated in this work are publicly accessible from 10x Genomics, the UCI Machine Learning Repository, `palmerpenguins`, `mlbench`, and the `clustering-data-v1` benchmark archive (Gagolewski, 2022).
 
 ---
 

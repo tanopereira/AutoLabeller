@@ -1,7 +1,7 @@
 # CLARIS (`claris`)
 
 [![R-CMD-check](https://github.com/tanopereira/claris/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/tanopereira/claris/actions/workflows/R-CMD-check.yaml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393517.svg)](https://doi.org/10.5281/zenodo.25393517)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393516.svg)](https://doi.org/10.5281/zenodo.25393516)
 [![R-universe](https://tanopereira.r-universe.dev/badges/claris)](https://tanopereira.r-universe.dev/claris)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -147,7 +147,7 @@ If you use **CLARIS** (`claris`) in academic, clinical, or biological research, 
   year         = {2026},
   version      = {0.3.0},
   publisher    = {Zenodo},
-  doi          = {10.5281/zenodo.25393517},
-  url          = {https://doi.org/10.5281/zenodo.25393517}
+  doi          = {10.5281/zenodo.25393516},
+  url          = {https://doi.org/10.5281/zenodo.25393516}
 }
 ```
