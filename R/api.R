@@ -20,6 +20,10 @@
 #'   orthogonality; strong for blind `estimate_k = TRUE` discovery on `N <= 10000`;
 #'   requires `dbscan`), or `"leiden"` (`O(N * k)` SNN modularity cutter;
 #'   requires `igraph`).
+#' @param consensus_cutter Stage-2 consensus MST cutter: `"auto"` (default:
+#'   matches `"lumbermark"` when `cutter == "lumbermark"`, else `"genie"`),
+#'   `"genie"`, or `"lumbermark"` (recommended with Stage-1 `"leiden"` or
+#'   `"hdbscan"` on sparse scRNA-seq to preserve `< 1%` rare subpopulations).
 #' @param iter Number of stochastic ensemble iterations (default `25L`).
 #' @param n_neighbors Neighborhood size for embeddings and consensus graph (default `15L`).
 #' @param estimate_k Logical; estimate cluster count automatically via OOF
@@ -62,6 +66,7 @@ autolabeller <- function(
   k = 5L,
   embedder = c("umap", "pacmap", "diffusion", "hybrid"),
   cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
+  consensus_cutter = c("auto", "genie", "lumbermark"),
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
@@ -78,12 +83,13 @@ autolabeller <- function(
 ) {
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
+  consensus_cutter <- match.arg(consensus_cutter)
   local_scale <- match.arg(local_scale)
   if (!is.null(seed)) {
     set.seed(as.integer(seed))
   }
 
-  spec <- if (embedder == "umap" && cutter %in% c("genie", "lumbermark")) {
+  spec <- if (embedder == "umap" && cutter %in% c("genie", "lumbermark") && consensus_cutter == "auto") {
     if (cutter == "lumbermark") {
       lumbermark_spec_v2(
         k = as.integer(k),
@@ -106,6 +112,7 @@ autolabeller <- function(
       k = as.integer(k),
       embedder = embedder,
       cutter = cutter,
+      consensus_cutter = consensus_cutter,
       n_neighbors = as.integer(n_neighbors),
       estimate_k = isTRUE(estimate_k),
       local_scale = local_scale,

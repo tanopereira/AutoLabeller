@@ -223,6 +223,7 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
       k = 3L,
       embedder = "umap",
       cutter = "leiden",
+      consensus_cutter = "lumbermark",
       iter = 8L,
       estimate_k = FALSE,
       oof_refine = FALSE,
@@ -234,5 +235,6 @@ test_that("Opt-in Stage-1 HDBSCAN and Leiden cutters work cleanly in Fixed-K and
     )
     expect_equal(length(unique(fit_lei$clusters)), 3L)
     expect_equal(length(fit_lei$clusters), nrow(X3))
+    expect_true(inherits(fit_lei$ensemble$spec, "lumbermark_spec_v2"))
   }
 })

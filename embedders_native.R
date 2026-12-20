@@ -312,6 +312,7 @@ embedder_spec_v2 <- function(
   k = 10L,
   embedder = c("pacmap", "diffusion", "hybrid", "umap"),
   cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
+  consensus_cutter = c("auto", "genie", "lumbermark"),
   gini = 0.3,
   min_cluster_size = 3L,
   min_cluster_factor = 0.015,
@@ -328,19 +329,26 @@ embedder_spec_v2 <- function(
 ) {
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
+  consensus_cutter <- match.arg(consensus_cutter)
   if (cutter == "hdbscan" && !requireNamespace("dbscan", quietly = TRUE)) {
     stop("Package 'dbscan' is required for cutter = 'hdbscan'. Install via install.packages('dbscan').")
   }
   if (cutter == "leiden" && !requireNamespace("igraph", quietly = TRUE)) {
     stop("Package 'igraph' is required for cutter = 'leiden'. Install via install.packages('igraph').")
   }
-  base_cls <- if (cutter == "lumbermark") "lumbermark_spec_v2" else "clustering_spec_v2"
+  eff_cons_cutter <- if (consensus_cutter == "auto") {
+    if (cutter == "lumbermark") "lumbermark" else "genie"
+  } else {
+    consensus_cutter
+  }
+  base_cls <- if (eff_cons_cutter == "lumbermark") "lumbermark_spec_v2" else "clustering_spec_v2"
 
   structure(
     list(
       k = as.integer(k),
       embedder = embedder,
       cutter = cutter,
+      consensus_cutter = eff_cons_cutter,
       gini = gini,
       min_cluster_size = as.integer(min_cluster_size),
       min_cluster_factor = min_cluster_factor,

@@ -9,6 +9,7 @@ autolabeller(
   k = 5L,
   embedder = c("umap", "pacmap", "diffusion", "hybrid"),
   cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
+  consensus_cutter = c("auto", "genie", "lumbermark"),
   iter = 25L,
   n_neighbors = 15L,
   estimate_k = FALSE,
@@ -40,6 +41,11 @@ or \code{"hybrid"} (stochastic multi-embedder consensus).}
 orthogonality; strong for blind \code{estimate_k = TRUE} discovery on \code{N <= 10000};
 requires \code{dbscan}), or \code{"leiden"} (\code{O(N * k)} SNN modularity cutter;
 requires \code{igraph}).}
+
+\item{consensus_cutter}{Stage-2 consensus MST cutter: \code{"auto"} (default:
+matches \code{"lumbermark"} when \code{cutter == "lumbermark"}, else \code{"genie"}),
+\code{"genie"}, or \code{"lumbermark"} (recommended with Stage-1 \code{"leiden"} or
+\code{"hdbscan"} on sparse scRNA-seq to preserve \verb{< 1\%} rare subpopulations).}
 
 \item{iter}{Number of stochastic ensemble iterations (default \code{25L}).}
 

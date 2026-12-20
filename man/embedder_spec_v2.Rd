@@ -8,6 +8,7 @@ embedder_spec_v2(
   k = 10L,
   embedder = c("pacmap", "diffusion", "hybrid", "umap"),
   cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
+  consensus_cutter = c("auto", "genie", "lumbermark"),
   gini = 0.3,
   min_cluster_size = 3L,
   min_cluster_factor = 0.015,
@@ -31,8 +32,12 @@ embedder_spec_v2(
 \item{cutter}{Stage-1 replicate cutter: \code{"genie"} (default), \code{"lumbermark"},
 \code{"hdbscan"} (density cutter routing noise to zero under MCA missingness
 orthogonality; requires \code{dbscan}), or \code{"leiden"} (\code{O(N * k)} SNN
-modularity cutter; requires \code{igraph}). For \code{"hdbscan"} and \code{"leiden"},
-Stage-2 consensus resolution uses the \code{Genie} / \code{SWS} dendrogram cutter.}
+modularity cutter; requires \code{igraph}).}
+
+\item{consensus_cutter}{Stage-2 consensus MST cutter: \code{"auto"} (default: uses
+\code{"lumbermark"} when \code{cutter == "lumbermark"}, else \code{"genie"}), \code{"genie"},
+or \code{"lumbermark"} (recommended with Stage-1 \code{"leiden"} or \code{"hdbscan"} on
+sparse scRNA-seq to preserve \verb{< 1\%} rare subpopulations).}
 
 \item{gini}{Genie Gini threshold (default 0.3)}
 

@@ -317,8 +317,11 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
 #' @param cutter Stage-1 replicate cutter: `"genie"` (default), `"lumbermark"`,
 #'   `"hdbscan"` (density cutter routing noise to zero under MCA missingness
 #'   orthogonality; requires `dbscan`), or `"leiden"` (`O(N * k)` SNN
-#'   modularity cutter; requires `igraph`). For `"hdbscan"` and `"leiden"`,
-#'   Stage-2 consensus resolution uses the `Genie` / `SWS` dendrogram cutter.
+#'   modularity cutter; requires `igraph`).
+#' @param consensus_cutter Stage-2 consensus MST cutter: `"auto"` (default: uses
+#'   `"lumbermark"` when `cutter == "lumbermark"`, else `"genie"`), `"genie"`,
+#'   or `"lumbermark"` (recommended with Stage-1 `"leiden"` or `"hdbscan"` on
+#'   sparse scRNA-seq to preserve `< 1%` rare subpopulations).
 #' @param gini Genie Gini threshold (default 0.3)
 #' @param min_cluster_size Minimum cluster size for lumbermark (default 3)
 #' @param min_cluster_factor Minimum cluster factor for lumbermark (default 0.015)
@@ -338,6 +341,7 @@ embedder_spec_v2 <- function(
   k = 10L,
   embedder = c("pacmap", "diffusion", "hybrid", "umap"),
   cutter = c("genie", "lumbermark", "hdbscan", "leiden"),
+  consensus_cutter = c("auto", "genie", "lumbermark"),
   gini = 0.3,
   min_cluster_size = 3L,
   min_cluster_factor = 0.015,
@@ -354,19 +358,26 @@ embedder_spec_v2 <- function(
 ) {
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
+  consensus_cutter <- match.arg(consensus_cutter)
   if (cutter == "hdbscan" && !requireNamespace("dbscan", quietly = TRUE)) {
     stop("Package 'dbscan' is required for cutter = 'hdbscan'. Install via install.packages('dbscan').")
   }
   if (cutter == "leiden" && !requireNamespace("igraph", quietly = TRUE)) {
     stop("Package 'igraph' is required for cutter = 'leiden'. Install via install.packages('igraph').")
   }
-  base_cls <- if (cutter == "lumbermark") "lumbermark_spec_v2" else "clustering_spec_v2"
+  eff_cons_cutter <- if (consensus_cutter == "auto") {
+    if (cutter == "lumbermark") "lumbermark" else "genie"
+  } else {
+    consensus_cutter
+  }
+  base_cls <- if (eff_cons_cutter == "lumbermark") "lumbermark_spec_v2" else "clustering_spec_v2"
 
   structure(
     list(
       k = as.integer(k),
       embedder = embedder,
       cutter = cutter,
+      consensus_cutter = eff_cons_cutter,
       gini = gini,
       min_cluster_size = as.integer(min_cluster_size),
       min_cluster_factor = min_cluster_factor,
