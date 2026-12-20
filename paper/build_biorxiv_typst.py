@@ -123,8 +123,10 @@ def upgrade_typst_tables_and_figures(typ: str) -> str:
 
     typ = fig_re.sub(repl_fig, typ)
 
-    # 3. Remove Pandoc's horizontal rules (#divider() / #horizontalrule) and keep $k$NN unbroken
+    # 3. Remove Pandoc's horizontal rules (#divider() / #horizontalrule), keep $k$NN unbroken, and tighten |...| / ||...|| math delimiters
     typ = typ.replace("#horizontalrule", "").replace("#divider()", "").replace("$k$NN", "#box[$k$NN]")
+    typ = re.sub(r"\\\|\s+([^\|\$]+?)\s+\\\|", r"abs(\1)", typ)
+    typ = re.sub(r"bar\.v\.double\s+([^\|]+?)\s+bar\.v\.double", r"norm(\1)", typ)
 
     # 4. Style blockquotes (#quote(block: true)[...]) as clean callout notes
     typ = re.sub(
@@ -143,6 +145,17 @@ def main():
 
     # Fix escaped pipe \| inside Markdown table math ($|\Delta K|$ written as $\|\Delta K\|$)
     md = md.replace(r"\|\Delta K\|", r"\lvert \Delta K \rvert")
+
+    # Normalize LaTeX manual delimiter sizing (\!, \bigl, \bigr, \Bigl, \Bigr) to clean \left / \right / \lvert / \rvert
+    # so Pandoc emits native Typst auto-scaled delimiters instead of `#h(-0.167em) #scale(...)[$\($]`
+    md = md.replace(r"\!", "")
+    md = md.replace(r"\bigl|", r"\lvert ").replace(r"\bigr|", r"\rvert ")
+    md = md.replace(r"\Bigl|", r"\lvert ").replace(r"\Bigr|", r"\rvert ")
+    md = re.sub(r"\\(?:bigl|Bigl|big|Big)\(", r"\\left(", md)
+    md = re.sub(r"\\(?:bigr|Bigr|big|Big)\)", r"\\right)", md)
+    md = re.sub(r"\\(?:bigl|Bigl|big|Big)\[", r"\\left[", md)
+    md = re.sub(r"\\(?:bigr|Bigr|big|Big)\]", r"\\right]", md)
+    md = md.replace(r",\; ", ", ")
 
     # Extract Abstract and Body starting at "## 1. Introduction"
     m_abs = re.search(r"## Abstract\s+(.*?)\n---\s*\n(?=## 1\. Introduction)", md, flags=re.DOTALL)
