@@ -3,7 +3,8 @@
 [![R-CMD-check](https://github.com/tanopereira/claris/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/tanopereira/claris/actions/workflows/R-CMD-check.yaml)
 [![Interactive Demo](https://img.shields.io/badge/Interactive_Demo-Live_Cohorts-059669.svg)](https://tanopereira.github.io/claris/)
 [![Preprint PDF](https://img.shields.io/badge/Preprint-PDF_(19_pp.)-1E3A8A.svg)](paper/CLARIS_bioRxiv_Preprint.pdf)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393516.svg)](https://doi.org/10.5281/zenodo.25393516)
+[![Preprint DOI](https://img.shields.io/badge/Preprint_DOI-10.5281%2Fzenodo.25467488-1E3A8A.svg)](https://doi.org/10.5281/zenodo.25467488)
+[![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393516.svg)](https://doi.org/10.5281/zenodo.25393516)
 [![R-universe](https://tanopereira.r-universe.dev/badges/claris)](https://tanopereira.r-universe.dev/claris)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -18,7 +19,7 @@
 3. **Parameter-Free `SWS` Auto-$K$ & Exact $O(N \cdot B \cdot K)$ LOO Stability Triage**: Balances consensus geometric compactness against scale-invariant leave-one-out bootstrap transition margins (`Triage AUROC = 0.862–1.000` across the aligned clinical cohorts for flagging misclassified samples before inspecting ground truth).
 4. **Falsifiable Explanatory Grounding & Inductive OOD Deployment**: Combines replicate-safe temperature-calibrated OOF XGBoost pruning, **Global & Contrastive Sibling TreeSHAP**, **cliff-audited IF-THEN biomarker gates** (with exact 1D Fisher categorical subset splits), and `saveRDS`-safe C++17 NN-Descent + $O(\log N)$ LCA barrier indexing (`predict(fit, newdata)`).
 
-Full mathematical proofs, six-modality biomedical evaluations, and scalability benchmarks are detailed in **[PAPER.md](PAPER.md)** (compiled preprint PDF: **[paper/CLARIS_bioRxiv_Preprint.pdf](paper/CLARIS_bioRxiv_Preprint.pdf)**; live interactive oncology & single-cell explorer: **https://tanopereira.github.io/claris/**).
+Full mathematical proofs, six-modality biomedical evaluations, and scalability benchmarks are detailed in **[PAPER.md](PAPER.md)** (archival preprint DOI: **[10.5281/zenodo.25467488](https://doi.org/10.5281/zenodo.25467488)**; compiled PDF: **[paper/CLARIS_bioRxiv_Preprint.pdf](paper/CLARIS_bioRxiv_Preprint.pdf)**; live interactive oncology & single-cell explorer: **https://tanopereira.github.io/claris/**).
 
 ---
 
@@ -141,9 +142,18 @@ Rscript benchmark_iteration_progress.R
 
 ## Citation
 
-If you use **CLARIS** (`claris`) in academic, clinical, or biological research, please cite:
+If you use **CLARIS** (`claris`) in academic, clinical, or biological research, please cite the preprint and/or software archive:
 
 ```bibtex
+@misc{pereira2026claris_preprint,
+  author       = {Pereira, Gustavo},
+  title        = {{CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage on Multi-Metric $\lceil\log_2(D)\rceil$ Manifolds}},
+  year         = {2026},
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.25467488},
+  url          = {https://doi.org/10.5281/zenodo.25467488}
+}
+
 @software{pereira2026claris,
   author       = {Pereira, Gustavo},
   title        = {{CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage}},

@@ -37,3 +37,15 @@ keywords:
   - Genie-MST
   - out-of-distribution detection
   - R package
+preferred-citation:
+  type: article
+  title: "CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage on Multi-Metric ceil(log2(D)) Manifolds"
+  authors:
+    - given-names: Gustavo
+      family-names: Pereira
+      email: tanopereira@gmail.com
+      affiliation: "Independent Researcher, Stockholm, Sweden"
+      orcid: "https://orcid.org/0009-0007-5319-7504"
+  year: 2026
+  doi: "10.5281/zenodo.25467488"
+  url: "https://doi.org/10.5281/zenodo.25467488"
