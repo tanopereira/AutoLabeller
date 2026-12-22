@@ -6,7 +6,7 @@
 [![Preprint DOI](https://img.shields.io/badge/Preprint_DOI-10.5281%2Fzenodo.25467488-1E3A8A.svg)](https://doi.org/10.5281/zenodo.25467488)
 [![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25393516.svg)](https://doi.org/10.5281/zenodo.25393516)
 [![R-universe](https://tanopereira.r-universe.dev/badges/claris)](https://tanopereira.r-universe.dev/claris)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE.md)
 
 **CLARIS** (**C**onsensus **L**inear-memory **A**uto-$K$, **R**ule **I**nduction, and **S**tability triage) is a self-contained, zero-Python R/C++17 framework for multi-metric manifold consensus clustering, parameter-free model selection, sample-level uncertainty triage, and falsifiable biomarker rule discovery across dense, mixed-type, and sparse single-cell (`Matrix::dgCMatrix`) datasets ($10^2\text{–}10^7+$ rows).
 
@@ -120,22 +120,24 @@ sce_obj <- claris_sce(
 
 ## Reproducing Manuscript Benchmarks & Tests
 
+See [benchmarks/README.md](benchmarks/README.md) for dataset notes and optional CLI flags (`--dataset`, `--step`, `--cache-dir`, `--aggregate`).
+
 ```bash
-# Full unit test suite (82 assertions, 0 warnings)
+# Full unit test suite (84 assertions, 0 warnings)
 Rscript -e 'testthat::test_local(".")'
 
 # Biomedical benchmarks (Section 3 of PAPER.md)
-Rscript benchmark_pbmc3k.R
-Rscript benchmark_medical_expanded.R
-Rscript benchmark_medical_autok.R
+Rscript benchmarks/benchmark_pbmc3k.R
+Rscript benchmarks/benchmark_medical_expanded.R
+Rscript benchmarks/benchmark_medical_autok.R
 
 # Scalability & geometric stress benchmarks (Appendix A of PAPER.md)
-Rscript benchmark_mnist_60k.R
-Rscript benchmark_mnist_60k_autok.R
-Rscript benchmark_gagolewski_leiden.R
-Rscript benchmark_embedders.R
-Rscript benchmark_external.R
-Rscript benchmark_iteration_progress.R
+Rscript benchmarks/benchmark_mnist_60k.R
+Rscript benchmarks/benchmark_mnist_60k_autok.R
+Rscript benchmarks/benchmark_gagolewski_leiden.R
+Rscript benchmarks/benchmark_embedders.R
+Rscript benchmarks/benchmark_external.R
+Rscript benchmarks/benchmark_iteration_progress.R
 ```
 
 ---

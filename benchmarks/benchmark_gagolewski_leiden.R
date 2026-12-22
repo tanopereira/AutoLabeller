@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Benchmark: CLARIS (claris v0.3.0) (Flat & Zoom) vs. Classical & Graph Clustering (PCA+SNN+Leiden)
+# Benchmark: CLARIS (claris) (Flat & Zoom) vs. Classical & Graph Clustering (PCA+SNN+Leiden)
 # Evaluated across Marek Gagolewski's clustering-data-v1 suite (v1.2.0) + Nested_Micro.
 # Supports per-dataset cached execution (--dataset <key> --cache-dir <dir>) and --aggregate.
 # Enforces strict zero-warning execution (Total warnings: 0).
@@ -157,7 +157,7 @@ compute_pca_projection <- function(X_scaled, max_pcs = 30L) {
 }
 
 # -----------------------------------------------------------------------------
-# 3. Baselines & CLARIS (claris v0.3.0) (Flat vs. Zoom)
+# 3. Baselines & CLARIS (claris) (Flat vs. Zoom)
 # -----------------------------------------------------------------------------
 
 run_pca_snn_leiden <- function(X_scaled, k_target, knn_k = 20L, res_grid = NULL) {

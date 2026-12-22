@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Benchmark: Full 60,000-Row MNIST (60,000 x 651 active pixels, K = 10) on CLARIS (claris v0.3.0)
+# Benchmark: Full 60,000-Row MNIST (60,000 x 651 active pixels, K = 10) on CLARIS (claris)
 # Head-to-head comparison of CLARIS-Flat (One-Hot tsss & MCA + OOF) vs. PCA+KMeans, PCA+Genie, and PCA+SNN+Leiden.
 # Supports modular cached execution (--step <prep|baselines|ens_a|ens_b|resolve|aggregate> --cache-dir <dir>).
 # Enforces strict zero-warning execution (Total warnings: 0).

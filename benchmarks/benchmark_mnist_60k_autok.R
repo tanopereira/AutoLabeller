@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Benchmark: Auto-K (Unknown K) Recovery on Full 60,000-Row MNIST (60,000 x 651, K_true = 10) on CLARIS (claris v0.3.0)
+# Benchmark: Auto-K (Unknown K) Recovery on Full 60,000-Row MNIST (60,000 x 651, K_true = 10) on CLARIS (claris)
 # Compares CLARIS-Flat SWS Auto-K (One-Hot tsss, MCA no-OOF, MCA + OOF at k_max = 15 & 20)
 # against untuned PCA(50) + SNN + Leiden (res = 1.0).
 # Supports modular cached execution (--step <baselines|ens15_a|ens15_b|resolve15_onehot|resolve15_mca|ens20_a|ens20_b|resolve20_mca|aggregate> --cache-dir <dir>).

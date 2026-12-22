@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# External & Controlled Multi-Dataset Benchmark for CLARIS (claris v0.3.0)
+# External & Controlled Multi-Dataset Benchmark for CLARIS (claris)
 # Compares classical clustering, single-pass UMAP, CLARIS-Flat, and CLARIS-Zoom
 # across real-world datasets (palmerpenguins, NASA Statlog Shuttle) and stress benchmarks.
 # Enforces strict zero-warning execution (Total warnings: 0).

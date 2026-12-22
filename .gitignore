@@ -12,6 +12,8 @@ src/*.dll
 *.Rcheck/
 doc/
 Meta/
+__pycache__/
+*.pyc
 
 # Local scratch & legacy exploration files (not published)
 scratch_tests/

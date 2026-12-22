@@ -11,8 +11,8 @@
 #   5. ctg         : Obstetric Cardiotocography Fetal Monitoring (2,126 x 21, K=3: Normal/Suspect/Pathologic)
 #
 # Usage:
-#   Rscript benchmark_medical_expanded.R --dataset dermatology --cache-dir <dir>
-#   Rscript benchmark_medical_expanded.R --aggregate --cache-dir <dir>
+#   Rscript benchmarks/benchmark_medical_expanded.R --dataset dermatology --cache-dir <dir>
+#   Rscript benchmarks/benchmark_medical_expanded.R --aggregate --cache-dir <dir>
 
 suppressPackageStartupMessages({
   library(claris)

@@ -6,16 +6,17 @@ Converts PAPER.md -> paper/claris_biorxiv.typ -> paper/CLARIS_bioRxiv_Preprint.p
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 
-ROOT = "/Users/tano/git/AutoLabeller"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAPER_MD = os.path.join(ROOT, "PAPER.md")
 OUT_DIR = os.path.join(ROOT, "paper")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-PANDOC = "/opt/homebrew/bin/pandoc"
-TYPST = "/opt/homebrew/bin/typst"
+PANDOC = shutil.which("pandoc") or "/opt/homebrew/bin/pandoc"
+TYPST = shutil.which("typst") or "/opt/homebrew/bin/typst"
 
 
 def pandoc_to_typst(md_text: str) -> str:

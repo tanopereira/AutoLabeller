@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Iteration-by-Iteration Convergence Benchmark for CLARIS (claris v0.3.0) (iter = 1 -> 50)
+# Iteration-by-Iteration Convergence Benchmark for CLARIS (claris) (iter = 1 -> 50)
 # Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({

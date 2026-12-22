@@ -21,7 +21,21 @@ suppressPackageStartupMessages({
 
 # Reuse loaders and exact metrics from benchmark_medical_expanded.R
 # (load helpers cleanly without triggering CLI execution)
-src_lines <- readLines("benchmark_medical_expanded.R")
+.script_dir <- tryCatch({
+  args_full <- commandArgs(trailingOnly = FALSE)
+  file_arg <- grep("^--file=", args_full, value = TRUE)
+  if (length(file_arg) > 0L) dirname(normalizePath(sub("^--file=", "", file_arg[1L]))) else "."
+}, error = function(e) ".")
+.expanded_candidates <- c(
+  file.path(.script_dir, "benchmark_medical_expanded.R"),
+  file.path("benchmarks", "benchmark_medical_expanded.R"),
+  "benchmark_medical_expanded.R"
+)
+.expanded_path <- .expanded_candidates[file.exists(.expanded_candidates)][1L]
+if (is.na(.expanded_path)) {
+  stop("Cannot locate 'benchmark_medical_expanded.R' relative to script or working directory.")
+}
+src_lines <- readLines(.expanded_path)
 cli_idx <- which(grepl("^# 5\\. CLI Entrypoint", src_lines))[1L]
 eval(parse(text = src_lines[seq_len(cli_idx - 1L)]))
 
