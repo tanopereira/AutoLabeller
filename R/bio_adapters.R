@@ -1,28 +1,37 @@
 #' Run CLARIS Directly on a Seurat Object
 #'
 #' Extracts sparse gene expression from a `Seurat` object (zero Python required),
-#' optionally performs variance-stabilizing HVG selection via `select_hvg_sparse`,
-#' fits `claris()`, writes cluster labels, bootstrap stability, margin,
-#' transitional flags, and `top_rival` into `object@meta.data`, and stores full
-#' explanations (rules, TreeSHAP, inductive manifold index) in `object@misc`.
+#' normalizes and selects highly variable genes via `select_hvg_sparse()` when
+#' `layer = "counts"`, fits `claris()`, writes cluster labels, bootstrap
+#' stability, margin, transitional flags, and `top_rival` into
+#' `object@meta.data`, attaches the consensus manifold embedding as a Seurat
+#' `DimReduc` (`object[["claris"]]`), and stores the full `claris_fit` object
+#' and explanations (rules, TreeSHAP, inductive manifold index) in
+#' `object@misc$claris`.
 #' (`autolabeller_seurat()` is retained as a backward-compatible alias.)
 #'
 #' @param object A `Seurat` object (`SeuratObject` package required).
 #' @param assay Assay name (default `NULL`, uses `SeuratObject::DefaultAssay(object)`).
 #' @param layer Layer/slot to extract: `"counts"` (auto-normalized via
-#'   `select_hvg_sparse`) or `"data"` (already log-normalized). Default `"counts"`.
-#' @param n_hvg Number of highly variable genes when `layer = "counts"` (default `2000L`).
+#'   `select_hvg_sparse()`) or `"data"` (already log-normalized). Default `"counts"`.
+#' @param n_hvg Maximum number of highly variable genes retained when
+#'   `layer = "counts"` (default `2000L`).
 #' @param keep_features Optional character vector of canonical marker genes to
 #'   always retain alongside top HVGs.
 #' @param k Target number of clusters (default `9L`).
 #' @param embedder Embedding engine: `"hybrid"` (default for single-cell), `"umap"`,
 #'   `"pacmap"`, or `"diffusion"`.
-#' @param cutter Stage-1 cutter: `"lumbermark"` (default), `"genie"`, `"leiden"`, or `"hdbscan"`.
+#' @param cutter Stage-1 cutter: `"leiden"` (default for single-cell),
+#'   `"lumbermark"`, `"genie"`, or `"hdbscan"`.
+#' @param consensus_cutter Stage-2 consensus MST cutter: `"lumbermark"` (default,
+#'   preserving `< 1%` rare cell populations), `"genie"`, or `"auto"`.
 #' @param iter Number of stochastic consensus iterations (default `25L`).
 #' @param prefix Column prefix added to `meta.data` (default `"claris_"`).
 #' @param ... Additional arguments forwarded to `claris()`.
-#' @return The input `Seurat` object annotated with CLARIS metadata and
-#'   `object@misc$claris`.
+#' @return The input `Seurat` object annotated with CLARIS metadata, a
+#'   `DimReduc` named `sub("_$", "", prefix)` (default `"claris"`), and
+#'   `object@misc$claris` (including `$fit`, `$stability`, `$rules`, `$shap`,
+#'   `$manifold_index`, and `$params`).
 #' @export
 claris_seurat <- function(
   object,
@@ -32,7 +41,8 @@ claris_seurat <- function(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "claris_",
   ...
@@ -43,18 +53,43 @@ claris_seurat <- function(
   layer <- match.arg(layer)
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
+  consensus_cutter <- match.arg(consensus_cutter)
 
   if (is.null(assay)) {
     assay <- SeuratObject::DefaultAssay(object)
   }
 
-  mat_gxc <- tryCatch(
-    SeuratObject::LayerData(object, assay = assay, layer = layer),
-    error = function(e) SeuratObject::GetAssayData(object, assay = assay, slot = layer)
-  )
-  mat_cxg <- Matrix::t(methods::as(mat_gxc, "CsparseMatrix"))
+  assay_obj <- object[[assay]]
+  mat_gxc <- if (inherits(assay_obj, "Assay5")) {
+    avail_layers <- SeuratObject::Layers(assay_obj)
+    if (!layer %in% avail_layers) {
+      split_hits <- grep(paste0("^", layer, "\\."), avail_layers, value = TRUE)
+      if (length(split_hits) > 0L) {
+        stop(
+          "Layer '", layer, "' in assay '", assay, "' is split across multiple layers (",
+          paste(split_hits, collapse = ", "),
+          "); run SeuratObject::JoinLayers(object) before claris_seurat()."
+        )
+      }
+      stop(
+        "Layer '", layer, "' not found in assay '", assay,
+        "' (available: ", paste(avail_layers, collapse = ", "), ")."
+      )
+    }
+    SeuratObject::LayerData(object, assay = assay, layer = layer)
+  } else {
+    tryCatch(
+      SeuratObject::LayerData(object, assay = assay, layer = layer),
+      error = function(e) SeuratObject::GetAssayData(object, assay = assay, slot = layer)
+    )
+  }
 
-  X_in <- if (layer == "counts" && ncol(mat_cxg) > n_hvg) {
+  mat_cxg <- Matrix::t(methods::as(mat_gxc, "CsparseMatrix"))
+  if (is.null(rownames(mat_cxg)) && !is.null(colnames(object))) {
+    rownames(mat_cxg) <- colnames(object)
+  }
+
+  X_in <- if (layer == "counts") {
     select_hvg_sparse(mat_cxg, n_top = as.integer(n_hvg), keep_features = keep_features)
   } else {
     mat_cxg
@@ -65,13 +100,20 @@ claris_seurat <- function(
     k = as.integer(k),
     embedder = embedder,
     cutter = cutter,
+    consensus_cutter = consensus_cutter,
     iter = as.integer(iter),
     ...
   )
 
+  cell_ids <- rownames(X_in)
+  if (is.null(cell_ids)) {
+    cell_ids <- colnames(object)
+  }
+
   meta_add <- data.frame(
     cluster = as.factor(fit$clusters),
-    row.names = rownames(X_in)
+    row.names = cell_ids,
+    stringsAsFactors = FALSE
   )
   colnames(meta_add) <- paste0(prefix, "cluster")
 
@@ -83,7 +125,25 @@ claris_seurat <- function(
   }
 
   object <- SeuratObject::AddMetaData(object, metadata = meta_add)
-  object@misc[[sub("_$", "", prefix)]] <- list(
+
+  slot_name <- sub("_$", "", prefix)
+  if (!nzchar(slot_name)) slot_name <- "claris"
+
+  if (!is.null(fit$consensus$emb)) {
+    emb <- as.matrix(fit$consensus$emb)
+    storage.mode(emb) <- "double"
+    key <- paste0(toupper(gsub("[^A-Za-z0-9]", "", slot_name)), "_")
+    rownames(emb) <- cell_ids
+    colnames(emb) <- paste0(key, seq_len(ncol(emb)))
+    object[[slot_name]] <- SeuratObject::CreateDimReducObject(
+      embeddings = emb,
+      key = key,
+      assay = assay
+    )
+  }
+
+  object@misc[[slot_name]] <- list(
+    fit = fit,
     stability = fit$stability,
     rules = fit$rules,
     shap = fit$shap,
@@ -103,7 +163,8 @@ autolabeller_seurat <- function(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "autolabeller_",
   ...
@@ -117,6 +178,7 @@ autolabeller_seurat <- function(
     k = k,
     embedder = embedder,
     cutter = cutter,
+    consensus_cutter = consensus_cutter,
     iter = iter,
     prefix = prefix,
     ...
@@ -125,20 +187,27 @@ autolabeller_seurat <- function(
 
 #' Run CLARIS Directly on a Bioconductor SingleCellExperiment Object
 #'
-#' Extracts sparse expression from a `SingleCellExperiment` object, runs
-#' `claris()`, writes cluster labels and per-cell bootstrap stability
-#' diagnostics into `colData(sce)`, and stores induced biomarker rules, TreeSHAP,
-#' and the inductive manifold index in `S4Vectors::metadata(sce)$claris`.
+#' Extracts sparse expression from a `SingleCellExperiment` object, normalizes
+#' and selects highly variable genes via `select_hvg_sparse()` when
+#' `assay_name = "counts"`, runs `claris()`, writes cluster labels and per-cell
+#' bootstrap stability diagnostics into `colData(sce)`, attaches the consensus
+#' manifold embedding to `SingleCellExperiment::reducedDim(sce, "CLARIS")`, and
+#' stores the full `claris_fit` object, induced biomarker rules, TreeSHAP, and
+#' inductive manifold index in `S4Vectors::metadata(sce)$claris`.
 #' (`autolabeller_sce()` is retained as a backward-compatible alias.)
 #'
 #' @param sce A `SingleCellExperiment` object.
 #' @param assay_name Assay name in `sce`: `"counts"` (auto-normalized via
-#'   `select_hvg_sparse`) or `"logcounts"` (already log-normalized).
-#' @param n_hvg Number of highly variable genes when `assay_name = "counts"` (default `2000L`).
+#'   `select_hvg_sparse()`) or `"logcounts"` (already log-normalized).
+#' @param n_hvg Maximum number of highly variable genes retained when
+#'   `assay_name = "counts"` (default `2000L`).
 #' @param keep_features Optional character vector of canonical marker genes to retain.
 #' @param k Target number of clusters (default `9L`).
 #' @param embedder Embedding engine: `"hybrid"`, `"umap"`, `"pacmap"`, or `"diffusion"`.
-#' @param cutter Stage-1 cutter: `"lumbermark"` (default), `"genie"`, `"leiden"`, or `"hdbscan"`.
+#' @param cutter Stage-1 cutter: `"leiden"` (default for single-cell),
+#'   `"lumbermark"`, `"genie"`, or `"hdbscan"`.
+#' @param consensus_cutter Stage-2 consensus MST cutter: `"lumbermark"` (default,
+#'   preserving `< 1%` rare cell populations), `"genie"`, or `"auto"`.
 #' @param iter Number of stochastic consensus iterations (default `25L`).
 #' @param prefix Column prefix added to `colData(sce)` (default `"claris_"`).
 #' @param ... Additional arguments forwarded to `claris()`.
@@ -151,7 +220,8 @@ claris_sce <- function(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "claris_",
   ...
@@ -164,11 +234,15 @@ claris_sce <- function(
   assay_name <- match.arg(assay_name)
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
+  consensus_cutter <- match.arg(consensus_cutter)
 
   mat_gxc <- SummarizedExperiment::assay(sce, assay_name)
   mat_cxg <- Matrix::t(methods::as(mat_gxc, "CsparseMatrix"))
+  if (is.null(rownames(mat_cxg)) && !is.null(colnames(sce))) {
+    rownames(mat_cxg) <- colnames(sce)
+  }
 
-  X_in <- if (assay_name == "counts" && ncol(mat_cxg) > n_hvg) {
+  X_in <- if (assay_name == "counts") {
     select_hvg_sparse(mat_cxg, n_top = as.integer(n_hvg), keep_features = keep_features)
   } else {
     mat_cxg
@@ -179,6 +253,7 @@ claris_sce <- function(
     k = as.integer(k),
     embedder = embedder,
     cutter = cutter,
+    consensus_cutter = consensus_cutter,
     iter = as.integer(iter),
     ...
   )
@@ -193,8 +268,19 @@ claris_sce <- function(
   }
   SummarizedExperiment::colData(sce) <- cd
 
+  slot_name <- sub("_$", "", prefix)
+  if (!nzchar(slot_name)) slot_name <- "claris"
+
+  if (!is.null(fit$consensus$emb)) {
+    emb <- as.matrix(fit$consensus$emb)
+    storage.mode(emb) <- "double"
+    if (!is.null(colnames(sce))) rownames(emb) <- colnames(sce)
+    SingleCellExperiment::reducedDim(sce, toupper(slot_name)) <- emb
+  }
+
   md <- S4Vectors::metadata(sce)
-  md[[sub("_$", "", prefix)]] <- list(
+  md[[slot_name]] <- list(
+    fit = fit,
     stability = fit$stability,
     rules = fit$rules,
     shap = fit$shap,
@@ -214,7 +300,8 @@ autolabeller_sce <- function(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "autolabeller_",
   ...
@@ -227,6 +314,7 @@ autolabeller_sce <- function(
     k = k,
     embedder = embedder,
     cutter = cutter,
+    consensus_cutter = consensus_cutter,
     iter = iter,
     prefix = prefix,
     ...

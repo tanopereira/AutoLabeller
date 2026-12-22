@@ -82,6 +82,6 @@ print(pred)
 When `SeuratObject` or `SingleCellExperiment` is installed, you can annotate objects in one call:
 
 ```{r, eval = FALSE}
-seurat_obj <- claris_seurat(seurat_obj, k = 9L, embedder = "hybrid", cutter = "lumbermark")
-sce_obj    <- claris_sce(sce_obj, k = 9L, embedder = "hybrid", cutter = "lumbermark")
+seurat_obj <- claris_seurat(seurat_obj, k = 9L, embedder = "hybrid", cutter = "leiden", consensus_cutter = "lumbermark")
+sce_obj    <- claris_sce(sce_obj, k = 9L, embedder = "hybrid", cutter = "leiden", consensus_cutter = "lumbermark")
 ```

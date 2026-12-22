@@ -123,7 +123,7 @@ sce_obj <- claris_sce(
 See [benchmarks/README.md](benchmarks/README.md) for dataset notes and optional CLI flags (`--dataset`, `--step`, `--cache-dir`, `--aggregate`).
 
 ```bash
-# Full unit test suite (84 assertions, 0 warnings)
+# Full unit test suite (89 core + optional Seurat/SCE assertions, 0 warnings)
 Rscript -e 'testthat::test_local(".")'
 
 # Biomedical benchmarks (Section 3 of PAPER.md)

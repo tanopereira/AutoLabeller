@@ -224,6 +224,7 @@ claris <- function(
         k = as.integer(k),
         embedder = embedder,
         cutter = cutter,
+        consensus_cutter = consensus_cutter,
         iter = as.integer(iter),
         estimate_k = isTRUE(estimate_k),
         recurse = isTRUE(recurse),

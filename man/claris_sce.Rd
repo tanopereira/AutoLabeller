@@ -12,7 +12,8 @@ claris_sce(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "claris_",
   ...
@@ -25,7 +26,8 @@ autolabeller_sce(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "autolabeller_",
   ...
@@ -35,9 +37,10 @@ autolabeller_sce(
 \item{sce}{A \code{SingleCellExperiment} object.}
 
 \item{assay_name}{Assay name in \code{sce}: \code{"counts"} (auto-normalized via
-\code{select_hvg_sparse}) or \code{"logcounts"} (already log-normalized).}
+\code{select_hvg_sparse()}) or \code{"logcounts"} (already log-normalized).}
 
-\item{n_hvg}{Number of highly variable genes when \code{assay_name = "counts"} (default \code{2000L}).}
+\item{n_hvg}{Maximum number of highly variable genes retained when
+\code{assay_name = "counts"} (default \code{2000L}).}
 
 \item{keep_features}{Optional character vector of canonical marker genes to retain.}
 
@@ -45,7 +48,11 @@ autolabeller_sce(
 
 \item{embedder}{Embedding engine: \code{"hybrid"}, \code{"umap"}, \code{"pacmap"}, or \code{"diffusion"}.}
 
-\item{cutter}{Stage-1 cutter: \code{"lumbermark"} (default), \code{"genie"}, \code{"leiden"}, or \code{"hdbscan"}.}
+\item{cutter}{Stage-1 cutter: \code{"leiden"} (default for single-cell),
+\code{"lumbermark"}, \code{"genie"}, or \code{"hdbscan"}.}
+
+\item{consensus_cutter}{Stage-2 consensus MST cutter: \code{"lumbermark"} (default,
+preserving \verb{< 1\%} rare cell populations), \code{"genie"}, or \code{"auto"}.}
 
 \item{iter}{Number of stochastic consensus iterations (default \code{25L}).}
 
@@ -57,9 +64,12 @@ autolabeller_sce(
 The input \code{SingleCellExperiment} annotated with CLARIS outputs.
 }
 \description{
-Extracts sparse expression from a \code{SingleCellExperiment} object, runs
-\code{claris()}, writes cluster labels and per-cell bootstrap stability
-diagnostics into \code{colData(sce)}, and stores induced biomarker rules, TreeSHAP,
-and the inductive manifold index in \code{S4Vectors::metadata(sce)$claris}.
+Extracts sparse expression from a \code{SingleCellExperiment} object, normalizes
+and selects highly variable genes via \code{select_hvg_sparse()} when
+\code{assay_name = "counts"}, runs \code{claris()}, writes cluster labels and per-cell
+bootstrap stability diagnostics into \code{colData(sce)}, attaches the consensus
+manifold embedding to \code{SingleCellExperiment::reducedDim(sce, "CLARIS")}, and
+stores the full \code{claris_fit} object, induced biomarker rules, TreeSHAP, and
+inductive manifold index in \code{S4Vectors::metadata(sce)$claris}.
 (\code{autolabeller_sce()} is retained as a backward-compatible alias.)
 }

@@ -13,7 +13,8 @@ claris_seurat(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "claris_",
   ...
@@ -27,7 +28,8 @@ autolabeller_seurat(
   keep_features = NULL,
   k = 9L,
   embedder = c("hybrid", "umap", "pacmap", "diffusion"),
-  cutter = c("lumbermark", "genie", "leiden", "hdbscan"),
+  cutter = c("leiden", "lumbermark", "genie", "hdbscan"),
+  consensus_cutter = c("lumbermark", "genie", "auto"),
   iter = 25L,
   prefix = "autolabeller_",
   ...
@@ -39,9 +41,10 @@ autolabeller_seurat(
 \item{assay}{Assay name (default \code{NULL}, uses \code{SeuratObject::DefaultAssay(object)}).}
 
 \item{layer}{Layer/slot to extract: \code{"counts"} (auto-normalized via
-\code{select_hvg_sparse}) or \code{"data"} (already log-normalized). Default \code{"counts"}.}
+\code{select_hvg_sparse()}) or \code{"data"} (already log-normalized). Default \code{"counts"}.}
 
-\item{n_hvg}{Number of highly variable genes when \code{layer = "counts"} (default \code{2000L}).}
+\item{n_hvg}{Maximum number of highly variable genes retained when
+\code{layer = "counts"} (default \code{2000L}).}
 
 \item{keep_features}{Optional character vector of canonical marker genes to
 always retain alongside top HVGs.}
@@ -51,7 +54,11 @@ always retain alongside top HVGs.}
 \item{embedder}{Embedding engine: \code{"hybrid"} (default for single-cell), \code{"umap"},
 \code{"pacmap"}, or \code{"diffusion"}.}
 
-\item{cutter}{Stage-1 cutter: \code{"lumbermark"} (default), \code{"genie"}, \code{"leiden"}, or \code{"hdbscan"}.}
+\item{cutter}{Stage-1 cutter: \code{"leiden"} (default for single-cell),
+\code{"lumbermark"}, \code{"genie"}, or \code{"hdbscan"}.}
+
+\item{consensus_cutter}{Stage-2 consensus MST cutter: \code{"lumbermark"} (default,
+preserving \verb{< 1\%} rare cell populations), \code{"genie"}, or \code{"auto"}.}
 
 \item{iter}{Number of stochastic consensus iterations (default \code{25L}).}
 
@@ -60,14 +67,19 @@ always retain alongside top HVGs.}
 \item{...}{Additional arguments forwarded to \code{claris()}.}
 }
 \value{
-The input \code{Seurat} object annotated with CLARIS metadata and
-\code{object@misc$claris}.
+The input \code{Seurat} object annotated with CLARIS metadata, a
+\code{DimReduc} named \code{sub("_$", "", prefix)} (default \code{"claris"}), and
+\code{object@misc$claris} (including \verb{$fit}, \verb{$stability}, \verb{$rules}, \verb{$shap},
+\verb{$manifold_index}, and \verb{$params}).
 }
 \description{
 Extracts sparse gene expression from a \code{Seurat} object (zero Python required),
-optionally performs variance-stabilizing HVG selection via \code{select_hvg_sparse},
-fits \code{claris()}, writes cluster labels, bootstrap stability, margin,
-transitional flags, and \code{top_rival} into \code{object@meta.data}, and stores full
-explanations (rules, TreeSHAP, inductive manifold index) in \code{object@misc}.
+normalizes and selects highly variable genes via \code{select_hvg_sparse()} when
+\code{layer = "counts"}, fits \code{claris()}, writes cluster labels, bootstrap
+stability, margin, transitional flags, and \code{top_rival} into
+\code{object@meta.data}, attaches the consensus manifold embedding as a Seurat
+\code{DimReduc} (\code{object[["claris"]]}), and stores the full \code{claris_fit} object
+and explanations (rules, TreeSHAP, inductive manifold index) in
+\code{object@misc$claris}.
 (\code{autolabeller_seurat()} is retained as a backward-compatible alias.)
 }

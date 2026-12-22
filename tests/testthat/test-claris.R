@@ -440,3 +440,138 @@ test_that("post-hoc helpers unwrap claris_fit and claris_report() avoids double-
   expect_true(grepl("<\\/script>", html_txt, fixed = TRUE))
   expect_true(grepl("&lt;/script&gt;", html_txt, fixed = TRUE))
 })
+
+test_that("select_hvg_sparse() preserves cell barcodes (rownames) and gene names (colnames)", {
+  set.seed(505)
+  M <- Matrix::rsparsematrix(40, 60, density = 0.25, rand.x = function(n) rpois(n, 3) + 1)
+  rownames(M) <- paste0("BARCODE_", seq_len(40))
+  colnames(M) <- paste0("GENE_", seq_len(60))
+
+  X_sub <- select_hvg_sparse(M, n_top = 30L)
+  expect_identical(rownames(X_sub), rownames(M))
+  expect_equal(ncol(X_sub), 30L)
+  expect_true(all(colnames(X_sub) %in% colnames(M)))
+
+  # Even when n_top >= ncol(M), counts are still log1p-normalized and rownames preserved
+  X_all <- select_hvg_sparse(M, n_top = 2000L)
+  expect_identical(rownames(X_all), rownames(M))
+  expect_true(max(X_all@x) < max(M@x) + 10)
+})
+
+test_that("claris_seurat() works end-to-end on real SeuratObject v5 (counts, data, DimReduc, split layers)", {
+  skip_if_not_installed("SeuratObject")
+  set.seed(606)
+  n_cells <- 90L
+  n_genes <- 80L
+  M_cxg <- Matrix::rsparsematrix(n_cells, n_genes, density = 0.15, rand.x = function(n) rpois(n, 2) + 1)
+  M_cxg[1:45, 1:6] <- M_cxg[1:45, 1:6] + 20
+  M_cxg[46:90, 7:12] <- M_cxg[46:90, 7:12] + 20
+  rownames(M_cxg) <- paste0("Cell-", seq_len(n_cells))
+  colnames(M_cxg) <- paste0("Gene-", seq_len(n_genes))
+
+  # Seurat expects genes x cells
+  counts_gxc <- methods::as(Matrix::t(M_cxg), "CsparseMatrix")
+  obj <- SeuratObject::CreateSeuratObject(counts = counts_gxc, assay = "RNA")
+
+  # 1. Raw counts with n_genes (80) <= n_hvg (2000) must still normalize and align barcodes cleanly
+  obj_out <- claris_seurat(
+    obj,
+    layer = "counts",
+    n_hvg = 2000L,
+    k = 2L,
+    embedder = "umap",
+    iter = 8L,
+    oof_refine = FALSE,
+    compute_rules = TRUE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+
+  md <- obj_out@meta.data
+  expect_identical(rownames(md), colnames(obj))
+  expect_true(all(c(
+    "claris_cluster", "claris_stability", "claris_margin",
+    "claris_transitional", "claris_top_rival"
+  ) %in% colnames(md)))
+  expect_false(anyNA(md$claris_cluster))
+  sampled_mask <- obj_out@misc$claris$stability$obs$n_sampled > 0L
+  expect_true(all(sampled_mask))
+  expect_false(anyNA(md$claris_margin[sampled_mask]))
+  expect_equal(length(unique(md$claris_cluster)), 2L)
+
+  # DimReduc attached with matching cell barcodes
+  expect_true("claris" %in% SeuratObject::Reductions(obj_out))
+  emb <- SeuratObject::Embeddings(obj_out, reduction = "claris")
+  expect_equal(nrow(emb), n_cells)
+  expect_identical(rownames(emb), colnames(obj))
+
+  # Full fit stored in @misc$claris$fit and defaults match Leiden -> Lumbermark
+  expect_s3_class(obj_out@misc$claris$fit, "claris_fit")
+  expect_equal(obj_out@misc$claris$params$cutter, "leiden")
+  expect_equal(obj_out@misc$claris$params$consensus_cutter, "lumbermark")
+  # Verify normalization actually ran on raw counts (stored raw_df is log1p-scaled, not raw counts > 15)
+  expect_lt(max(obj_out@misc$claris$fit$consensus$raw_df@x), 10)
+
+  # 2. Pre-normalized "data" layer works too
+  data_gxc <- counts_gxc
+  data_gxc@x <- log1p(data_gxc@x)
+  SeuratObject::LayerData(obj, assay = "RNA", layer = "data") <- data_gxc
+  obj_data <- claris_seurat(
+    obj,
+    layer = "data",
+    k = 2L,
+    embedder = "umap",
+    iter = 8L,
+    oof_refine = FALSE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+  expect_false(anyNA(obj_data@meta.data$claris_cluster))
+
+  # 3. Unjoined Seurat v5 split layers emit clear JoinLayers() hint
+  obj1 <- SeuratObject::CreateSeuratObject(counts = counts_gxc[, 1:45])
+  obj2 <- SeuratObject::CreateSeuratObject(counts = counts_gxc[, 46:90])
+  obj_split <- merge(obj1, obj2)
+  expect_error(
+    claris_seurat(obj_split, layer = "counts", k = 2L, iter = 4L),
+    "JoinLayers"
+  )
+})
+
+test_that("claris_sce() works end-to-end when SingleCellExperiment is installed", {
+  skip_if_not_installed("SingleCellExperiment")
+  skip_if_not_installed("SummarizedExperiment")
+  skip_if_not_installed("S4Vectors")
+
+  set.seed(707)
+  n_cells <- 90L
+  n_genes <- 80L
+  M_cxg <- Matrix::rsparsematrix(n_cells, n_genes, density = 0.15, rand.x = function(n) rpois(n, 2) + 1)
+  M_cxg[1:45, 1:6] <- M_cxg[1:45, 1:6] + 20
+  M_cxg[46:90, 7:12] <- M_cxg[46:90, 7:12] + 20
+  rownames(M_cxg) <- paste0("Cell-", seq_len(n_cells))
+  colnames(M_cxg) <- paste0("Gene-", seq_len(n_genes))
+
+  sce <- SingleCellExperiment::SingleCellExperiment(
+    assays = list(counts = methods::as(Matrix::t(M_cxg), "CsparseMatrix"))
+  )
+  sce_out <- claris_sce(
+    sce,
+    assay_name = "counts",
+    k = 2L,
+    embedder = "umap",
+    iter = 8L,
+    oof_refine = FALSE,
+    compute_rules = FALSE,
+    compute_shap = FALSE,
+    build_index = FALSE,
+    seed = 42L
+  )
+  cd <- SummarizedExperiment::colData(sce_out)
+  expect_false(anyNA(cd$claris_cluster))
+  expect_true("CLARIS" %in% SingleCellExperiment::reducedDimNames(sce_out))
+  expect_s3_class(S4Vectors::metadata(sce_out)$claris$fit, "claris_fit")
+})

@@ -2559,6 +2559,8 @@ select_hvg_sparse <- function(counts, n_top = 2000L, scale_factor = NULL, keep_f
   inv_lib <- ifelse(lib_sz > 0, eff_sf / lib_sz, 0)
   X_lin <- Matrix::Diagonal(x = inv_lib) %*% sp
   X_lin <- methods::as(X_lin, "CsparseMatrix")
+  if (!is.null(rownames(sp))) rownames(X_lin) <- rownames(sp)
+  if (!is.null(colnames(sp))) colnames(X_lin) <- colnames(sp)
   X_lin@x <- pmax(0, X_lin@x)
 
   nz_counts <- Matrix::colSums(X_lin > 0)
