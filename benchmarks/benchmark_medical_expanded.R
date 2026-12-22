@@ -628,7 +628,11 @@ if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
   get_arg <- function(flag, default = NULL) {
     idx <- match(flag, args)
-    if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
+    }
+    args[idx + 1L]
   }
 
   cache_dir <- get_arg("--cache-dir", ".")

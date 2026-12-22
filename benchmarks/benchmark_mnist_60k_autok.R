@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
   library(xgboost)
 })
 
-warnings_seen <- character(0)
-
 read_gz_vec <- function(url_str, what_type) {
   tf <- tempfile(fileext = ".gz")
   on.exit(unlink(tf), add = TRUE)
@@ -189,145 +187,160 @@ make_row <- function(m_name, y60, y_pred, dt) {
   )
 }
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
-step <- get_arg("--step", NULL)
-cache_dir <- get_arg("--cache-dir", NULL)
-
-withCallingHandlers({
-  if (!is.null(step)) {
-    valid_steps <- c(
-      "baselines", "ens15_a", "ens15_b", "resolve15_onehot", "resolve15_mca",
-      "ens20_a", "ens20_b", "resolve20_mca", "aggregate"
-    )
-    if (!step %in% valid_steps) {
-      stop("Unknown --step: ", step, " (valid: ", paste(valid_steps, collapse = ", "), ")")
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
     }
-    stopifnot(!is.null(cache_dir))
-    if (step == "aggregate") {
-      board <- rbind(
-        readRDS(file.path(cache_dir, "autok_baselines.rds")),
-        readRDS(file.path(cache_dir, "autok_15_onehot.rds")),
-        readRDS(file.path(cache_dir, "autok_15_mca.rds")),
-        readRDS(file.path(cache_dir, "autok_20_mca.rds"))
+    args[idx + 1L]
+  }
+  read_cached <- function(paths) {
+    missing <- paths[!file.exists(paths)]
+    if (length(missing) > 0L) {
+      stop("Missing cached benchmark file(s): ", paste(missing, collapse = ", "))
+    }
+    lapply(paths, readRDS)
+  }
+  step <- get_arg("--step", NULL)
+  cache_dir <- get_arg("--cache-dir", ".")
+
+  withCallingHandlers({
+    if (!is.null(step)) {
+      valid_steps <- c(
+        "baselines", "ens15_a", "ens15_b", "resolve15_onehot", "resolve15_mca",
+        "ens20_a", "ens20_b", "resolve20_mca", "aggregate"
       )
-      board <- board[order(-board$ARI, -board$Accuracy_pct), , drop = FALSE]
-      rownames(board) <- NULL
-      cat("\n================ MNIST 60,000-ROW AUTO-K LEADERBOARD ================\n")
-      print(board, right = FALSE, row.names = FALSE)
+      if (!step %in% valid_steps) {
+        stop("Unknown --step: ", step, " (valid: ", paste(valid_steps, collapse = ", "), ")")
+      }
+      if (step == "aggregate") {
+        parts <- read_cached(file.path(
+          cache_dir,
+          c("autok_baselines.rds", "autok_15_onehot.rds", "autok_15_mca.rds", "autok_20_mca.rds")
+        ))
+        board <- do.call(rbind, parts)
+        board <- board[order(-board$ARI, -board$Accuracy_pct), , drop = FALSE]
+        rownames(board) <- NULL
+        cat("\n================ MNIST 60,000-ROW AUTO-K LEADERBOARD ================\n")
+        print(board, right = FALSE, row.names = FALSE)
+      } else {
+        dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+        dat <- load_or_prep_mnist60k(cache_dir)
+        X60 <- dat$X60; y60 <- dat$y60
+        sp15 <- clustering_spec_v2(k = 15L, gini = 0.3, n_neighbors = 15L, randomize = TRUE, recurse = FALSE, estimate_k = TRUE, mst_M = 2L)
+        sp20 <- clustering_spec_v2(k = 20L, gini = 0.3, n_neighbors = 15L, randomize = TRUE, recurse = FALSE, estimate_k = TRUE, mst_M = 2L)
+
+        if (step == "baselines") {
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          Z_z50 <- compute_pca50(X60, scale_cols = TRUE)
+          y_lz <- run_snn_leiden_default(Z_z50, knn_k = 20L)
+          r1 <- make_row("PCA(50) + SNN + Leiden (Z-Scaled, res=1.0)", y60, y_lz, proc.time()[["elapsed"]] - t0)
+          rm(Z_z50); gc(FALSE)
+
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          Z_raw50 <- compute_pca50(X60, scale_cols = FALSE)
+          y_lr <- run_snn_leiden_default(Z_raw50, knn_k = 20L)
+          r2 <- make_row("PCA(50) + SNN + Leiden (Raw /255, res=1.0)", y60, y_lr, proc.time()[["elapsed"]] - t0)
+          saveRDS(rbind(r1, r2), file.path(cache_dir, "autok_baselines.rds"))
+        } else if (step == "ens15_a") {
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          e <- build_cluster_ensemble_v2(X60, sp15, iter = 10L, show_progress = FALSE)
+          dt <- proc.time()[["elapsed"]] - t0
+          cat(sprintf("Built ens15_a in %.2fs\n", dt))
+          saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens15_a.rds"))
+        } else if (step == "ens15_b") {
+          set.seed(2036L)
+          t0 <- proc.time()[["elapsed"]]
+          e <- build_cluster_ensemble_v2(X60, sp15, iter = 10L, show_progress = FALSE)
+          dt <- proc.time()[["elapsed"]] - t0
+          cat(sprintf("Built ens15_b in %.2fs\n", dt))
+          saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens15_b.rds"))
+        } else if (step == "resolve15_onehot") {
+          ens_parts <- read_cached(file.path(cache_dir, c("autok_ens15_a.rds", "autok_ens15_b.rds")))
+          ra <- ens_parts[[1L]]
+          rb <- ens_parts[[2L]]
+          ens <- ra$ens
+          em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+          colnames(em) <- paste0("run_", seq_len(ncol(em)))
+          ens$ensemble_matrix <- em
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          yp <- as.integer(resolve_consensus(ens, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "onehot", oof_refine = FALSE)$clusters$cluster)
+          r1 <- make_row("CLARIS-Flat (One-Hot tsss, k<=15)", y60, yp, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
+          saveRDS(r1, file.path(cache_dir, "autok_15_onehot.rds"))
+        } else if (step == "resolve15_mca") {
+          ens_parts <- read_cached(file.path(cache_dir, c("autok_ens15_a.rds", "autok_ens15_b.rds")))
+          ra <- ens_parts[[1L]]
+          rb <- ens_parts[[2L]]
+          ens <- ra$ens
+          em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+          colnames(em) <- paste0("run_", seq_len(ncol(em)))
+          ens$ensemble_matrix <- em
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          yp_no <- as.integer(resolve_consensus(ens, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = FALSE)$clusters$cluster)
+          r1 <- make_row("CLARIS-Flat (MCA no-OOF, k<=15)", y60, yp_no, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
+
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          yp_oof <- as.integer(resolve_consensus(ens, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
+          r2 <- make_row("CLARIS-Flat (MCA + OOF, k<=15)", y60, yp_oof, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
+          saveRDS(rbind(r1, r2), file.path(cache_dir, "autok_15_mca.rds"))
+        } else if (step == "ens20_a") {
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          e <- build_cluster_ensemble_v2(X60, sp20, iter = 10L, show_progress = FALSE)
+          dt <- proc.time()[["elapsed"]] - t0
+          cat(sprintf("Built ens20_a in %.2fs\n", dt))
+          saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens20_a.rds"))
+        } else if (step == "ens20_b") {
+          set.seed(2036L)
+          t0 <- proc.time()[["elapsed"]]
+          e <- build_cluster_ensemble_v2(X60, sp20, iter = 10L, show_progress = FALSE)
+          dt <- proc.time()[["elapsed"]] - t0
+          cat(sprintf("Built ens20_b in %.2fs\n", dt))
+          saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens20_b.rds"))
+        } else if (step == "resolve20_mca") {
+          ens_parts <- read_cached(file.path(cache_dir, c("autok_ens20_a.rds", "autok_ens20_b.rds")))
+          ra <- ens_parts[[1L]]
+          rb <- ens_parts[[2L]]
+          ens <- ra$ens
+          em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+          colnames(em) <- paste0("run_", seq_len(ncol(em)))
+          ens$ensemble_matrix <- em
+          set.seed(2026L)
+          t0 <- proc.time()[["elapsed"]]
+          yp_oof <- as.integer(resolve_consensus(ens, k_final = 20L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
+          r <- make_row("CLARIS-Flat (MCA + OOF, k<=20)", y60, yp_oof, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
+          saveRDS(r, file.path(cache_dir, "autok_20_mca.rds"))
+        }
+      }
     } else {
-      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-      dat <- load_or_prep_mnist60k(cache_dir)
+      dat <- load_or_prep_mnist60k(NULL)
       X60 <- dat$X60; y60 <- dat$y60
       sp15 <- clustering_spec_v2(k = 15L, gini = 0.3, n_neighbors = 15L, randomize = TRUE, recurse = FALSE, estimate_k = TRUE, mst_M = 2L)
-      sp20 <- clustering_spec_v2(k = 20L, gini = 0.3, n_neighbors = 15L, randomize = TRUE, recurse = FALSE, estimate_k = TRUE, mst_M = 2L)
-
-      if (step == "baselines") {
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        Z_z50 <- compute_pca50(X60, scale_cols = TRUE)
-        y_lz <- run_snn_leiden_default(Z_z50, knn_k = 20L)
-        r1 <- make_row("PCA(50) + SNN + Leiden (Z-Scaled, res=1.0)", y60, y_lz, proc.time()[["elapsed"]] - t0)
-        rm(Z_z50); gc(FALSE)
-
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        Z_raw50 <- compute_pca50(X60, scale_cols = FALSE)
-        y_lr <- run_snn_leiden_default(Z_raw50, knn_k = 20L)
-        r2 <- make_row("PCA(50) + SNN + Leiden (Raw /255, res=1.0)", y60, y_lr, proc.time()[["elapsed"]] - t0)
-        saveRDS(rbind(r1, r2), file.path(cache_dir, "autok_baselines.rds"))
-      } else if (step == "ens15_a") {
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        e <- build_cluster_ensemble_v2(X60, sp15, iter = 10L, show_progress = FALSE)
-        dt <- proc.time()[["elapsed"]] - t0
-        cat(sprintf("Built ens15_a in %.2fs\n", dt))
-        saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens15_a.rds"))
-      } else if (step == "ens15_b") {
-        set.seed(2036L)
-        t0 <- proc.time()[["elapsed"]]
-        e <- build_cluster_ensemble_v2(X60, sp15, iter = 10L, show_progress = FALSE)
-        dt <- proc.time()[["elapsed"]] - t0
-        cat(sprintf("Built ens15_b in %.2fs\n", dt))
-        saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens15_b.rds"))
-      } else if (step == "resolve15_onehot") {
-        ra <- readRDS(file.path(cache_dir, "autok_ens15_a.rds"))
-        rb <- readRDS(file.path(cache_dir, "autok_ens15_b.rds"))
-        ens <- ra$ens
-        em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
-        colnames(em) <- paste0("run_", seq_len(ncol(em)))
-        ens$ensemble_matrix <- em
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        yp <- as.integer(resolve_consensus(ens, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "onehot", oof_refine = FALSE)$clusters$cluster)
-        r1 <- make_row("CLARIS-Flat (One-Hot tsss, k<=15)", y60, yp, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
-        saveRDS(r1, file.path(cache_dir, "autok_15_onehot.rds"))
-      } else if (step == "resolve15_mca") {
-        ra <- readRDS(file.path(cache_dir, "autok_ens15_a.rds"))
-        rb <- readRDS(file.path(cache_dir, "autok_ens15_b.rds"))
-        ens <- ra$ens
-        em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
-        colnames(em) <- paste0("run_", seq_len(ncol(em)))
-        ens$ensemble_matrix <- em
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        yp_no <- as.integer(resolve_consensus(ens, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = FALSE)$clusters$cluster)
-        r1 <- make_row("CLARIS-Flat (MCA no-OOF, k<=15)", y60, yp_no, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
-
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        yp_oof <- as.integer(resolve_consensus(ens, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
-        r2 <- make_row("CLARIS-Flat (MCA + OOF, k<=15)", y60, yp_oof, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
-        saveRDS(rbind(r1, r2), file.path(cache_dir, "autok_15_mca.rds"))
-      } else if (step == "ens20_a") {
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        e <- build_cluster_ensemble_v2(X60, sp20, iter = 10L, show_progress = FALSE)
-        dt <- proc.time()[["elapsed"]] - t0
-        cat(sprintf("Built ens20_a in %.2fs\n", dt))
-        saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens20_a.rds"))
-      } else if (step == "ens20_b") {
-        set.seed(2036L)
-        t0 <- proc.time()[["elapsed"]]
-        e <- build_cluster_ensemble_v2(X60, sp20, iter = 10L, show_progress = FALSE)
-        dt <- proc.time()[["elapsed"]] - t0
-        cat(sprintf("Built ens20_b in %.2fs\n", dt))
-        saveRDS(list(ens = e, dt = dt), file.path(cache_dir, "autok_ens20_b.rds"))
-      } else if (step == "resolve20_mca") {
-        ra <- readRDS(file.path(cache_dir, "autok_ens20_a.rds"))
-        rb <- readRDS(file.path(cache_dir, "autok_ens20_b.rds"))
-        ens <- ra$ens
-        em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
-        colnames(em) <- paste0("run_", seq_len(ncol(em)))
-        ens$ensemble_matrix <- em
-        set.seed(2026L)
-        t0 <- proc.time()[["elapsed"]]
-        yp_oof <- as.integer(resolve_consensus(ens, k_final = 20L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
-        r <- make_row("CLARIS-Flat (MCA + OOF, k<=20)", y60, yp_oof, ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0))
-        saveRDS(r, file.path(cache_dir, "autok_20_mca.rds"))
-      }
+      set.seed(2026L)
+      t0 <- proc.time()[["elapsed"]]
+      ens15 <- build_cluster_ensemble_v2(X60, sp15, iter = 20L, show_progress = FALSE)
+      yp <- as.integer(resolve_consensus(ens15, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
+      make_row("CLARIS-Flat (MCA + OOF, k<=15)", y60, yp, proc.time()[["elapsed"]] - t0)
     }
-  } else {
-    dat <- load_or_prep_mnist60k(NULL)
-    X60 <- dat$X60; y60 <- dat$y60
-    sp15 <- clustering_spec_v2(k = 15L, gini = 0.3, n_neighbors = 15L, randomize = TRUE, recurse = FALSE, estimate_k = TRUE, mst_M = 2L)
-    set.seed(2026L)
-    t0 <- proc.time()[["elapsed"]]
-    ens15 <- build_cluster_ensemble_v2(X60, sp15, iter = 20L, show_progress = FALSE)
-    yp <- as.integer(resolve_consensus(ens15, k_final = 15L, n_neighbors = 15L, estimate_k = TRUE, method = "mca_umap", oof_refine = TRUE)$clusters$cluster)
-    make_row("CLARIS-Flat (MCA + OOF, k<=15)", y60, yp, proc.time()[["elapsed"]] - t0)
-  }
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_mnist_60k_autok.R failed strict zero-warning check.")
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_mnist_60k_autok.R failed strict zero-warning check.")
+  }
 }

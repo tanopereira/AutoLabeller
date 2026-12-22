@@ -11,8 +11,6 @@ suppressPackageStartupMessages({
   library(mlbench)
 })
 
-warnings_seen <- character(0)
-
 # --- Evaluation Metrics ---
 
 calc_ari <- function(x, y) {
@@ -70,17 +68,19 @@ make_datasets_a4 <- function() {
   y_peng <- as.character(palmerpenguins::penguins$species)
 
   # 2. NASA_Shuttle
-  data(Shuttle, package = "mlbench")
+  sh_env <- new.env(parent = emptyenv())
+  utils::data("Shuttle", package = "mlbench", envir = sh_env)
+  shuttle_df <- sh_env$Shuttle
   set.seed(2026L)
   idx_sh <- c(
-    sample(which(Shuttle$Class == "Rad.Flow"), 1100L),
-    sample(which(Shuttle$Class == "High"), 240L),
-    sample(which(Shuttle$Class == "Bypass"), 115L),
-    sample(which(Shuttle$Class == "Fpv.Open"), 45L)
+    sample(which(shuttle_df$Class == "Rad.Flow"), 1100L),
+    sample(which(shuttle_df$Class == "High"), 240L),
+    sample(which(shuttle_df$Class == "Bypass"), 115L),
+    sample(which(shuttle_df$Class == "Fpv.Open"), 45L)
   )
-  X_sh <- as.matrix(Shuttle[idx_sh, 1:9])
+  X_sh <- as.matrix(shuttle_df[idx_sh, 1:9])
   storage.mode(X_sh) <- "double"
-  y_sh <- as.character(Shuttle$Class[idx_sh])
+  y_sh <- as.character(shuttle_df$Class[idx_sh])
 
   # 3. Nested_Micro (N=1200, D=12, K=6)
   set.seed(2026L)
@@ -152,19 +152,23 @@ run_dataset_benchmark <- function(spec_ds) {
       Time_s = round(as.numeric(tm["elapsed"]), 2L),
       stringsAsFactors = FALSE
     )
-    rows[[length(rows) + 1L]] <<- row
     cat(sprintf("%-30s | K=%2d | ARI=%6.4f | NMI=%6.4f | MinF1=%6.4f | %5.2fs\n",
                 row$Method, row$K_Found, row$ARI, row$NMI, row$Minority_F1, row$Time_s))
     flush.console()
+    row
   }
 
   set.seed(42L)
-  tm <- system.time({ cl_km_raw <- stats::kmeans(X_imp, centers = k_true, nstart = 20L)$cluster })
-  record("K-Means (Raw)", cl_km_raw, tm)
+  tm <- system.time({
+    cl_km_raw <- stats::kmeans(X_imp, centers = k_true, nstart = 20L)$cluster
+  })
+  rows[[length(rows) + 1L]] <- record("K-Means (Raw)", cl_km_raw, tm)
 
   set.seed(42L)
-  tm <- system.time({ cl_km_sc <- stats::kmeans(X_scaled, centers = k_true, nstart = 20L)$cluster })
-  record("K-Means (Z-Scaled)", cl_km_sc, tm)
+  tm <- system.time({
+    cl_km_sc <- stats::kmeans(X_scaled, centers = k_true, nstart = 20L)$cluster
+  })
+  rows[[length(rows) + 1L]] <- record("K-Means (Z-Scaled)", cl_km_sc, tm)
 
   set.seed(42L)
   tm <- system.time({
@@ -172,16 +176,18 @@ run_dataset_benchmark <- function(spec_ds) {
     pcs <- stats::prcomp(X_scaled, center = FALSE, scale. = FALSE)$x[, seq_len(n_pc), drop = FALSE]
     cl_pca <- stats::kmeans(pcs, centers = k_true, nstart = 20L)$cluster
   })
-  record("PCA + K-Means", cl_pca, tm)
+  rows[[length(rows) + 1L]] <- record("PCA + K-Means", cl_pca, tm)
 
   tm <- system.time({
     hc <- stats::hclust(stats::dist(X_scaled), method = "ward.D2")
     cl_ward <- stats::cutree(hc, k = k_true)
   })
-  record("Ward.D2 (Z-Scaled)", cl_ward, tm)
+  rows[[length(rows) + 1L]] <- record("Ward.D2 (Z-Scaled)", cl_ward, tm)
 
-  tm <- system.time({ cl_pam <- cluster::pam(X_scaled, k = k_true)$clustering })
-  record("PAM / K-Medoids (Z-Scaled)", cl_pam, tm)
+  tm <- system.time({
+    cl_pam <- cluster::pam(X_scaled, k = k_true)$clustering
+  })
+  rows[[length(rows) + 1L]] <- record("PAM / K-Medoids (Z-Scaled)", cl_pam, tm)
 
   set.seed(42L)
   tm <- system.time({
@@ -200,7 +206,7 @@ run_dataset_benchmark <- function(spec_ds) {
     )
     cl_umap1 <- claris:::cut_mst_lumbermark(emb1, nrow(X_scaled), k = k_true, min_cluster_size = 3L, min_cluster_factor = 0.015)
   })
-  record("Single UMAP + Lumbermark", cl_umap1, tm)
+  rows[[length(rows) + 1L]] <- record("Single UMAP + Lumbermark", cl_umap1, tm)
 
   # CLARIS-Flat (Fixed-K, Genie)
   set.seed(42L)
@@ -213,7 +219,7 @@ run_dataset_benchmark <- function(spec_ds) {
     ens_flat <- build_cluster_ensemble_v2(X_imp, sp_flat, iter = iter, show_progress = FALSE)
     res_flat <- resolve_consensus(ens_flat, k_final = k_true, estimate_k = FALSE, n_neighbors = n_neighbors, method = "mca_umap", oof_refine = TRUE)
   })
-  record("CLARIS-Flat (Fixed-K)", res_flat$clusters$cluster, tm)
+  rows[[length(rows) + 1L]] <- record("CLARIS-Flat (Fixed-K)", res_flat$clusters$cluster, tm)
 
   # CLARIS-Zoom (Fixed-K, Lumbermark + OOF)
   set.seed(42L)
@@ -226,7 +232,7 @@ run_dataset_benchmark <- function(spec_ds) {
     ens_zoom <- build_cluster_ensemble_v2(X_imp, sp_zoom, iter = iter, show_progress = FALSE)
     res_zoom <- resolve_consensus(ens_zoom, k_final = k_true, estimate_k = FALSE, n_neighbors = n_neighbors, method = "mca_umap", oof_refine = TRUE)
   })
-  record("CLARIS-Zoom (Fixed-K)", res_zoom$clusters$cluster, tm)
+  rows[[length(rows) + 1L]] <- record("CLARIS-Zoom (Fixed-K)", res_zoom$clusters$cluster, tm)
 
   # CLARIS-Zoom (Auto-K, SWS + OOF)
   set.seed(42L)
@@ -240,75 +246,86 @@ run_dataset_benchmark <- function(spec_ds) {
     ens_auto <- build_cluster_ensemble_v2(X_imp, sp_auto, iter = iter, show_progress = FALSE)
     res_auto <- resolve_consensus(ens_auto, k_final = k_upper, estimate_k = TRUE, n_neighbors = n_neighbors, method = "mca_umap", oof_refine = TRUE)
   })
-  record("CLARIS-Zoom (Auto-K)", res_auto$clusters$cluster, tm)
+  rows[[length(rows) + 1L]] <- record("CLARIS-Zoom (Auto-K)", res_auto$clusters$cluster, tm)
 
   do.call(rbind, rows)
 }
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
-ds_key <- get_arg("--dataset", NULL)
-cache_dir <- get_arg("--cache-dir", ".")
-do_agg <- "--aggregate" %in% args
-
-withCallingHandlers({
-  all_specs <- make_datasets_a4()
-  if (!is.null(ds_key)) {
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    sp <- all_specs[[tolower(ds_key)]]
-    if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
-    out <- run_dataset_benchmark(sp)
-    saveRDS(out, file.path(cache_dir, sprintf("a4_%s.rds", tolower(ds_key))))
-  } else if (do_agg) {
-    files <- file.path(cache_dir, sprintf("a4_%s.rds", names(all_specs)))
-    all_df <- do.call(rbind, lapply(files, readRDS))
-    cat("\n================ PER-DATASET RESULTS ================\n")
-    print(all_df, right = FALSE, row.names = FALSE)
-    methods <- unique(all_df$Method)
-    summary_df <- do.call(rbind, lapply(methods, function(m) {
-      d <- all_df[all_df$Method == m, , drop = FALSE]
-      data.frame(
-        Method = m,
-        Median_ARI = round(stats::median(d$ARI), 4L),
-        Mean_ARI = round(mean(d$ARI), 4L),
-        Mean_NMI = round(mean(d$NMI), 4L),
-        Mean_MinF1 = round(mean(d$Minority_F1), 4L),
-        Mean_Time_s = round(mean(d$Time_s), 2L),
-        stringsAsFactors = FALSE
-      )
-    }))
-    summary_df <- summary_df[order(-summary_df$Mean_ARI), , drop = FALSE]
-    cat("\n================ SUMMARY ACROSS ALL 4 DATASETS ================\n")
-    print(summary_df, right = FALSE, row.names = FALSE)
-  } else {
-    all_df <- do.call(rbind, lapply(all_specs, run_dataset_benchmark))
-    methods <- unique(all_df$Method)
-    summary_df <- do.call(rbind, lapply(methods, function(m) {
-      d <- all_df[all_df$Method == m, , drop = FALSE]
-      data.frame(
-        Method = m,
-        Median_ARI = round(stats::median(d$ARI), 4L),
-        Mean_ARI = round(mean(d$ARI), 4L),
-        Mean_NMI = round(mean(d$NMI), 4L),
-        Mean_MinF1 = round(mean(d$Minority_F1), 4L),
-        Mean_Time_s = round(mean(d$Time_s), 2L),
-        stringsAsFactors = FALSE
-      )
-    }))
-    summary_df <- summary_df[order(-summary_df$Mean_ARI), , drop = FALSE]
-    print(summary_df, right = FALSE, row.names = FALSE)
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
+    }
+    args[idx + 1L]
   }
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+  ds_key <- get_arg("--dataset", NULL)
+  cache_dir <- get_arg("--cache-dir", ".")
+  do_agg <- "--aggregate" %in% args
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_external.R failed strict zero-warning check.")
+  withCallingHandlers({
+    all_specs <- make_datasets_a4()
+    if (!is.null(ds_key)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      sp <- all_specs[[tolower(ds_key)]]
+      if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
+      out <- run_dataset_benchmark(sp)
+      saveRDS(out, file.path(cache_dir, sprintf("a4_%s.rds", tolower(ds_key))))
+    } else if (do_agg) {
+      files <- file.path(cache_dir, sprintf("a4_%s.rds", names(all_specs)))
+      missing <- files[!file.exists(files)]
+      if (length(missing) > 0L) {
+        stop("Missing cached benchmark file(s): ", paste(missing, collapse = ", "))
+      }
+      all_df <- do.call(rbind, lapply(files, readRDS))
+      cat("\n================ PER-DATASET RESULTS ================\n")
+      print(all_df, right = FALSE, row.names = FALSE)
+      methods <- unique(all_df$Method)
+      summary_df <- do.call(rbind, lapply(methods, function(m) {
+        d <- all_df[all_df$Method == m, , drop = FALSE]
+        data.frame(
+          Method = m,
+          Median_ARI = round(stats::median(d$ARI), 4L),
+          Mean_ARI = round(mean(d$ARI), 4L),
+          Mean_NMI = round(mean(d$NMI), 4L),
+          Mean_MinF1 = round(mean(d$Minority_F1), 4L),
+          Mean_Time_s = round(mean(d$Time_s), 2L),
+          stringsAsFactors = FALSE
+        )
+      }))
+      summary_df <- summary_df[order(-summary_df$Mean_ARI), , drop = FALSE]
+      cat("\n================ SUMMARY ACROSS ALL 4 DATASETS ================\n")
+      print(summary_df, right = FALSE, row.names = FALSE)
+    } else {
+      all_df <- do.call(rbind, lapply(all_specs, run_dataset_benchmark))
+      methods <- unique(all_df$Method)
+      summary_df <- do.call(rbind, lapply(methods, function(m) {
+        d <- all_df[all_df$Method == m, , drop = FALSE]
+        data.frame(
+          Method = m,
+          Median_ARI = round(stats::median(d$ARI), 4L),
+          Mean_ARI = round(mean(d$ARI), 4L),
+          Mean_NMI = round(mean(d$NMI), 4L),
+          Mean_MinF1 = round(mean(d$Minority_F1), 4L),
+          Mean_Time_s = round(mean(d$Time_s), 2L),
+          stringsAsFactors = FALSE
+        )
+      }))
+      summary_df <- summary_df[order(-summary_df$Mean_ARI), , drop = FALSE]
+      print(summary_df, right = FALSE, row.names = FALSE)
+    }
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
+
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_external.R failed strict zero-warning check.")
+  }
 }

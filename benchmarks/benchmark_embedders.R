@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
   library(xgboost)
 })
 
-warnings_seen <- character(0)
-
 # -----------------------------------------------------------------------------
 # 1. Safe Loaders & Metrics
 # -----------------------------------------------------------------------------
@@ -127,70 +125,81 @@ run_one_embedder_ds <- function(sp) {
   do.call(rbind, rows)
 }
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
-ds_key <- get_arg("--dataset", NULL)
-cache_dir <- get_arg("--cache-dir", ".")
-do_agg <- "--aggregate" %in% args
-
-withCallingHandlers({
-  if (!is.null(ds_key)) {
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    sp <- ds_specs[[tolower(ds_key)]]
-    if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
-    out <- run_one_embedder_ds(sp)
-    saveRDS(out, file.path(cache_dir, sprintf("a3_%s.rds", tolower(ds_key))))
-  } else if (do_agg) {
-    files <- file.path(cache_dir, sprintf("a3_%s.rds", names(ds_specs)))
-    tab_df <- do.call(rbind, lapply(files, readRDS))
-    cat("\n================ PER-DATASET EMBEDDER RESULTS ================\n")
-    print(tab_df, right = FALSE, row.names = FALSE)
-    cat("\n================ 4-DATASET EMBEDDER SUMMARY ================\n")
-    agg <- do.call(rbind, lapply(embedders, function(e) {
-      d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
-      data.frame(
-        Embedder = e,
-        Median_ARI = round(stats::median(d$ARI), 4L),
-        Mean_ARI = round(mean(d$ARI), 4L),
-        Mean_NMI = round(mean(d$NMI), 4L),
-        Mean_Time_s = round(mean(d$Time_s), 2L),
-        stringsAsFactors = FALSE
-      )
-    }))
-    agg <- agg[order(-agg$Median_ARI, -agg$Mean_ARI), , drop = FALSE]
-    print(agg, right = FALSE, row.names = FALSE)
-  } else {
-    set.seed(42L)
-    iris_m <- as.matrix(iris[, 1:4])
-    e_pm <- pacmap_embed(iris_m, n_components = 3L, n_neighbors = 10L, seed = 42L)
-    e_df <- diffusion_embed(iris_m, n_components = 3L, n_neighbors = 15L)
-    stopifnot(nrow(e_pm) == 150L, ncol(e_pm) == 3L, all(is.finite(e_pm)))
-    stopifnot(nrow(e_df) == 150L, ncol(e_df) == 3L, all(is.finite(e_df)))
-    tab_df <- do.call(rbind, lapply(ds_specs, run_one_embedder_ds))
-    agg <- do.call(rbind, lapply(embedders, function(e) {
-      d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
-      data.frame(
-        Embedder = e,
-        Median_ARI = round(stats::median(d$ARI), 4L),
-        Mean_ARI = round(mean(d$ARI), 4L),
-        Mean_NMI = round(mean(d$NMI), 4L),
-        Mean_Time_s = round(mean(d$Time_s), 2L),
-        stringsAsFactors = FALSE
-      )
-    }))
-    print(agg, right = FALSE, row.names = FALSE)
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
+    }
+    args[idx + 1L]
   }
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+  ds_key <- get_arg("--dataset", NULL)
+  cache_dir <- get_arg("--cache-dir", ".")
+  do_agg <- "--aggregate" %in% args
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_embedders.R failed strict zero-warning check.")
+  withCallingHandlers({
+    if (!is.null(ds_key)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      sp <- ds_specs[[tolower(ds_key)]]
+      if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
+      out <- run_one_embedder_ds(sp)
+      saveRDS(out, file.path(cache_dir, sprintf("a3_%s.rds", tolower(ds_key))))
+    } else if (do_agg) {
+      files <- file.path(cache_dir, sprintf("a3_%s.rds", names(ds_specs)))
+      missing <- files[!file.exists(files)]
+      if (length(missing) > 0L) {
+        stop("Missing cached benchmark file(s): ", paste(missing, collapse = ", "))
+      }
+      tab_df <- do.call(rbind, lapply(files, readRDS))
+      cat("\n================ PER-DATASET EMBEDDER RESULTS ================\n")
+      print(tab_df, right = FALSE, row.names = FALSE)
+      cat("\n================ 4-DATASET EMBEDDER SUMMARY ================\n")
+      agg <- do.call(rbind, lapply(embedders, function(e) {
+        d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
+        data.frame(
+          Embedder = e,
+          Median_ARI = round(stats::median(d$ARI), 4L),
+          Mean_ARI = round(mean(d$ARI), 4L),
+          Mean_NMI = round(mean(d$NMI), 4L),
+          Mean_Time_s = round(mean(d$Time_s), 2L),
+          stringsAsFactors = FALSE
+        )
+      }))
+      agg <- agg[order(-agg$Median_ARI, -agg$Mean_ARI), , drop = FALSE]
+      print(agg, right = FALSE, row.names = FALSE)
+    } else {
+      set.seed(42L)
+      iris_m <- as.matrix(iris[, 1:4])
+      e_pm <- pacmap_embed(iris_m, n_components = 3L, n_neighbors = 10L, seed = 42L)
+      e_df <- diffusion_embed(iris_m, n_components = 3L, n_neighbors = 15L)
+      stopifnot(nrow(e_pm) == 150L, ncol(e_pm) == 3L, all(is.finite(e_pm)))
+      stopifnot(nrow(e_df) == 150L, ncol(e_df) == 3L, all(is.finite(e_df)))
+      tab_df <- do.call(rbind, lapply(ds_specs, run_one_embedder_ds))
+      agg <- do.call(rbind, lapply(embedders, function(e) {
+        d <- tab_df[tab_df$Embedder == e, , drop = FALSE]
+        data.frame(
+          Embedder = e,
+          Median_ARI = round(stats::median(d$ARI), 4L),
+          Mean_ARI = round(mean(d$ARI), 4L),
+          Mean_NMI = round(mean(d$NMI), 4L),
+          Mean_Time_s = round(mean(d$Time_s), 2L),
+          stringsAsFactors = FALSE
+        )
+      }))
+      print(agg, right = FALSE, row.names = FALSE)
+    }
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
+
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_embedders.R failed strict zero-warning check.")
+  }
 }

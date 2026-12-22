@@ -22,8 +22,6 @@ suppressPackageStartupMessages({
   library(claris)
 })
 
-warnings_seen <- character(0)
-
 # -----------------------------------------------------------------------------
 # 1. Evaluation Metrics
 # -----------------------------------------------------------------------------
@@ -370,45 +368,48 @@ run_bio_dataset <- function(name, ds, scale_mode = "robust", cutter = "genie", i
 # 4. Run 3-Modality Biomedical Benchmark Suite
 # -----------------------------------------------------------------------------
 
-withCallingHandlers({
-  cat("Loading TCGA Pan-Cancer RNA-Seq (UCI #401)...\n")
-  ds_tcga <- load_tcga_pancan(n_top_genes = 2000L)
-  r_tcga <- run_bio_dataset("TCGA_PanCancer_RNASeq", ds_tcga, scale_mode = "none", cutter = "genie", iter = 25L, nn = 15L)
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  withCallingHandlers({
+    cat("Loading TCGA Pan-Cancer RNA-Seq (UCI #401)...\n")
+    ds_tcga <- load_tcga_pancan(n_top_genes = 2000L)
+    r_tcga <- run_bio_dataset("TCGA_PanCancer_RNASeq", ds_tcga, scale_mode = "none", cutter = "genie", iter = 25L, nn = 15L)
 
-  cat("\nLoading UCI Mice Cortex Proteomics...\n")
-  ds_mice <- load_mice_proteomics()
-  r_mice <- run_bio_dataset("Mice_Cortex_Proteomics", ds_mice, scale_mode = "robust", cutter = "genie", iter = 25L, nn = 15L)
+    cat("\nLoading UCI Mice Cortex Proteomics...\n")
+    ds_mice <- load_mice_proteomics()
+    r_mice <- run_bio_dataset("Mice_Cortex_Proteomics", ds_mice, scale_mode = "robust", cutter = "genie", iter = 25L, nn = 15L)
 
-  cat("\nLoading UCI Breast Cancer Wisconsin Cytology...\n")
-  ds_wdbc <- load_wdbc_clinical()
-  r_wdbc <- run_bio_dataset("BreastCancer_Cytology", ds_wdbc, scale_mode = "robust", cutter = "genie", iter = 25L, nn = 15L)
+    cat("\nLoading UCI Breast Cancer Wisconsin Cytology...\n")
+    ds_wdbc <- load_wdbc_clinical()
+    r_wdbc <- run_bio_dataset("BreastCancer_Cytology", ds_wdbc, scale_mode = "robust", cutter = "genie", iter = 25L, nn = 15L)
 
-  all_bio <- rbind(r_tcga, r_mice, r_wdbc)
-  m_order <- unique(all_bio$Method)
-  agg <- do.call(rbind, lapply(m_order, function(m) {
-    d <- all_bio[all_bio$Method == m, , drop = FALSE]
-    data.frame(
-      Method = m,
-      Mean_ARI = round(mean(d$ARI), 4L),
-      Mean_NMI = round(mean(d$NMI), 4L),
-      Mean_Acc_pct = round(mean(d$Acc_pct), 2L),
-      Mean_MinF1 = round(mean(d$MinF1), 4L),
-      Mean_Time_s = round(mean(d$Time_s), 2L),
-      stringsAsFactors = FALSE
-    )
-  }))
-  agg <- agg[order(-agg$Mean_ARI, -agg$Mean_Acc_pct), , drop = FALSE]
-  rownames(agg) <- NULL
-  cat("\n================ 3-MODALITY BIOMEDICAL LEADERBOARD ================\n")
-  print(agg, right = FALSE, row.names = FALSE)
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+    all_bio <- rbind(r_tcga, r_mice, r_wdbc)
+    m_order <- unique(all_bio$Method)
+    agg <- do.call(rbind, lapply(m_order, function(m) {
+      d <- all_bio[all_bio$Method == m, , drop = FALSE]
+      data.frame(
+        Method = m,
+        Mean_ARI = round(mean(d$ARI), 4L),
+        Mean_NMI = round(mean(d$NMI), 4L),
+        Mean_Acc_pct = round(mean(d$Acc_pct), 2L),
+        Mean_MinF1 = round(mean(d$MinF1), 4L),
+        Mean_Time_s = round(mean(d$Time_s), 2L),
+        stringsAsFactors = FALSE
+      )
+    }))
+    agg <- agg[order(-agg$Mean_ARI, -agg$Mean_Acc_pct), , drop = FALSE]
+    rownames(agg) <- NULL
+    cat("\n================ 3-MODALITY BIOMEDICAL LEADERBOARD ================\n")
+    print(agg, right = FALSE, row.names = FALSE)
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_biology_suite.R failed strict zero-warning check.")
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_biology_suite.R failed strict zero-warning check.")
+  }
 }

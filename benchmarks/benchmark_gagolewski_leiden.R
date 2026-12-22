@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(lumbermark)
 })
 
-warnings_seen <- character(0)
-
 # -----------------------------------------------------------------------------
 # 1. Evaluation Metrics (Gagolewski noise convention: ignore y_true == 0)
 # -----------------------------------------------------------------------------
@@ -355,51 +353,62 @@ print_leaderboard <- function(sub_df, title, method_order) {
   print(agg, right = FALSE, row.names = FALSE)
 }
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
-ds_key <- get_arg("--dataset", NULL)
-cache_dir <- get_arg("--cache-dir", ".")
-do_agg <- "--aggregate" %in% args
-
-withCallingHandlers({
-  if (!is.null(ds_key)) {
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    sp <- specs[[tolower(ds_key)]]
-    if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
-    ds <- sp$loader()
-    res_df <- run_benchmark_dataset(sp$name, sp$group, sp$scale_flat, ds)
-    saveRDS(res_df, file.path(cache_dir, sprintf("a2_%s.rds", tolower(ds_key))))
-  } else if (do_agg) {
-    ordered_keys <- names(specs)
-    files <- file.path(cache_dir, sprintf("a2_%s.rds", ordered_keys))
-    all_results <- do.call(rbind, lapply(files, readRDS))
-    cat("\n================ PER-DATASET RESULTS ================\n")
-    print(all_results, right = FALSE, row.names = FALSE)
-    m_ord <- unique(all_results$Method)
-    print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)", m_ord)
-    print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)", m_ord)
-    print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)", m_ord)
-  } else {
-    all_results <- do.call(rbind, lapply(specs, function(sp) {
-      ds <- sp$loader()
-      run_benchmark_dataset(sp$name, sp$group, sp$scale_flat, ds)
-    }))
-    m_ord <- unique(all_results$Method)
-    print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)", m_ord)
-    print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)", m_ord)
-    print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)", m_ord)
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
+    }
+    args[idx + 1L]
   }
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+  ds_key <- get_arg("--dataset", NULL)
+  cache_dir <- get_arg("--cache-dir", ".")
+  do_agg <- "--aggregate" %in% args
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_gagolewski_leiden.R failed strict zero-warning check.")
+  withCallingHandlers({
+    if (!is.null(ds_key)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      sp <- specs[[tolower(ds_key)]]
+      if (is.null(sp)) stop("Unknown --dataset: ", ds_key)
+      ds <- sp$loader()
+      res_df <- run_benchmark_dataset(sp$name, sp$group, sp$scale_flat, ds)
+      saveRDS(res_df, file.path(cache_dir, sprintf("a2_%s.rds", tolower(ds_key))))
+    } else if (do_agg) {
+      ordered_keys <- names(specs)
+      files <- file.path(cache_dir, sprintf("a2_%s.rds", ordered_keys))
+      missing <- files[!file.exists(files)]
+      if (length(missing) > 0L) {
+        stop("Missing cached benchmark file(s): ", paste(missing, collapse = ", "))
+      }
+      all_results <- do.call(rbind, lapply(files, readRDS))
+      cat("\n================ PER-DATASET RESULTS ================\n")
+      print(all_results, right = FALSE, row.names = FALSE)
+      m_ord <- unique(all_results$Method)
+      print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)", m_ord)
+      print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)", m_ord)
+      print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)", m_ord)
+    } else {
+      all_results <- do.call(rbind, lapply(specs, function(sp) {
+        ds <- sp$loader()
+        run_benchmark_dataset(sp$name, sp$group, sp$scale_flat, ds)
+      }))
+      m_ord <- unique(all_results$Method)
+      print_leaderboard(all_results, "OVERALL LEADERBOARD (ALL 7 DATASETS)", m_ord)
+      print_leaderboard(all_results[all_results$Group == "Low-D Geometric", ], "SUBSET A: LOW-D GEOMETRIC / DENSITY (4 GAGOLEWSKI SETS)", m_ord)
+      print_leaderboard(all_results[all_results$Group == "High-D/Multi-Scale", ], "SUBSET B: HIGH-D / MULTI-SCALE TABULAR (UCI + NESTED_MICRO)", m_ord)
+    }
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
+
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_gagolewski_leiden.R failed strict zero-warning check.")
+  }
 }

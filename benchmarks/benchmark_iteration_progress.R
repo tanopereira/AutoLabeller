@@ -8,8 +8,6 @@ suppressPackageStartupMessages({
   library(mlbench)
 })
 
-warnings_seen <- character(0)
-
 calc_ari <- function(x, y) {
   tab <- table(x, y)
   n <- sum(tab)
@@ -107,97 +105,110 @@ evaluate_progression <- function(name, df_raw, y_true, spec, k_final, estimate_k
   out_df
 }
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
-ds_key <- get_arg("--dataset", NULL)
-cache_dir <- get_arg("--cache-dir", ".")
-do_agg <- "--aggregate" %in% args
-
-withCallingHandlers({
-  peng_mat <- as.matrix(palmerpenguins::penguins[, c("bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g")])
-  storage.mode(peng_mat) <- "double"
-  for (j in seq_len(ncol(peng_mat))) {
-    b <- !is.finite(peng_mat[, j])
-    if (any(b)) peng_mat[b, j] <- stats::median(peng_mat[!b, j])
-  }
-  peng_df <- as.data.frame(peng_mat)
-  y_peng <- as.character(palmerpenguins::penguins$species)
-
-  data(Shuttle, package = "mlbench")
-  set.seed(2026L)
-  idx_sh <- c(
-    sample(which(Shuttle$Class == "Rad.Flow"), 1100L),
-    sample(which(Shuttle$Class == "High"), 240L),
-    sample(which(Shuttle$Class == "Bypass"), 115L),
-    sample(which(Shuttle$Class == "Fpv.Open"), 45L)
-  )
-  X_sh <- as.matrix(Shuttle[idx_sh, 1:9])
-  storage.mode(X_sh) <- "double"
-  y_sh <- as.character(Shuttle$Class[idx_sh])
-
-  set.seed(2026L)
-  n_a1 <- 270L; n_a2 <- 270L; n_a3 <- 60L; n_b1 <- 280L; n_b2 <- 280L; n_b3 <- 40L
-  N1 <- n_a1 + n_a2 + n_a3 + n_b1 + n_b2 + n_b3
-  true_y1 <- c(rep("A1", n_a1), rep("A2", n_a2), rep("A3_rare", n_a3), rep("B1", n_b1), rep("B2", n_b2), rep("B3_tiny", n_b3))
-  X1 <- matrix(rnorm(N1 * 12L, sd = 3.0), nrow = N1, ncol = 12L)
-  colnames(X1) <- c("Macro1", "Macro2", paste0("MicroA", 1:3), paste0("MicroB", 1:3), paste0("Noise", 1:4))
-  idx_A <- 1:(n_a1 + n_a2 + n_a3); idx_B <- (length(idx_A) + 1L):N1
-  X1[idx_A, 1:2] <- cbind(rnorm(length(idx_A), 80, 10), rnorm(length(idx_A), 80, 10))
-  X1[idx_B, 1:2] <- cbind(rnorm(length(idx_B), -80, 10), rnorm(length(idx_B), -80, 10))
-  X1[, 3:8] <- rnorm(N1 * 6L, sd = 0.45)
-  X1[1:n_a1, 3:5] <- cbind(rnorm(n_a1, 2.2, 0.45), rnorm(n_a1, 0, 0.45), rnorm(n_a1, 0, 0.45))
-  X1[(n_a1 + 1L):(n_a1 + n_a2), 3:5] <- cbind(rnorm(n_a2, -2.2, 0.45), rnorm(n_a2, 1.5, 0.45), rnorm(n_a2, 0, 0.45))
-  X1[(n_a1 + n_a2 + 1L):length(idx_A), 3:5] <- cbind(rnorm(n_a3, 0, 0.35), rnorm(n_a3, -2.4, 0.35), rnorm(n_a3, 2.4, 0.35))
-  t1 <- runif(n_b1, 0, pi); t2 <- runif(n_b2, 0, pi)
-  X1[(length(idx_A) + 1L):(length(idx_A) + n_b1), 6:8] <- cbind(2.5 * cos(t1) + rnorm(n_b1, 0, 0.25), 2.5 * sin(t1) + rnorm(n_b1, 0, 0.25), rnorm(n_b1, 0, 0.35))
-  X1[(length(idx_A) + n_b1 + 1L):(length(idx_A) + n_b1 + n_b2), 6:8] <- cbind(2.5 - 2.5 * cos(t2) + rnorm(n_b2, 0, 0.25), 0.8 - 2.5 * sin(t2) + rnorm(n_b2, 0, 0.25), rnorm(n_b2, 0, 0.35))
-  X1[(length(idx_A) + n_b1 + n_b2 + 1L):N1, 6:8] <- cbind(rnorm(n_b3, 0, 0.3), rnorm(n_b3, 0, 0.3), rnorm(n_b3, 3.2, 0.35))
-
-  specs_prog <- list(
-    penguins = function() {
-      sp <- embedder_spec_v2(k = 3L, embedder = "umap", cutter = "genie", randomize = TRUE, local_scale = "robust", n_neighbors = 15L, col_subsample = 1.0, mst_M = 2L)
-      evaluate_progression("PalmerPenguins", peng_df, y_peng, sp, k_final = 3L, estimate_k = FALSE, n_neighbors = 15L, minority_labels = "Chinstrap")
-    },
-    shuttle = function() {
-      sp <- embedder_spec_v2(k = 4L, embedder = "umap", cutter = "genie", randomize = TRUE, local_scale = "robust", n_neighbors = 18L, col_subsample = 1.0, mst_M = 2L)
-      evaluate_progression("NASA_Shuttle", X_sh, y_sh, sp, k_final = 4L, estimate_k = FALSE, n_neighbors = 18L, minority_labels = "Fpv.Open")
-    },
-    nested = function() {
-      sp <- embedder_spec_v2(k = 9L, embedder = "hybrid", cutter = "genie", estimate_k = TRUE, randomize = TRUE, local_scale = "robust_bimodal", n_neighbors = 20L, col_subsample = 0.85, mst_M = 2L)
-      evaluate_progression("Nested_Micro_AutoK", X1, true_y1, sp, k_final = 9L, estimate_k = TRUE, n_neighbors = 20L, minority_labels = c("A3_rare", "B3_tiny"))
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
     }
-  )
-
-  if (!is.null(ds_key)) {
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    fn <- specs_prog[[tolower(ds_key)]]
-    if (is.null(fn)) stop("Unknown --dataset: ", ds_key)
-    out <- fn()
-    saveRDS(out, file.path(cache_dir, sprintf("prog_%s.rds", tolower(ds_key))))
-  } else if (do_agg) {
-    files <- file.path(cache_dir, sprintf("prog_%s.rds", names(specs_prog)))
-    all_prog <- do.call(rbind, lapply(files, readRDS))
-    cat("\n================ SUMMARY ACROSS ITERATIONS (MEAN ARI / STABILITY) ================\n")
-    sum_prog <- stats::aggregate(cbind(Never_Sampled_Pct, ARI, NMI, Minority_F1, Stability_vs_50) ~ Iter, data = all_prog, FUN = function(x) round(mean(x), 4L))
-    print(sum_prog, row.names = FALSE)
-    cat("\n================ PER-DATASET AT ITER=20 & ITER=30 ================\n")
-    print(all_prog[all_prog$Iter %in% c(12L, 20L, 30L, 50L), ], row.names = FALSE)
-  } else {
-    all_prog <- do.call(rbind, lapply(specs_prog, function(fn) fn()))
-    sum_prog <- stats::aggregate(cbind(Never_Sampled_Pct, ARI, NMI, Minority_F1, Stability_vs_50) ~ Iter, data = all_prog, FUN = function(x) round(mean(x), 4L))
-    print(sum_prog, row.names = FALSE)
+    args[idx + 1L]
   }
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+  ds_key <- get_arg("--dataset", NULL)
+  cache_dir <- get_arg("--cache-dir", ".")
+  do_agg <- "--aggregate" %in% args
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_iteration_progress.R failed strict zero-warning check.")
+  withCallingHandlers({
+    peng_mat <- as.matrix(palmerpenguins::penguins[, c("bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g")])
+    storage.mode(peng_mat) <- "double"
+    for (j in seq_len(ncol(peng_mat))) {
+      b <- !is.finite(peng_mat[, j])
+      if (any(b)) peng_mat[b, j] <- stats::median(peng_mat[!b, j])
+    }
+    peng_df <- as.data.frame(peng_mat)
+    y_peng <- as.character(palmerpenguins::penguins$species)
+
+    sh_env <- new.env(parent = emptyenv())
+    utils::data("Shuttle", package = "mlbench", envir = sh_env)
+    shuttle_df <- sh_env$Shuttle
+    set.seed(2026L)
+    idx_sh <- c(
+      sample(which(shuttle_df$Class == "Rad.Flow"), 1100L),
+      sample(which(shuttle_df$Class == "High"), 240L),
+      sample(which(shuttle_df$Class == "Bypass"), 115L),
+      sample(which(shuttle_df$Class == "Fpv.Open"), 45L)
+    )
+    X_sh <- as.matrix(shuttle_df[idx_sh, 1:9])
+    storage.mode(X_sh) <- "double"
+    y_sh <- as.character(shuttle_df$Class[idx_sh])
+
+    set.seed(2026L)
+    n_a1 <- 270L; n_a2 <- 270L; n_a3 <- 60L; n_b1 <- 280L; n_b2 <- 280L; n_b3 <- 40L
+    N1 <- n_a1 + n_a2 + n_a3 + n_b1 + n_b2 + n_b3
+    true_y1 <- c(rep("A1", n_a1), rep("A2", n_a2), rep("A3_rare", n_a3), rep("B1", n_b1), rep("B2", n_b2), rep("B3_tiny", n_b3))
+    X1 <- matrix(rnorm(N1 * 12L, sd = 3.0), nrow = N1, ncol = 12L)
+    colnames(X1) <- c("Macro1", "Macro2", paste0("MicroA", 1:3), paste0("MicroB", 1:3), paste0("Noise", 1:4))
+    idx_A <- 1:(n_a1 + n_a2 + n_a3); idx_B <- (length(idx_A) + 1L):N1
+    X1[idx_A, 1:2] <- cbind(rnorm(length(idx_A), 80, 10), rnorm(length(idx_A), 80, 10))
+    X1[idx_B, 1:2] <- cbind(rnorm(length(idx_B), -80, 10), rnorm(length(idx_B), -80, 10))
+    X1[, 3:8] <- rnorm(N1 * 6L, sd = 0.45)
+    X1[1:n_a1, 3:5] <- cbind(rnorm(n_a1, 2.2, 0.45), rnorm(n_a1, 0, 0.45), rnorm(n_a1, 0, 0.45))
+    X1[(n_a1 + 1L):(n_a1 + n_a2), 3:5] <- cbind(rnorm(n_a2, -2.2, 0.45), rnorm(n_a2, 1.5, 0.45), rnorm(n_a2, 0, 0.45))
+    X1[(n_a1 + n_a2 + 1L):length(idx_A), 3:5] <- cbind(rnorm(n_a3, 0, 0.35), rnorm(n_a3, -2.4, 0.35), rnorm(n_a3, 2.4, 0.35))
+    t1 <- runif(n_b1, 0, pi); t2 <- runif(n_b2, 0, pi)
+    X1[(length(idx_A) + 1L):(length(idx_A) + n_b1), 6:8] <- cbind(2.5 * cos(t1) + rnorm(n_b1, 0, 0.25), 2.5 * sin(t1) + rnorm(n_b1, 0, 0.25), rnorm(n_b1, 0, 0.35))
+    X1[(length(idx_A) + n_b1 + 1L):(length(idx_A) + n_b1 + n_b2), 6:8] <- cbind(2.5 - 2.5 * cos(t2) + rnorm(n_b2, 0, 0.25), 0.8 - 2.5 * sin(t2) + rnorm(n_b2, 0, 0.25), rnorm(n_b2, 0, 0.35))
+    X1[(length(idx_A) + n_b1 + n_b2 + 1L):N1, 6:8] <- cbind(rnorm(n_b3, 0, 0.3), rnorm(n_b3, 0, 0.3), rnorm(n_b3, 3.2, 0.35))
+
+    specs_prog <- list(
+      penguins = function() {
+        sp <- embedder_spec_v2(k = 3L, embedder = "umap", cutter = "genie", randomize = TRUE, local_scale = "robust", n_neighbors = 15L, col_subsample = 1.0, mst_M = 2L)
+        evaluate_progression("PalmerPenguins", peng_df, y_peng, sp, k_final = 3L, estimate_k = FALSE, n_neighbors = 15L, minority_labels = "Chinstrap")
+      },
+      shuttle = function() {
+        sp <- embedder_spec_v2(k = 4L, embedder = "umap", cutter = "genie", randomize = TRUE, local_scale = "robust", n_neighbors = 18L, col_subsample = 1.0, mst_M = 2L)
+        evaluate_progression("NASA_Shuttle", X_sh, y_sh, sp, k_final = 4L, estimate_k = FALSE, n_neighbors = 18L, minority_labels = "Fpv.Open")
+      },
+      nested = function() {
+        sp <- embedder_spec_v2(k = 9L, embedder = "hybrid", cutter = "genie", estimate_k = TRUE, randomize = TRUE, local_scale = "robust_bimodal", n_neighbors = 20L, col_subsample = 0.85, mst_M = 2L)
+        evaluate_progression("Nested_Micro_AutoK", X1, true_y1, sp, k_final = 9L, estimate_k = TRUE, n_neighbors = 20L, minority_labels = c("A3_rare", "B3_tiny"))
+      }
+    )
+
+    if (!is.null(ds_key)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      fn <- specs_prog[[tolower(ds_key)]]
+      if (is.null(fn)) stop("Unknown --dataset: ", ds_key)
+      out <- fn()
+      saveRDS(out, file.path(cache_dir, sprintf("prog_%s.rds", tolower(ds_key))))
+    } else if (do_agg) {
+      files <- file.path(cache_dir, sprintf("prog_%s.rds", names(specs_prog)))
+      missing <- files[!file.exists(files)]
+      if (length(missing) > 0L) {
+        stop("Missing cached benchmark file(s): ", paste(missing, collapse = ", "))
+      }
+      all_prog <- do.call(rbind, lapply(files, readRDS))
+      cat("\n================ SUMMARY ACROSS ITERATIONS (MEAN ARI / STABILITY) ================\n")
+      sum_prog <- stats::aggregate(cbind(Never_Sampled_Pct, ARI, NMI, Minority_F1, Stability_vs_50) ~ Iter, data = all_prog, FUN = function(x) round(mean(x), 4L))
+      print(sum_prog, row.names = FALSE)
+      cat("\n================ PER-DATASET AT ITER=20 & ITER=30 ================\n")
+      print(all_prog[all_prog$Iter %in% c(12L, 20L, 30L, 50L), ], row.names = FALSE)
+    } else {
+      all_prog <- do.call(rbind, lapply(specs_prog, function(fn) fn()))
+      sum_prog <- stats::aggregate(cbind(Never_Sampled_Pct, ARI, NMI, Minority_F1, Stability_vs_50) ~ Iter, data = all_prog, FUN = function(x) round(mean(x), 4L))
+      print(sum_prog, row.names = FALSE)
+    }
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
+
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_iteration_progress.R failed strict zero-warning check.")
+  }
 }

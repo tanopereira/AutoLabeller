@@ -35,7 +35,7 @@ suppressPackageStartupMessages({
 if (is.na(.expanded_path)) {
   stop("Cannot locate 'benchmark_medical_expanded.R' relative to script or working directory.")
 }
-source(.expanded_path)
+source(.expanded_path, local = TRUE)
 
 run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
   X <- ds$X
@@ -172,51 +172,57 @@ summarize_autok_results <- function(all_df) {
   invisible(agg)
 }
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
-cache_dir <- get_arg("--cache-dir", ".")
-ds_key <- get_arg("--dataset", NULL)
-do_agg <- "--aggregate" %in% args
-
-dataset_loaders <- list(
-  tcga = function() load_tcga_pancan(n_top_genes = 2000L),
-  mice = function() load_mice_proteomics(),
-  wdbc = function() load_wdbc_clinical(),
-  dermatology = function() load_dermatology(),
-  ctg = function() load_ctg_obstetric()
-)
-
-warnings_seen <- character(0)
-withCallingHandlers({
-  if (!is.null(ds_key)) {
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    loader <- dataset_loaders[[tolower(ds_key)]]
-    if (is.null(loader)) {
-      stop("Unknown --dataset: ", ds_key, " (use tcga, mice, wdbc, dermatology, ctg)")
+if (sys.nframe() == 0L) {
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (is.na(idx)) return(default)
+    if (idx >= length(args) || startsWith(args[idx + 1L], "--")) {
+      stop("Missing value for argument: ", flag)
     }
-    ds <- loader()
-    df <- run_autok_dataset(ds, k_max = 12L, iter = 20L, nn = 15L)
-    saveRDS(df, file.path(cache_dir, sprintf("autok_%s.rds", tolower(ds_key))))
+    args[idx + 1L]
   }
-  if (do_agg) {
-    files <- sort(list.files(cache_dir, pattern = "^autok_.*\\.rds$", full.names = TRUE))
-    if (length(files) == 0L) stop("No cached autok_*.rds files found in ", cache_dir)
-    all_df <- do.call(rbind, lapply(files, readRDS))
-    summarize_autok_results(all_df)
-  }
-  if (is.null(ds_key) && !do_agg) {
-    all_df <- do.call(rbind, lapply(dataset_loaders, function(loader) {
-      run_autok_dataset(loader(), k_max = 12L, iter = 20L, nn = 15L)
-    }))
-    summarize_autok_results(all_df)
-  }
-}, warning = function(w) {
-  warnings_seen <<- c(warnings_seen, conditionMessage(w))
-  cat("WARNING CAPTURED:", conditionMessage(w), "\n")
-  invokeRestart("muffleWarning")
-})
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) stop("Failed zero-warning check.")
+  cache_dir <- get_arg("--cache-dir", ".")
+  ds_key <- get_arg("--dataset", NULL)
+  do_agg <- "--aggregate" %in% args
+
+  dataset_loaders <- list(
+    tcga = function() load_tcga_pancan(n_top_genes = 2000L),
+    mice = function() load_mice_proteomics(),
+    wdbc = function() load_wdbc_clinical(),
+    dermatology = function() load_dermatology(),
+    ctg = function() load_ctg_obstetric()
+  )
+
+  warnings_seen <- character(0)
+  withCallingHandlers({
+    if (!is.null(ds_key)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      loader <- dataset_loaders[[tolower(ds_key)]]
+      if (is.null(loader)) {
+        stop("Unknown --dataset: ", ds_key, " (use tcga, mice, wdbc, dermatology, ctg)")
+      }
+      ds <- loader()
+      df <- run_autok_dataset(ds, k_max = 12L, iter = 20L, nn = 15L)
+      saveRDS(df, file.path(cache_dir, sprintf("autok_%s.rds", tolower(ds_key))))
+    }
+    if (do_agg) {
+      files <- sort(list.files(cache_dir, pattern = "^autok_.*\\.rds$", full.names = TRUE))
+      if (length(files) == 0L) stop("No cached autok_*.rds files found in ", cache_dir)
+      all_df <- do.call(rbind, lapply(files, readRDS))
+      summarize_autok_results(all_df)
+    }
+    if (is.null(ds_key) && !do_agg) {
+      all_df <- do.call(rbind, lapply(dataset_loaders, function(loader) {
+        run_autok_dataset(loader(), k_max = 12L, iter = 20L, nn = 15L)
+      }))
+      summarize_autok_results(all_df)
+    }
+  }, warning = function(w) {
+    warnings_seen <<- c(warnings_seen, conditionMessage(w))
+    cat("WARNING CAPTURED:", conditionMessage(w), "\n")
+    invokeRestart("muffleWarning")
+  })
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) stop("Failed zero-warning check.")
+}
