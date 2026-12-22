@@ -19,7 +19,7 @@ embedder_spec_v2(
   randomize = TRUE,
   recurse = FALSE,
   estimate_k = FALSE,
-  min_cluster_frac = 0.05,
+  min_cluster_frac = "auto",
   local_scale = "robust_bimodal",
   col_subsample = 0.85,
   mst_M = 2L,
@@ -61,7 +61,10 @@ sparse scRNA-seq to preserve \verb{< 1\%} rare subpopulations).}
 
 \item{estimate_k}{Logical; estimate K automatically}
 
-\item{min_cluster_frac}{Minimum cluster fraction of N allowed during SWS Auto-K selection (default 0.05)}
+\item{min_cluster_frac}{Minimum cluster fraction of N allowed during SWS
+Auto-K selection: \code{"auto"} (default: \code{max(0.01, min(0.05, 30 / N))}, i.e.,
+\verb{5\%} for \code{N <= 600} tapering smoothly to \verb{1\%} for \code{N >= 3000}), or a
+numeric value in \verb{[0, 0.5)}.}
 
 \item{local_scale}{Local scaling mode (default \code{"robust_bimodal"})}
 

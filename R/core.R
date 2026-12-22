@@ -28,7 +28,31 @@ NULL
 
 DEFAULT_SUBSAMPLE_FRAC <- 0.68
 DEFAULT_MIN_CLUSTER_FRAC <- 0.05
+MIN_AUTO_CLUSTER_FRAC <- 0.01
+AUTO_CLUSTER_TARGET_N <- 30.0
 MISSING_ENCODING_WEIGHT <- 0.5
+
+validate_min_cluster_frac_arg <- function(min_cluster_frac) {
+  if (is.null(min_cluster_frac) ||
+      (is.character(min_cluster_frac) && length(min_cluster_frac) == 1L &&
+       identical(tolower(min_cluster_frac), "auto"))) {
+    return("auto")
+  }
+  if (!is.numeric(min_cluster_frac) || length(min_cluster_frac) != 1L ||
+      !is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
+    stop("'min_cluster_frac' must be \"auto\", NULL, or a finite number in [0, 0.5).")
+  }
+  as.numeric(min_cluster_frac)
+}
+
+resolve_min_cluster_frac <- function(min_cluster_frac, n) {
+  v <- validate_min_cluster_frac_arg(min_cluster_frac)
+  if (identical(v, "auto")) {
+    n_eff <- max(1.0, as.numeric(n))
+    return(max(MIN_AUTO_CLUSTER_FRAC, min(DEFAULT_MIN_CLUSTER_FRAC, AUTO_CLUSTER_TARGET_N / n_eff)))
+  }
+  v
+}
 PER_ITER_UMAP_EPOCHS <- 1000L
 CONSENSUS_UMAP_EPOCHS <- 500L
 CONSENSUS_SPREAD <- 0.3
@@ -805,7 +829,10 @@ cut_mst_lumbermark <- function(tree_or_emb, n, k, min_cluster_size = 3L, min_clu
 #' @param mst_M Mutual-reachability order M for deadwood::mst (NULL = adaptive)
 #' @param min_gap_ratio Minimum cross-boundary gap ratio to accept recursive split
 #' @param min_cluster_size Minimum allowed child cluster size
-#' @param min_cluster_frac Minimum cluster fraction of N allowed during Auto-K selection (default 0.05)
+#' @param min_cluster_frac Minimum cluster fraction of N allowed during Auto-K
+#'   selection: `"auto"` (default: `max(0.01, min(0.05, 30 / N))`, i.e., `5%`
+#'   for `N <= 600` tapering smoothly to `1%` for `N >= 3000`), or a numeric
+#'   value in `[0, 0.5)`.
 #' @param verbose Logical; print progress details
 #' @return Object of class `c("clustering_spec_v2", "v2_spec")`
 #' @export
@@ -825,12 +852,10 @@ clustering_spec_v2 <- function(
   mst_M = NULL,
   min_gap_ratio = 1.8,
   min_cluster_size = 3L,
-  min_cluster_frac = DEFAULT_MIN_CLUSTER_FRAC,
+  min_cluster_frac = "auto",
   verbose = FALSE
 ) {
-  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
-    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
-  }
+  mcf_arg <- validate_min_cluster_frac_arg(min_cluster_frac)
   resolved_max_splits <- if (is.null(max_splits)) {
     max(2L, as.integer(k) + 2L)
   } else {
@@ -854,7 +879,7 @@ clustering_spec_v2 <- function(
       mst_M = mst_M,
       min_gap_ratio = min_gap_ratio,
       min_cluster_size = as.integer(min_cluster_size),
-      min_cluster_frac = as.numeric(min_cluster_frac),
+      min_cluster_frac = mcf_arg,
       verbose = verbose
     ),
     class = c("clustering_spec_v2", "v2_spec")
@@ -877,7 +902,10 @@ clustering_spec_v2 <- function(
 #' @param col_subsample Column subsampling fraction per iteration (default 0.85)
 #' @param mst_M Mutual-reachability order M for deadwood::mst (NULL = adaptive)
 #' @param min_gap_ratio Minimum cross-boundary gap ratio to accept recursive split
-#' @param min_cluster_frac Minimum cluster fraction of N allowed during Auto-K selection (default 0.05)
+#' @param min_cluster_frac Minimum cluster fraction of N allowed during Auto-K
+#'   selection: `"auto"` (default: `max(0.01, min(0.05, 30 / N))`, i.e., `5%`
+#'   for `N <= 600` tapering smoothly to `1%` for `N >= 3000`), or a numeric
+#'   value in `[0, 0.5)`.
 #' @param verbose Logical; print progress details
 #' @return Object of class `c("lumbermark_spec_v2", "v2_spec")`
 #' @export
@@ -897,15 +925,13 @@ lumbermark_spec_v2 <- function(
   col_subsample = 0.85,
   mst_M = NULL,
   min_gap_ratio = 1.8,
-  min_cluster_frac = DEFAULT_MIN_CLUSTER_FRAC,
+  min_cluster_frac = "auto",
   verbose = FALSE
 ) {
   if (min_cluster_factor <= 0) {
     stop("lumbermark_spec_v2 requires min_cluster_factor > 0")
   }
-  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
-    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
-  }
+  mcf_arg <- validate_min_cluster_frac_arg(min_cluster_frac)
   resolved_max_splits <- if (is.null(max_splits)) {
     max(2L, as.integer(k) + 2L)
   } else {
@@ -929,7 +955,7 @@ lumbermark_spec_v2 <- function(
       col_subsample = col_subsample,
       mst_M = mst_M,
       min_gap_ratio = min_gap_ratio,
-      min_cluster_frac = as.numeric(min_cluster_frac),
+      min_cluster_frac = mcf_arg,
       verbose = verbose
     ),
     class = c("lumbermark_spec_v2", "v2_spec")
@@ -1019,7 +1045,7 @@ cluster_embedding.clustering_spec_v2 <- function(
   clus[is.na(clus)] <- 0L
 
   if (isTRUE(estimate_k) && k_curr > 1L) {
-    eff_frac <- if (!is.null(spec$min_cluster_frac)) as.numeric(spec$min_cluster_frac) else DEFAULT_MIN_CLUSTER_FRAC
+    eff_frac <- resolve_min_cluster_frac(spec$min_cluster_frac, n)
     min_cnt <- max(spec$min_cluster_size, eff_frac * n)
     while (k_curr > 1L && min_cluster_count_v2(clus) <= min_cnt) {
       k_curr <- k_curr - 1L
@@ -1763,16 +1789,14 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
     return(list(clusters = cl_fb, k_selected = length(unique(cl_fb)), k_selection = NULL))
   }
 
-  eff_frac <- if (!is.null(min_cluster_frac)) {
-    as.numeric(min_cluster_frac)
+  raw_frac <- if (!is.null(min_cluster_frac)) {
+    min_cluster_frac
   } else if (!is.null(spec$min_cluster_frac)) {
-    as.numeric(spec$min_cluster_frac)
+    spec$min_cluster_frac
   } else {
-    DEFAULT_MIN_CLUSTER_FRAC
+    "auto"
   }
-  if (!is.finite(eff_frac) || eff_frac < 0.0 || eff_frac >= 0.5) {
-    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
-  }
+  eff_frac <- resolve_min_cluster_frac(raw_frac, n)
 
   min_sz_spec <- if (!is.null(spec$min_cluster_size)) as.integer(spec$min_cluster_size) else 5L
   min_cnt <- max(min_sz_spec, as.integer(floor(eff_frac * n)))
@@ -1871,7 +1895,10 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
 #' @param method Consensus graph method: `"sparse_knn"` (default), `"mca_umap"`, or `"onehot"`
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
 #' @param overcluster_factor Initial over-clustering multiplier prior to OOF merging (default 1.35)
-#' @param min_cluster_frac Optional minimum cluster fraction of N allowed during SWS Auto-K selection (overrides `ensemble$spec$min_cluster_frac`; default `0.05`)
+#' @param min_cluster_frac Optional minimum cluster fraction of N allowed during
+#'   SWS Auto-K selection: `NULL` inherits `ensemble$spec$min_cluster_frac`
+#'   (default `"auto"`, i.e. `max(0.01, min(0.05, 30 / N))`), or pass `"auto"`
+#'   or a numeric value in `[0, 0.5)`.
 #' @param merge_threshold Optional symmetric OOF confusion merge threshold in `(0, 1)`.
 #'   Default `NULL` uses `0.12` when `estimate_k = TRUE` and disables forced pruning
 #'   below `k_final` when `estimate_k = FALSE` (passing a numeric value opts into OOF

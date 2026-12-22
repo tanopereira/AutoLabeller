@@ -303,6 +303,21 @@ test_that("min_cluster_frac controls SWS Auto-K rare-population resolution", {
   expect_equal(fit_api$params$merge_threshold, 0.15)
   expect_true(is.data.frame(fit_api$consensus$k_selection))
   expect_error(claris(X_api, k = 4L, min_cluster_frac = 0.6), "min_cluster_frac")
+  expect_error(claris(X_api, k = 4L, min_cluster_frac = "bogus"), "min_cluster_frac")
+
+  # 3. Sample-size-aware "auto" / NULL scaling: 5% for N <= 600 tapering to 1% for N >= 3000
+  expect_equal(claris:::resolve_min_cluster_frac("auto", 200L), 0.05)
+  expect_equal(claris:::resolve_min_cluster_frac(NULL, 600L), 0.05)
+  expect_equal(claris:::resolve_min_cluster_frac("auto", 1000L), 0.03)
+  expect_equal(claris:::resolve_min_cluster_frac("auto", 3000L), 0.01)
+  expect_equal(claris:::resolve_min_cluster_frac("auto", 50000L), 0.01)
+  expect_equal(claris:::resolve_min_cluster_frac(0.005, 50000L), 0.005)
+  fit_auto <- claris(
+    X_api, k = 4L, embedder = "pacmap", iter = 4L, estimate_k = TRUE,
+    oof_refine = FALSE, compute_stability = FALSE, compute_rules = FALSE,
+    compute_shap = FALSE, build_index = FALSE, seed = 42L
+  )
+  expect_equal(fit_auto$params$min_cluster_frac, 0.05)
 })
 
 test_that("claris() defaults to Flat (recurse = FALSE), supports recurse = TRUE, and preserves .Random.seed", {
@@ -574,4 +589,47 @@ test_that("claris_sce() works end-to-end when SingleCellExperiment is installed"
   expect_false(anyNA(cd$claris_cluster))
   expect_true("CLARIS" %in% SingleCellExperiment::reducedDimNames(sce_out))
   expect_s3_class(S4Vectors::metadata(sce_out)$claris$fit, "claris_fit")
+})
+
+test_that("leiden_resolution is validated and respected during randomized Stage-1 Leiden cutting", {
+  skip_if_not_installed("igraph")
+  set.seed(808)
+  X <- rbind(
+    matrix(rnorm(50 * 4, 0, 0.4), 50, 4),
+    matrix(rnorm(50 * 4, 5, 0.4), 50, 4),
+    matrix(rnorm(50 * 4, -5, 0.4), 50, 4)
+  )
+  colnames(X) <- paste0("F", 1:4)
+
+  expect_error(claris(X, k = 3L, cutter = "leiden", leiden_resolution = 0), "leiden_resolution")
+  expect_error(claris(X, k = 3L, cutter = "leiden", leiden_resolution = -1), "leiden_resolution")
+  expect_error(embedder_spec_v2(k = 3L, cutter = "leiden", leiden_resolution = NA_real_), "leiden_resolution")
+
+  fit_lo <- claris(
+    X, k = 3L, embedder = "pacmap", cutter = "leiden", leiden_resolution = 0.25,
+    iter = 6L, oof_refine = FALSE, compute_stability = FALSE,
+    compute_rules = FALSE, compute_shap = FALSE, build_index = FALSE, seed = 42L
+  )
+  fit_hi <- claris(
+    X, k = 3L, embedder = "pacmap", cutter = "leiden", leiden_resolution = 3.0,
+    iter = 6L, oof_refine = FALSE, compute_stability = FALSE,
+    compute_rules = FALSE, compute_shap = FALSE, build_index = FALSE, seed = 42L
+  )
+
+  expect_identical(fit_lo$params$leiden_resolution, 0.25)
+  expect_identical(fit_lo$ensemble$spec$leiden_resolution, 0.25)
+  expect_identical(fit_hi$params$leiden_resolution, 3.0)
+
+  # Higher leiden_resolution must produce strictly more Stage-1 clusters across replicates
+  ct_lo <- fit_lo$consensus$cluster_table
+  ct_hi <- fit_hi$consensus$cluster_table
+  mean_k_lo <- mean(vapply(seq_len(ncol(ct_lo)), function(j) {
+    v <- ct_lo[, j]
+    length(unique(v[!is.na(v) & v > 0L]))
+  }, integer(1L)))
+  mean_k_hi <- mean(vapply(seq_len(ncol(ct_hi)), function(j) {
+    v <- ct_hi[, j]
+    length(unique(v[!is.na(v) & v > 0L]))
+  }, integer(1L)))
+  expect_gt(mean_k_hi, mean_k_lo)
 })

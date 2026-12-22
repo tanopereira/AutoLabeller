@@ -35,7 +35,10 @@
 
 \item{overcluster_factor}{Initial over-clustering multiplier prior to OOF merging (default 1.35)}
 
-\item{min_cluster_frac}{Optional minimum cluster fraction of N allowed during SWS Auto-K selection (overrides \code{ensemble$spec$min_cluster_frac}; default \code{0.05})}
+\item{min_cluster_frac}{Optional minimum cluster fraction of N allowed during
+SWS Auto-K selection: \code{NULL} inherits \code{ensemble$spec$min_cluster_frac}
+(default \code{"auto"}, i.e. \code{max(0.01, min(0.05, 30 / N))}), or pass \code{"auto"}
+or a numeric value in \verb{[0, 0.5)}.}
 
 \item{merge_threshold}{Optional symmetric OOF confusion merge threshold in \verb{(0, 1)}.
 Default \code{NULL} uses \code{0.12} when \code{estimate_k = TRUE} and disables forced pruning

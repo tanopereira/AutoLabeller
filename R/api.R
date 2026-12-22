@@ -33,15 +33,22 @@
 #' @param recurse Logical; enable frontier-queue recursive UMAP zooming
 #'   (`CLARIS-Zoom`) instead of single-pass flat manifold consensus
 #'   (`CLARIS-Flat`, default `FALSE`).
-#' @param min_cluster_frac Minimum valid cluster size as a fraction of `N` in
-#'   `[0, 0.5)` during `SWS` Auto-K selection (default `0.05`, i.e. `5%` for
-#'   macro-populations; lower to e.g. `0.005`–`0.02` when searching for rare
-#'   `< 1%–3%` single-cell or anomaly subpopulations).
+#' @param min_cluster_frac Minimum valid cluster size as a fraction of `N` during
+#'   `SWS` Auto-K selection: `"auto"` (default, or `NULL`) uses the sample-size-aware
+#'   floor `max(0.01, min(0.05, 30 / N))` (`5%` on small cohorts `N <= 600`,
+#'   tapering smoothly to `1%` on large cohorts `N >= 3000` so rare pockets are
+#'   discovered automatically without peeling noise splinters on small tables);
+#'   or supply an explicit numeric fraction in `[0, 0.5)` (e.g., `0.005` or `0.05`).
 #' @param merge_threshold Optional symmetric out-of-fold (`OOF`) confusion
 #'   threshold `tau` in `(0, 1)` for `oof_refine` merging. Default `NULL` uses
 #'   `0.12` when `estimate_k = TRUE` and disables forced merging below `k` when
 #'   `estimate_k = FALSE` (supplying a numeric value, e.g. `0.22`, opts into
 #'   OOF pruning below `k` under fixed-K).
+#' @param leiden_resolution Positive base modularity resolution for Stage-1
+#'   `cutter = "leiden"` (default `1.0`). Stochastic replicates sample
+#'   uniformly in `[0.5 * leiden_resolution, 1.5 * leiden_resolution]`; increase
+#'   (e.g. `1.5`) to resolve finer rare subpopulations in large single-cell
+#'   cohorts.
 #' @param local_scale Local scaling mode inside embeddings: `"robust_bimodal"`
 #'   (default), `"z_soft"`, `"z_soft_bimodal"`, `"robust"`, or `"none"`.
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
@@ -85,8 +92,9 @@ claris <- function(
   n_neighbors = 15L,
   estimate_k = FALSE,
   recurse = FALSE,
-  min_cluster_frac = 0.05,
+  min_cluster_frac = "auto",
   merge_threshold = NULL,
+  leiden_resolution = 1.0,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
   oof_refine = TRUE,
   compute_stability = TRUE,
@@ -102,13 +110,15 @@ claris <- function(
   cutter <- match.arg(cutter)
   consensus_cutter <- match.arg(consensus_cutter)
   local_scale <- match.arg(local_scale)
-  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
-    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
-  }
+  eff_min_frac <- resolve_min_cluster_frac(min_cluster_frac, nrow(X))
   if (!is.null(merge_threshold) &&
       (!is.numeric(merge_threshold) || length(merge_threshold) != 1L ||
        !is.finite(merge_threshold) || merge_threshold <= 0.0 || merge_threshold >= 1.0)) {
     stop("'merge_threshold' must be NULL or a finite number in (0, 1).")
+  }
+  if (!is.numeric(leiden_resolution) || length(leiden_resolution) != 1L ||
+      !is.finite(leiden_resolution) || leiden_resolution <= 0.0) {
+    stop("'leiden_resolution' must be a finite positive number.")
   }
   if (!is.null(seed)) {
     had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -123,7 +133,7 @@ claris <- function(
     set.seed(as.integer(seed))
   }
 
-  lumb_factor <- min(0.015, max(1e-4, as.numeric(min_cluster_frac)))
+  lumb_factor <- min(0.015, max(1e-4, eff_min_frac))
   spec <- if (embedder == "umap" && cutter %in% c("genie", "lumbermark") && consensus_cutter == "auto") {
     if (cutter == "lumbermark") {
       lumbermark_spec_v2(
@@ -132,7 +142,7 @@ claris <- function(
         n_neighbors = as.integer(n_neighbors),
         recurse = isTRUE(recurse),
         estimate_k = isTRUE(estimate_k),
-        min_cluster_frac = as.numeric(min_cluster_frac),
+        min_cluster_frac = eff_min_frac,
         local_scale = local_scale,
         verbose = isTRUE(verbose)
       )
@@ -142,7 +152,7 @@ claris <- function(
         n_neighbors = as.integer(n_neighbors),
         recurse = isTRUE(recurse),
         estimate_k = isTRUE(estimate_k),
-        min_cluster_frac = as.numeric(min_cluster_frac),
+        min_cluster_frac = eff_min_frac,
         local_scale = local_scale,
         verbose = isTRUE(verbose)
       )
@@ -154,10 +164,11 @@ claris <- function(
       cutter = cutter,
       consensus_cutter = consensus_cutter,
       min_cluster_factor = lumb_factor,
+      leiden_resolution = as.numeric(leiden_resolution),
       n_neighbors = as.integer(n_neighbors),
       recurse = isTRUE(recurse),
       estimate_k = isTRUE(estimate_k),
-      min_cluster_frac = as.numeric(min_cluster_frac),
+      min_cluster_frac = eff_min_frac,
       local_scale = local_scale,
       verbose = isTRUE(verbose)
     )
@@ -177,7 +188,7 @@ claris <- function(
     estimate_k = isTRUE(estimate_k),
     method = "mca_umap",
     oof_refine = isTRUE(oof_refine),
-    min_cluster_frac = as.numeric(min_cluster_frac),
+    min_cluster_frac = eff_min_frac,
     merge_threshold = merge_threshold,
     verbose = isTRUE(verbose)
   )
@@ -228,8 +239,9 @@ claris <- function(
         iter = as.integer(iter),
         estimate_k = isTRUE(estimate_k),
         recurse = isTRUE(recurse),
-        min_cluster_frac = as.numeric(min_cluster_frac),
-        merge_threshold = merge_threshold
+        min_cluster_frac = eff_min_frac,
+        merge_threshold = merge_threshold,
+        leiden_resolution = as.numeric(leiden_resolution)
       ),
       call = match.call()
     ),

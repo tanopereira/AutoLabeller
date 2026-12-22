@@ -304,7 +304,15 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
   g <- igraph::make_empty_graph(n = n, directed = FALSE)
   el <- as.vector(rbind(tril_S$i[kp], tril_S$j[kp]))
   g <- igraph::add_edges(g, el, weight = w)
-  res_val <- if (isTRUE(randomize)) stats::runif(1L, 0.5, 1.5) else as.numeric(resolution)
+  base_res <- as.numeric(resolution)
+  if (length(base_res) != 1L || !is.finite(base_res) || base_res <= 0.0) {
+    stop("'resolution' must be a finite positive number.")
+  }
+  res_val <- if (isTRUE(randomize)) {
+    stats::runif(1L, 0.5 * base_res, 1.5 * base_res)
+  } else {
+    base_res
+  }
   as.integer(igraph::cluster_leiden(
     g,
     objective_function = "modularity",
@@ -335,7 +343,10 @@ cut_embedding_leiden <- function(emb, k_nn = 15L, resolution = 1.0, randomize = 
 #' @param randomize Logical; randomize embedder/metric/k per iteration
 #' @param recurse Logical; enable frontier-queue recursive UMAP zooming (default `FALSE`)
 #' @param estimate_k Logical; estimate K automatically
-#' @param min_cluster_frac Minimum cluster fraction of N allowed during SWS Auto-K selection (default 0.05)
+#' @param min_cluster_frac Minimum cluster fraction of N allowed during SWS
+#'   Auto-K selection: `"auto"` (default: `max(0.01, min(0.05, 30 / N))`, i.e.,
+#'   `5%` for `N <= 600` tapering smoothly to `1%` for `N >= 3000`), or a
+#'   numeric value in `[0, 0.5)`.
 #' @param local_scale Local scaling mode (default `"robust_bimodal"`)
 #' @param col_subsample Column subsampling fraction (default 0.85)
 #' @param mst_M Mutual-reachability order M for MST (default 2)
@@ -357,14 +368,16 @@ embedder_spec_v2 <- function(
   randomize = TRUE,
   recurse = FALSE,
   estimate_k = FALSE,
-  min_cluster_frac = 0.05,
+  min_cluster_frac = "auto",
   local_scale = "robust_bimodal",
   col_subsample = 0.85,
   mst_M = 2L,
   verbose = FALSE
 ) {
-  if (!is.finite(min_cluster_frac) || min_cluster_frac < 0.0 || min_cluster_frac >= 0.5) {
-    stop("'min_cluster_frac' must be a finite number in [0, 0.5).")
+  mcf_arg <- validate_min_cluster_frac_arg(min_cluster_frac)
+  if (!is.numeric(leiden_resolution) || length(leiden_resolution) != 1L ||
+      !is.finite(leiden_resolution) || leiden_resolution <= 0.0) {
+    stop("'leiden_resolution' must be a finite positive number.")
   }
   embedder <- match.arg(embedder)
   cutter <- match.arg(cutter)
@@ -398,7 +411,7 @@ embedder_spec_v2 <- function(
       randomize = randomize,
       recurse = isTRUE(recurse),
       estimate_k = estimate_k,
-      min_cluster_frac = as.numeric(min_cluster_frac),
+      min_cluster_frac = mcf_arg,
       threshold = 0.025,
       max_splits = max(2L, as.integer(k) + 2L),
       adaptive_neighbors = TRUE,
