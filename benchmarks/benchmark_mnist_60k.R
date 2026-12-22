@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # Benchmark: Full 60,000-Row MNIST (60,000 x 651 active pixels, K = 10) on CLARIS (claris)
 # Head-to-head comparison of CLARIS-Flat (One-Hot tsss & MCA + OOF) vs. PCA+KMeans, PCA+Genie, and PCA+SNN+Leiden.
-# Supports modular cached execution (--step <prep|baselines|ens_a|ens_b|resolve|aggregate> --cache-dir <dir>).
+# Supports modular cached execution (--step <prep|baselines|ens_a|ens_b|resolve_onehot|resolve_mca|aggregate> --cache-dir <dir>).
 # Enforces strict zero-warning execution (Total warnings: 0).
 
 suppressPackageStartupMessages({
@@ -281,75 +281,12 @@ cache_dir <- get_arg("--cache-dir", NULL)
 
 withCallingHandlers({
   if (!is.null(step)) {
+    valid_steps <- c("prep", "baselines", "ens_a", "ens_b", "resolve_onehot", "resolve_mca", "aggregate")
+    if (!step %in% valid_steps) {
+      stop("Unknown --step: ", step, " (valid: ", paste(valid_steps, collapse = ", "), ")")
+    }
     stopifnot(!is.null(cache_dir))
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    dat <- load_or_prep_mnist60k(cache_dir)
-    X60 <- dat$X60; y60 <- dat$y60
-    sp10 <- clustering_spec_v2(
-      k = 10L, gini = 0.3, n_neighbors = 15L,
-      randomize = TRUE, recurse = FALSE, estimate_k = FALSE, mst_M = 2L
-    )
-    if (step == "prep") {
-      cat("Prep complete.\n")
-    } else if (step == "baselines") {
-      b_df <- run_baselines_fixedk(X60, y60)
-      saveRDS(b_df, file.path(cache_dir, "fixedk_baselines.rds"))
-    } else if (step == "ens_a") {
-      set.seed(2026L)
-      t0 <- proc.time()[["elapsed"]]
-      ens_a <- build_cluster_ensemble_v2(X60, sp10, iter = 10L, show_progress = FALSE)
-      dt <- proc.time()[["elapsed"]] - t0
-      cat(sprintf("Built ens_a (10 iters) in %.2fs\n", dt))
-      saveRDS(list(ens = ens_a, dt = dt), file.path(cache_dir, "fixedk_ens_a.rds"))
-    } else if (step == "ens_b") {
-      set.seed(2036L)
-      t0 <- proc.time()[["elapsed"]]
-      ens_b <- build_cluster_ensemble_v2(X60, sp10, iter = 10L, show_progress = FALSE)
-      dt <- proc.time()[["elapsed"]] - t0
-      cat(sprintf("Built ens_b (10 iters) in %.2fs\n", dt))
-      saveRDS(list(ens = ens_b, dt = dt), file.path(cache_dir, "fixedk_ens_b.rds"))
-    } else if (step == "resolve_onehot") {
-      ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
-      rb <- readRDS(file.path(cache_dir, "fixedk_ens_b.rds"))
-      ens20 <- ra$ens
-      em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
-      colnames(em) <- paste0("run_", seq_len(ncol(em)))
-      ens20$ensemble_matrix <- em
-      set.seed(2026L)
-      t0 <- proc.time()[["elapsed"]]
-      yp <- as.integer(resolve_consensus(
-        ens20, k_final = 10L, n_neighbors = 15L,
-        estimate_k = FALSE, method = "onehot", oof_refine = FALSE
-      )$clusters$cluster)
-      dt <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
-      row <- make_row("CLARIS-Flat (One-Hot tsss, iter=20)", y60, yp, dt)
-      saveRDS(row, file.path(cache_dir, "fixedk_onehot.rds"))
-    } else if (step == "resolve_mca") {
-      ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
-      rb <- readRDS(file.path(cache_dir, "fixedk_ens_b.rds"))
-      ens20 <- ra$ens
-      em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
-      colnames(em) <- paste0("run_", seq_len(ncol(em)))
-      ens20$ensemble_matrix <- em
-      set.seed(2026L)
-      t0 <- proc.time()[["elapsed"]]
-      yp_no <- as.integer(resolve_consensus(
-        ens20, k_final = 10L, n_neighbors = 15L,
-        estimate_k = FALSE, method = "mca_umap", oof_refine = FALSE
-      )$clusters$cluster)
-      dt_no <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
-      r1 <- make_row("CLARIS-Flat (MCA, no-OOF, iter=20)", y60, yp_no, dt_no)
-
-      set.seed(2026L)
-      t0 <- proc.time()[["elapsed"]]
-      yp_oof <- as.integer(resolve_consensus(
-        ens20, k_final = 10L, n_neighbors = 15L,
-        estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE
-      )$clusters$cluster)
-      dt_oof <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
-      r2 <- make_row("CLARIS-Flat (MCA + OOF, iter=20)", y60, yp_oof, dt_oof)
-      saveRDS(rbind(r1, r2), file.path(cache_dir, "fixedk_mca.rds"))
-    } else if (step == "aggregate") {
+    if (step == "aggregate") {
       board <- rbind(
         readRDS(file.path(cache_dir, "fixedk_baselines.rds")),
         readRDS(file.path(cache_dir, "fixedk_onehot.rds")),
@@ -360,7 +297,74 @@ withCallingHandlers({
       cat("\n================ MNIST 60,000-ROW FIXED-K LEADERBOARD ================\n")
       print(board, right = FALSE, row.names = FALSE)
     } else {
-      stop("Unknown --step: ", step)
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      dat <- load_or_prep_mnist60k(cache_dir)
+      X60 <- dat$X60; y60 <- dat$y60
+      sp10 <- clustering_spec_v2(
+        k = 10L, gini = 0.3, n_neighbors = 15L,
+        randomize = TRUE, recurse = FALSE, estimate_k = FALSE, mst_M = 2L
+      )
+      if (step == "prep") {
+        cat("Prep complete.\n")
+      } else if (step == "baselines") {
+        b_df <- run_baselines_fixedk(X60, y60)
+        saveRDS(b_df, file.path(cache_dir, "fixedk_baselines.rds"))
+      } else if (step == "ens_a") {
+        set.seed(2026L)
+        t0 <- proc.time()[["elapsed"]]
+        ens_a <- build_cluster_ensemble_v2(X60, sp10, iter = 10L, show_progress = FALSE)
+        dt <- proc.time()[["elapsed"]] - t0
+        cat(sprintf("Built ens_a (10 iters) in %.2fs\n", dt))
+        saveRDS(list(ens = ens_a, dt = dt), file.path(cache_dir, "fixedk_ens_a.rds"))
+      } else if (step == "ens_b") {
+        set.seed(2036L)
+        t0 <- proc.time()[["elapsed"]]
+        ens_b <- build_cluster_ensemble_v2(X60, sp10, iter = 10L, show_progress = FALSE)
+        dt <- proc.time()[["elapsed"]] - t0
+        cat(sprintf("Built ens_b (10 iters) in %.2fs\n", dt))
+        saveRDS(list(ens = ens_b, dt = dt), file.path(cache_dir, "fixedk_ens_b.rds"))
+      } else if (step == "resolve_onehot") {
+        ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
+        rb <- readRDS(file.path(cache_dir, "fixedk_ens_b.rds"))
+        ens20 <- ra$ens
+        em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+        colnames(em) <- paste0("run_", seq_len(ncol(em)))
+        ens20$ensemble_matrix <- em
+        set.seed(2026L)
+        t0 <- proc.time()[["elapsed"]]
+        yp <- as.integer(resolve_consensus(
+          ens20, k_final = 10L, n_neighbors = 15L,
+          estimate_k = FALSE, method = "onehot", oof_refine = FALSE
+        )$clusters$cluster)
+        dt <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
+        row <- make_row("CLARIS-Flat (One-Hot tsss, iter=20)", y60, yp, dt)
+        saveRDS(row, file.path(cache_dir, "fixedk_onehot.rds"))
+      } else if (step == "resolve_mca") {
+        ra <- readRDS(file.path(cache_dir, "fixedk_ens_a.rds"))
+        rb <- readRDS(file.path(cache_dir, "fixedk_ens_b.rds"))
+        ens20 <- ra$ens
+        em <- cbind(ra$ens$ensemble_matrix, rb$ens$ensemble_matrix)
+        colnames(em) <- paste0("run_", seq_len(ncol(em)))
+        ens20$ensemble_matrix <- em
+        set.seed(2026L)
+        t0 <- proc.time()[["elapsed"]]
+        yp_no <- as.integer(resolve_consensus(
+          ens20, k_final = 10L, n_neighbors = 15L,
+          estimate_k = FALSE, method = "mca_umap", oof_refine = FALSE
+        )$clusters$cluster)
+        dt_no <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
+        r1 <- make_row("CLARIS-Flat (MCA, no-OOF, iter=20)", y60, yp_no, dt_no)
+
+        set.seed(2026L)
+        t0 <- proc.time()[["elapsed"]]
+        yp_oof <- as.integer(resolve_consensus(
+          ens20, k_final = 10L, n_neighbors = 15L,
+          estimate_k = FALSE, method = "mca_umap", oof_refine = TRUE
+        )$clusters$cluster)
+        dt_oof <- ra$dt + rb$dt + (proc.time()[["elapsed"]] - t0)
+        r2 <- make_row("CLARIS-Flat (MCA + OOF, iter=20)", y60, yp_oof, dt_oof)
+        saveRDS(rbind(r1, r2), file.path(cache_dir, "fixedk_mca.rds"))
+      }
     }
   } else {
     dat <- load_or_prep_mnist60k(NULL)

@@ -30,8 +30,8 @@ Most scripts download public benchmark datasets on demand (10x Genomics PBMC 3k,
 
 | Script | Scope | CLI Options |
 | :--- | :--- | :--- |
-| `benchmark_mnist_60k.R` | Full 60,000-row MNIST Fixed-$K$ (`K = 10`) scalability & accuracy vs. PCA+KMeans, Genie, and Leiden | `--step <prep\|baselines\|ens_a\|ens_b\|resolve\|aggregate>`, `--cache-dir <dir>` |
-| `benchmark_mnist_60k_autok.R` | Full 60,000-row MNIST blind `SWS` Auto-$K$ ($k_{\max} \in \{15, 20\}$) vs. untuned Leiden | `--step <...>`, `--cache-dir <dir>` |
+| `benchmark_mnist_60k.R` | Full 60,000-row MNIST Fixed-$K$ (`K = 10`) scalability & accuracy vs. PCA+KMeans, Genie, and Leiden | `--step <prep\|baselines\|ens_a\|ens_b\|resolve_onehot\|resolve_mca\|aggregate>`, `--cache-dir <dir>` |
+| `benchmark_mnist_60k_autok.R` | Full 60,000-row MNIST blind `SWS` Auto-$K$ ($k_{\max} \in \{15, 20\}$) vs. untuned Leiden | `--step <baselines\|ens15_a\|ens15_b\|resolve15_onehot\|resolve15_mca\|ens20_a\|ens20_b\|resolve20_mca\|aggregate>`, `--cache-dir <dir>` |
 | `benchmark_gagolewski_leiden.R` | Gagolewski `clustering-data-v1` + `Nested_Micro` (`CLARIS-Flat` vs. `CLARIS-Zoom` vs. Leiden & classical baselines) | `--dataset <key>`, `--cache-dir <dir>`, `--aggregate` |
 | `benchmark_embedders.R` | Zero-Python embedder ablation (`umap`, `pacmap`, `diffusion`, `hybrid`) | `--dataset <key>`, `--cache-dir <dir>`, `--aggregate` |
 | `benchmark_external.R` | Controlled & external tabular benchmarks (`palmerpenguins`, Statlog Shuttle, nested stress suites) | `--dataset <key>`, `--cache-dir <dir>`, `--aggregate` |
@@ -39,7 +39,7 @@ Most scripts download public benchmark datasets on demand (10x Genomics PBMC 3k,
 
 ## Usage Examples
 
-Run from the repository root:
+Run from the repository root (invoking any script without flags runs its full default suite in-process):
 
 ```bash
 # Single-cell PBMC 3k walkthrough

@@ -13,11 +13,7 @@
 ^LICENSE\.md$
 ^README\.md$
 ^Consensus_with_UMAP.*\.R$
-^embedders_native\.R$
-^manifold_bridge\.cpp$
-^pacmap_core\.cpp$
 ^benchmarks$
-^benchmark_.*\.R$
 ^compare_.*\.R$
 ^run_iris_example\.R$
 ^test_.*\.R$

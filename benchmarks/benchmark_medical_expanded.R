@@ -11,6 +11,7 @@
 #   5. ctg         : Obstetric Cardiotocography Fetal Monitoring (2,126 x 21, K=3: Normal/Suspect/Pathologic)
 #
 # Usage:
+#   Rscript benchmarks/benchmark_medical_expanded.R                                      # run all 5 cohorts
 #   Rscript benchmarks/benchmark_medical_expanded.R --dataset dermatology --cache-dir <dir>
 #   Rscript benchmarks/benchmark_medical_expanded.R --aggregate --cache-dir <dir>
 
@@ -548,11 +549,7 @@ run_single_dataset <- function(ds, iter = 25L, nn = 15L) {
 # 4. Cross-Dataset Rank, Median, Gap-to-Best & Friedman Aggregator
 # -----------------------------------------------------------------------------
 
-aggregate_results <- function(cache_dir) {
-  files <- sort(list.files(cache_dir, pattern = "^bio_bench_.*\\.rds$", full.names = TRUE))
-  if (length(files) == 0L) stop("No cached bio_bench_*.rds files found in ", cache_dir)
-
-  res_list <- lapply(files, readRDS)
+summarize_medical_results <- function(res_list) {
   all_df <- do.call(rbind, lapply(res_list, `[[`, "metrics"))
   triage_df <- do.call(rbind, lapply(res_list, `[[`, "triage"))
   datasets <- unique(all_df$Dataset)
@@ -617,6 +614,13 @@ aggregate_results <- function(cache_dir) {
   invisible(list(all = all_df, triage = triage_df, ari = s_ari, ami = s_ami, macro_f1 = s_mf1, min_f1 = s_min))
 }
 
+aggregate_results <- function(cache_dir) {
+  files <- sort(list.files(cache_dir, pattern = "^bio_bench_.*\\.rds$", full.names = TRUE))
+  if (length(files) == 0L) stop("No cached bio_bench_*.rds files found in ", cache_dir)
+  res_list <- lapply(files, readRDS)
+  summarize_medical_results(res_list)
+}
+
 # -----------------------------------------------------------------------------
 # 5. CLI Entrypoint
 # -----------------------------------------------------------------------------
@@ -628,21 +632,25 @@ get_arg <- function(flag, default = NULL) {
 }
 
 cache_dir <- get_arg("--cache-dir", ".")
-dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
 ds_key <- get_arg("--dataset", NULL)
 do_agg <- "--aggregate" %in% args
 
+dataset_loaders <- list(
+  tcga = function() load_tcga_pancan(n_top_genes = 2000L),
+  mice = function() load_mice_proteomics(),
+  wdbc = function() load_wdbc_clinical(),
+  dermatology = function() load_dermatology(),
+  ctg = function() load_ctg_obstetric()
+)
+
 withCallingHandlers({
   if (!is.null(ds_key)) {
-    ds <- switch(
-      tolower(ds_key),
-      tcga = load_tcga_pancan(n_top_genes = 2000L),
-      mice = load_mice_proteomics(),
-      wdbc = load_wdbc_clinical(),
-      dermatology = load_dermatology(),
-      ctg = load_ctg_obstetric(),
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    loader <- dataset_loaders[[tolower(ds_key)]]
+    if (is.null(loader)) {
       stop("Unknown --dataset: ", ds_key, " (use tcga, mice, wdbc, dermatology, ctg)")
-    )
+    }
+    ds <- loader()
     out <- run_single_dataset(ds, iter = 25L, nn = 15L)
     out_rds <- file.path(cache_dir, sprintf("bio_bench_%s.rds", tolower(ds_key)))
     saveRDS(out, out_rds)
@@ -650,6 +658,12 @@ withCallingHandlers({
   }
   if (do_agg) {
     aggregate_results(cache_dir)
+  }
+  if (is.null(ds_key) && !do_agg) {
+    res_list <- lapply(dataset_loaders, function(loader) {
+      run_single_dataset(loader(), iter = 25L, nn = 15L)
+    })
+    summarize_medical_results(res_list)
   }
 }, warning = function(w) {
   msg <- conditionMessage(w)

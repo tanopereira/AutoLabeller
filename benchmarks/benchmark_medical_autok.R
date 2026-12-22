@@ -138,66 +138,82 @@ run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
   do.call(rbind, rows)
 }
 
+summarize_autok_results <- function(all_df) {
+  cat("\n================ AUTO-K BIOMEDICAL DISCOVERY SUMMARY ================\n")
+  print(all_df, right = FALSE, row.names = FALSE)
+
+  methods <- unique(all_df$Method)
+  datasets <- unique(all_df$Dataset)
+  M <- length(datasets)
+  agg <- do.call(rbind, lapply(methods, function(m) {
+    d <- all_df[all_df$Method == m, , drop = FALSE]
+    data.frame(
+      Method = m,
+      Exact_K = sum(d$K_err == 0L),
+      Mean_abs_dK = round(mean(d$K_err), 2L),
+      Median_ARI = round(stats::median(d$ARI), 4L),
+      Median_AMI = round(stats::median(d$AMI), 4L),
+      Median_MacroF1 = round(stats::median(d$MacroF1), 4L),
+      Mean_ARI = round(mean(d$ARI), 4L),
+      Mean_AMI = round(mean(d$AMI), 4L),
+      stringsAsFactors = FALSE
+    )
+  }))
+  # Compute ARI Mean Rank
+  mat_ari <- matrix(NA_real_, M, length(methods), dimnames = list(datasets, methods))
+  for (ds_n in datasets) {
+    sub <- all_df[all_df$Dataset == ds_n, , drop = FALSE]
+    for (m in methods) mat_ari[ds_n, m] <- sub$ARI[sub$Method == m]
+  }
+  rk_ari <- t(apply(mat_ari, 1L, function(r) rank(-r, ties.method = "average")))
+  agg$ARI_Mean_Rank <- round(colMeans(rk_ari)[agg$Method], 2L)
+  agg <- agg[order(agg$ARI_Mean_Rank, agg$Mean_abs_dK), , drop = FALSE]
+  rownames(agg) <- NULL
+  cat(sprintf("\n--- Auto-K Aggregated Ranking (%d Biomedical Cohorts, Blind k_max=12) ---\n", M))
+  print(agg, right = FALSE, row.names = FALSE)
+  invisible(agg)
+}
+
 args <- commandArgs(trailingOnly = TRUE)
 get_arg <- function(flag, default = NULL) {
   idx <- match(flag, args)
   if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
 }
 cache_dir <- get_arg("--cache-dir", ".")
-dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
 ds_key <- get_arg("--dataset", NULL)
 do_agg <- "--aggregate" %in% args
+
+dataset_loaders <- list(
+  tcga = function() load_tcga_pancan(n_top_genes = 2000L),
+  mice = function() load_mice_proteomics(),
+  wdbc = function() load_wdbc_clinical(),
+  dermatology = function() load_dermatology(),
+  ctg = function() load_ctg_obstetric()
+)
 
 warnings_seen <- character(0)
 withCallingHandlers({
   if (!is.null(ds_key)) {
-    ds <- switch(
-      tolower(ds_key),
-      tcga = load_tcga_pancan(n_top_genes = 2000L),
-      mice = load_mice_proteomics(),
-      wdbc = load_wdbc_clinical(),
-      dermatology = load_dermatology(),
-      ctg = load_ctg_obstetric(),
-      stop("Unknown --dataset: ", ds_key)
-    )
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    loader <- dataset_loaders[[tolower(ds_key)]]
+    if (is.null(loader)) {
+      stop("Unknown --dataset: ", ds_key, " (use tcga, mice, wdbc, dermatology, ctg)")
+    }
+    ds <- loader()
     df <- run_autok_dataset(ds, k_max = 12L, iter = 20L, nn = 15L)
     saveRDS(df, file.path(cache_dir, sprintf("autok_%s.rds", tolower(ds_key))))
   }
   if (do_agg) {
     files <- sort(list.files(cache_dir, pattern = "^autok_.*\\.rds$", full.names = TRUE))
+    if (length(files) == 0L) stop("No cached autok_*.rds files found in ", cache_dir)
     all_df <- do.call(rbind, lapply(files, readRDS))
-    cat("\n================ AUTO-K BIOMEDICAL DISCOVERY SUMMARY ================\n")
-    print(all_df, right = FALSE, row.names = FALSE)
-
-    methods <- unique(all_df$Method)
-    datasets <- unique(all_df$Dataset)
-    M <- length(datasets)
-    agg <- do.call(rbind, lapply(methods, function(m) {
-      d <- all_df[all_df$Method == m, , drop = FALSE]
-      data.frame(
-        Method = m,
-        Exact_K = sum(d$K_err == 0L),
-        Mean_abs_dK = round(mean(d$K_err), 2L),
-        Median_ARI = round(stats::median(d$ARI), 4L),
-        Median_AMI = round(stats::median(d$AMI), 4L),
-        Median_MacroF1 = round(stats::median(d$MacroF1), 4L),
-        Mean_ARI = round(mean(d$ARI), 4L),
-        Mean_AMI = round(mean(d$AMI), 4L),
-        stringsAsFactors = FALSE
-      )
+    summarize_autok_results(all_df)
+  }
+  if (is.null(ds_key) && !do_agg) {
+    all_df <- do.call(rbind, lapply(dataset_loaders, function(loader) {
+      run_autok_dataset(loader(), k_max = 12L, iter = 20L, nn = 15L)
     }))
-    # Compute ARI Mean Rank
-    mat_ari <- matrix(NA_real_, M, length(methods), dimnames = list(datasets, methods))
-    for (ds_n in datasets) {
-      sub <- all_df[all_df$Dataset == ds_n, , drop = FALSE]
-      for (m in methods) mat_ari[ds_n, m] <- sub$ARI[sub$Method == m]
-    }
-    rk_ari <- t(apply(mat_ari, 1L, function(r) rank(-r, ties.method = "average")))
-    agg$ARI_Mean_Rank <- round(colMeans(rk_ari)[agg$Method], 2L)
-    agg <- agg[order(agg$ARI_Mean_Rank, agg$Mean_abs_dK), , drop = FALSE]
-    rownames(agg) <- NULL
-    cat("\n--- Auto-K Aggregated Ranking (5 Biomedical Cohorts, Blind k_max=12) ---\n")
-    print(agg, right = FALSE, row.names = FALSE)
+    summarize_autok_results(all_df)
   }
 }, warning = function(w) {
   warnings_seen <<- c(warnings_seen, conditionMessage(w))
