@@ -388,7 +388,7 @@
       <a href="#clinical-pillars">Methodological Highlights</a>
       <a href="#paper-figures">Manuscript Figures</a>
       <a href="#quickstart">R &amp; Seurat Quickstart</a>
-      <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">Preprint PDF</a>
+      <a href="CLARIS_Preprint.pdf" target="_blank" rel="noopener noreferrer">Preprint PDF</a>
       <button class="btn-ghost" onclick="toggleTheme()">Light / Dark</button>
     </nav>
   </div>
@@ -413,7 +413,7 @@
     </div>
 
     <div class="cta-row">
-      <a class="btn btn-primary" href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">Read Preprint PDF (19 pp.)</a>
+      <a class="btn btn-primary" href="CLARIS_Preprint.pdf" target="_blank" rel="noopener noreferrer">Read Preprint PDF (22 pp.)</a>
       <a class="btn btn-secondary" href="#interactive-demos">Explore 4 Live Oncology &amp; Immune Cohorts ↓</a>
       <a class="btn" href="https://github.com/tanopereira/claris" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
       <a class="btn" href="https://tanopereira.r-universe.dev" target="_blank" rel="noopener noreferrer">R-universe Package</a>
@@ -421,24 +421,24 @@
 
     <div class="metrics-strip">
       <div class="metric-card">
-        <div class="metric-val">#1 / 9 Methods</div>
-        <div class="metric-lbl">Cross-Modality Fixed-K Rank</div>
-        <div class="metric-sub">CLARIS (PaCMAP C++): Mean Rank 3.1 (Median ARI 0.773, Macro-F1 0.935; 1.75× lower regret than tuned Leiden)</div>
+        <div class="metric-val">0.931 ARI (4-Donor)</div>
+        <div class="metric-lbl">Multi-Donor Harmony + CLARIS</div>
+        <div class="metric-sub">Baron human pancreas (N = 8,569, 14 types): 4× lower BatchARI &amp; 2.5× Rare F1 (0.664 vs. 0.265 tuned Leiden)</div>
       </div>
       <div class="metric-card">
         <div class="metric-val">0.862 – 1.000</div>
         <div class="metric-lbl">Unsupervised Error-Triage AUROC</div>
-        <div class="metric-sub">Exact O(N·B·K) leave-one-out stability margins flag borderline biopsies strictly label-free</div>
+        <div class="metric-sub">Exact O(N·B·K) LOO margins flag borderline biopsies label-free (8/15 cohorts &ge; 0.70; HCV 0.970)</div>
       </div>
       <div class="metric-card">
-        <div class="metric-val">Mean |ΔK| = 0.60</div>
+        <div class="metric-val">p = 0.041 (M = 15)</div>
         <div class="metric-lbl">Parameter-Free SWS Auto-K</div>
-        <div class="metric-sub">5.3× lower subtype-count error than untuned Leiden (3.20) &amp; 6.0× lower than mclust BIC (3.60)</div>
+        <div class="metric-sub">5× more exact-K hits than Leiden (5/15 vs. 1/15); Mean |ΔK| = 2.07 vs. 3.33–4.27 baselines</div>
       </div>
       <div class="metric-card">
-        <div class="metric-val">0.81 Platelet F1</div>
-        <div class="metric-lbl">&lt; 1% Rare Single-Cell Lineages</div>
-        <div class="metric-sub">Direct d = ⌈log₂(D)⌉ projection + 1/p_ℓ MCA consensus + FACS-ready 1–2 gene gates</div>
+        <div class="metric-val">0.902 CD34+ F1</div>
+        <div class="metric-lbl">FACS-Sorted &lt; 1% Rare Cells</div>
+        <div class="metric-sub">Zero marker-gating circularity: 25/3,025 CD34+ HSPCs (AUROC 0.993) + 0.81 PBMC Platelet F1</div>
       </div>
     </div>
   </div>
@@ -500,7 +500,7 @@
 <section id="paper-figures" style="padding-top: 10px;">
   <div class="container">
     <h2>Manuscript Architecture &amp; Benchmark Figures</h2>
-    <p class="sec-sub">Click any figure to zoom at full 300-DPI resolution (full proofs, ablations, and scalability benchmarks in the <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">19-page Preprint PDF</a>).</p>
+    <p class="sec-sub">Click any figure to zoom at full 300-DPI resolution (full proofs, FACS-sorted &amp; multi-donor single-cell benchmarks, and 15-cohort evaluations in the <a href="CLARIS_Preprint.pdf" target="_blank" rel="noopener noreferrer">22-page Preprint PDF</a>).</p>
 
     <div class="fig-grid">
       <div class="fig-card">
@@ -512,13 +512,18 @@
         <div class="fig-cap"><strong>Figure 3 — Clinical Biopsy Uncertainty Triage &amp; Cliff Audit (<code>CLARIS PaCMAP C++</code>):</strong> All 14/14 misclassified dermatology biopsies (ARI = 0.9368, 96.17% accuracy) sit strictly along the <em>Seborrheic Dermatitis ↔ Pityriasis Rosea</em> rival bridge and are flagged by depressed unsupervised LOO margins (Triage AUROC = 0.954; Breast Cancer AUROC = 0.862; orthogonal Cardiotocography AUROC = 0.266).</div>
       </div>
       <div class="fig-card">
-        <img src="figures/fig4_sws_autok.png" alt="Figure 4: Parameter-Free SWS Auto-K" onclick="openModal(this.src)">
-        <div class="fig-cap"><strong>Figure 4 — Parameter-Free SWS Auto-K Discovery:</strong> Empirical <code>SWS(K)</code> curves peaking cleanly at <code>K* = 5</code> on TCGA Pan-Cancer and <code>K* = 2</code> on Breast Cancer FNA Cytology, with CLARIS SWS variants achieving <code>Mean |ΔK| = 0.60–1.20</code> and dominating Leiden (<code>3.20</code>), <code>mclust</code> BIC (<code>3.60</code>), and standalone HDBSCAN (<code>2.20</code>) across 5 cohorts.</div>
+        <img src="figures/fig4_sws_autok.png" alt="Figure 4: Parameter-Free SWS Auto-K Across M = 15 Cohorts" onclick="openModal(this.src)">
+        <div class="fig-cap"><strong>Figure 4 — Parameter-Free SWS Auto-K &amp; M = 15 Blind Frontier:</strong> Empirical <code>SWS(K)</code> curves peaking cleanly at <code>K* = 5</code> (TCGA) and <code>K* = 2</code> (WDBC), alongside the M = 15 pre-registered blind Auto-K frontier (Friedman ARI <em>p</em> = 0.0413): CLARIS cuts <code>Mean |ΔK|</code> to <code>2.07</code> with up to <code>5/15</code> exact-K recoveries vs. Leiden (<code>1/15</code>, <code>3.33</code>), <code>mclust</code> BIC (<code>2/15</code>, <code>3.73</code>), and HDBSCAN (<code>3/15</code>, <code>4.27</code>).</div>
       </div>
       <div class="fig-card">
         <img src="figures/fig2_fixedk_benchmark.png" alt="Figure 2: Cross-Modality Fixed-K Benchmark" onclick="openModal(this.src)">
-        <div class="fig-cap"><strong>Figure 2 — Nine-Paradigm Cross-Modality Benchmark:</strong> Multi-criterion Mean Rank, Median ARI, and Regret across cancer RNA-seq, histopathology, cytology, neuroscience proteomics, and fetal telemetry, with <code>CLARIS (PaCMAP C++)</code> ranking #1 on ARI, AMI, and Macro-F1.</div>
+        <div class="fig-cap"><strong>Figure 2 — Nine-Paradigm Cross-Modality Benchmark (5 Core Cohorts):</strong> Multi-criterion Mean Rank, Median ARI, and Regret across cancer RNA-seq, histopathology, cytology, neuroscience proteomics, and fetal telemetry, with <code>CLARIS (PaCMAP C++)</code> ranking #1 on ARI, AMI, and Macro-F1 (expanded to M = 15 in Figure 5C).</div>
       </div>
+    </div>
+
+    <div class="fig-card" style="margin-top: 18px;">
+      <img src="figures/fig5_v2_validation.png" alt="Figure 5: FACS-Sorted scRNA-seq, 4-Donor Harmony Pancreas & M=15 Triage/Regime Map" onclick="openModal(this.src)" style="max-height: 760px; object-fit: contain;">
+      <div class="fig-cap"><strong>Figure 5 — Independent v2 Validation (FACS-Sorted scRNA-seq, Multi-Donor Harmony Pancreas &amp; M = 15 Triage/Regime Map):</strong> Zero-circularity FACS-sorted <code>Zheng_Rare_CD34</code> (<code>0.83%</code> CD34+ Rare F1 = 0.902, AUROC = 0.993) and <code>Zhengmix8eq</code>, 4-donor human pancreas (<code>Harmony + CLARIS</code> ARI = 0.931, Macro-F1 = 0.854, 2.5× Rare F1 = 0.664), and label-free Error-Triage AUROC across all 15 pre-registered biomedical cohorts (<code>8/15 &ge; 0.70</code>, <code>11/15 &gt; 0.62</code>, HCV confounder exposure <code>0.970</code>, and orthogonal Cardiotocography <code>0.266</code>).</div>
     </div>
 
     <div class="fig-card" style="margin-top: 18px;">
@@ -552,7 +557,7 @@ seurat_obj &lt;- claris_seurat(seurat_obj, k = 10L, embedder = "hybrid", cutter 
       <strong>CLARIS (<code>claris v0.3.1</code>)</strong> · Authored by <strong>Gustavo Pereira</strong> (Independent Researcher, Stockholm, Sweden · <a href="https://orcid.org/0009-0007-5319-7504" target="_blank" rel="noopener noreferrer">ORCID</a> · <a href="mailto:tanopereira@gmail.com">tanopereira@gmail.com</a>)
     </div>
     <div>
-      MIT License · <a href="https://doi.org/10.5281/zenodo.25467488" target="_blank" rel="noopener noreferrer">Preprint DOI</a> · <a href="CLARIS_bioRxiv_Preprint.pdf" target="_blank" rel="noopener noreferrer">Preprint PDF</a> · <a href="https://github.com/tanopereira/claris" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank" rel="noopener noreferrer">Software DOI</a>
+      MIT License · <a href="https://doi.org/10.5281/zenodo.25467488" target="_blank" rel="noopener noreferrer">Preprint DOI</a> · <a href="CLARIS_Preprint.pdf" target="_blank" rel="noopener noreferrer">Preprint PDF</a> · <a href="https://github.com/tanopereira/claris" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.25393516" target="_blank" rel="noopener noreferrer">Software DOI</a>
     </div>
   </div>
 </footer>

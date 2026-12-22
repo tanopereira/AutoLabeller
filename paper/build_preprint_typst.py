@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Deterministic bioRxiv Preprint Typst + PDF Builder for CLARIS.
-Converts PAPER.md -> paper/claris_biorxiv.typ -> paper/CLARIS_bioRxiv_Preprint.pdf
+Deterministic Preprint Typst + PDF Builder for CLARIS.
+Converts PAPER.md -> paper/claris_preprint.typ -> paper/CLARIS_Preprint.pdf
 """
 
 import os
@@ -274,7 +274,7 @@ def main():
     # Let Appendix A flow directly after References (avoids a near-blank References spill page)
     body_typ = body_typ.replace("#pagebreak(weak: true)\n= Appendix A:", "#v(6pt)\n= Appendix A:")
 
-    typst_header = r'''// CLARIS bioRxiv Preprint Manuscript (Typst 0.15)
+    typst_header = r'''// CLARIS Preprint Manuscript (Typst 0.15)
 #set document(
   title: "CLARIS: Consensus Linear-Memory Auto-K, Rule Induction, and Stability Triage on Multi-Metric ceil(log2(D)) Manifolds",
   author: "Gustavo Pereira",
@@ -435,8 +435,8 @@ def main():
 ''' + abs_typ + "\n]\n\n"
 
     full_typ = typst_header + body_typ + "\n"
-    typ_path = os.path.join(OUT_DIR, "claris_biorxiv.typ")
-    pdf_path = os.path.join(OUT_DIR, "CLARIS_bioRxiv_Preprint.pdf")
+    typ_path = os.path.join(OUT_DIR, "claris_preprint.typ")
+    pdf_path = os.path.join(OUT_DIR, "CLARIS_Preprint.pdf")
 
     with open(typ_path, "w", encoding="utf-8") as f:
         f.write(full_typ)
@@ -453,7 +453,7 @@ def main():
         sys.exit(1)
     if res.stderr.strip():
         print("Typst warnings:\n" + res.stderr)
-    print(f"Compiled Typst bioRxiv PDF: {pdf_path} ({os.path.getsize(pdf_path):,} bytes)")
+    print(f"Compiled Typst Preprint PDF: {pdf_path} ({os.path.getsize(pdf_path):,} bytes)")
 
 
 if __name__ == "__main__":

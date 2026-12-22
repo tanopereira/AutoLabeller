@@ -9,7 +9,7 @@ Install `claris` first (see the root [README.md](../README.md)), plus the option
 ```r
 install.packages(c(
   "data.table", "readxl", "igraph", "dbscan", "mclust",
-  "cluster", "palmerpenguins", "mlbench"
+  "cluster", "harmony", "palmerpenguins", "mlbench"
 ))
 ```
 
@@ -22,8 +22,11 @@ Most scripts download public benchmark datasets on demand (10x Genomics PBMC 3k,
 | Script | Scope | CLI Options |
 | :--- | :--- | :--- |
 | `benchmark_pbmc3k.R` | 10x Genomics PBMC 3k sparse `dgCMatrix` (`N = 2,638`), rare lineage recovery, LOO stability, TreeSHAP & IF-THEN gates | — |
+| `benchmark_zheng_facs.R` | Physically FACS-sorted scRNA-seq (`Zheng_Rare_CD34` 0.83% HSPCs & `Zhengmix8eq` 8 PBMC types; zero marker-gating circularity) | `--data-dir <dir>`, `--out-dir <dir>`, `--iter <B>` |
+| `benchmark_baron_harmony.R` | 4-donor human pancreas (`Baron et al., 2016`, `GSE84133`, `N = 8,569`, 14 types): raw vs. zero-Python `Harmony + CLARIS` | `--data-dir <dir>`, `--out-dir <dir>`, `--iter <B>` |
 | `benchmark_medical_expanded.R` | 5-modality Fixed-$K$ benchmark (`tcga`, `wdbc`, `mice`, `dermatology`, `ctg`) across 9 paradigms + triage AUROC | `--dataset <key>`, `--cache-dir <dir>`, `--aggregate` |
 | `benchmark_medical_autok.R` | Blind Unknown-$K$ (`SWS` Auto-$K$, $k_{\max} = 12$) across the 5 clinical cohorts vs. Leiden, `mclust`, and HDBSCAN | `--dataset <key>`, `--cache-dir <dir>`, `--aggregate` |
+| `benchmark_uci15_suite.R` | Expanded $M = 15$ pre-registered biomedical suite (10 additional UCI cohorts + 5 core cohorts) with Friedman/Nemenyi tests | `--data-dir <dir>`, `--out-dir <dir>`, `--orig5-rds <path>` |
 | `benchmark_biology_suite.R` | Focused 3-cohort biomedical walkthrough (`TCGA`, `Mice Cortex`, `Breast Cancer Wisconsin`) with SHAP & rules | — |
 
 ### Appendix A — Scalability, Embedders & Geometric Stress Tests
