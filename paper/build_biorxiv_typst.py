@@ -227,7 +227,7 @@ def main():
     shifted = []
     for ln in body_md.splitlines():
         if ln.startswith("#### "):
-            shifted.append("=== " + ln[5:] if False else "### " + ln[5:])
+            shifted.append("### " + ln[5:])
         elif ln.startswith("### "):
             shifted.append("## " + ln[4:])
         elif ln.startswith("## "):

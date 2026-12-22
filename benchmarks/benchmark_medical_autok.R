@@ -35,9 +35,7 @@ suppressPackageStartupMessages({
 if (is.na(.expanded_path)) {
   stop("Cannot locate 'benchmark_medical_expanded.R' relative to script or working directory.")
 }
-src_lines <- readLines(.expanded_path)
-cli_idx <- which(grepl("^# 5\\. CLI Entrypoint", src_lines))[1L]
-eval(parse(text = src_lines[seq_len(cli_idx - 1L)]))
+source(.expanded_path)
 
 run_autok_dataset <- function(ds, k_max = 12L, iter = 20L, nn = 15L) {
   X <- ds$X

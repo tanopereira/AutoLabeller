@@ -1,4 +1,3 @@
-^\.agents$
 ^\.github$
 ^\.zenodo\.json$
 ^CITATION\.cff$
@@ -6,19 +5,10 @@
 ^\.Rproj\.user$
 ^.*\.Rproj$
 ^Rplots\.pdf$
-^ARTICLE\.md$
 ^PAPER\.md$
-^PROJECT\.md$
-^ORIGINAL_REQUEST\.md$
 ^LICENSE\.md$
 ^README\.md$
-^Consensus_with_UMAP.*\.R$
 ^benchmarks$
-^compare_.*\.R$
-^run_iris_example\.R$
-^test_.*\.R$
-^verify_.*\.R$
-^scratch_tests$
 ^figures$
 ^paper$
 ^docs$

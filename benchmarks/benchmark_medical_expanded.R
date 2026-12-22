@@ -31,8 +31,6 @@ suppressPackageStartupMessages({
   library(mclust)
 })
 
-warnings_seen <- character(0)
-
 # -----------------------------------------------------------------------------
 # 1. Peer-Reviewed Clustering & Unsupervised Triage Metrics (Zero Extra Deps)
 # -----------------------------------------------------------------------------
@@ -625,54 +623,57 @@ aggregate_results <- function(cache_dir) {
 # 5. CLI Entrypoint
 # -----------------------------------------------------------------------------
 
-args <- commandArgs(trailingOnly = TRUE)
-get_arg <- function(flag, default = NULL) {
-  idx <- match(flag, args)
-  if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
-}
+if (sys.nframe() == 0L) {
+  warnings_seen <- character(0)
+  args <- commandArgs(trailingOnly = TRUE)
+  get_arg <- function(flag, default = NULL) {
+    idx <- match(flag, args)
+    if (!is.na(idx) && idx < length(args)) args[idx + 1L] else default
+  }
 
-cache_dir <- get_arg("--cache-dir", ".")
-ds_key <- get_arg("--dataset", NULL)
-do_agg <- "--aggregate" %in% args
+  cache_dir <- get_arg("--cache-dir", ".")
+  ds_key <- get_arg("--dataset", NULL)
+  do_agg <- "--aggregate" %in% args
 
-dataset_loaders <- list(
-  tcga = function() load_tcga_pancan(n_top_genes = 2000L),
-  mice = function() load_mice_proteomics(),
-  wdbc = function() load_wdbc_clinical(),
-  dermatology = function() load_dermatology(),
-  ctg = function() load_ctg_obstetric()
-)
+  dataset_loaders <- list(
+    tcga = function() load_tcga_pancan(n_top_genes = 2000L),
+    mice = function() load_mice_proteomics(),
+    wdbc = function() load_wdbc_clinical(),
+    dermatology = function() load_dermatology(),
+    ctg = function() load_ctg_obstetric()
+  )
 
-withCallingHandlers({
-  if (!is.null(ds_key)) {
-    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    loader <- dataset_loaders[[tolower(ds_key)]]
-    if (is.null(loader)) {
-      stop("Unknown --dataset: ", ds_key, " (use tcga, mice, wdbc, dermatology, ctg)")
+  withCallingHandlers({
+    if (!is.null(ds_key)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      loader <- dataset_loaders[[tolower(ds_key)]]
+      if (is.null(loader)) {
+        stop("Unknown --dataset: ", ds_key, " (use tcga, mice, wdbc, dermatology, ctg)")
+      }
+      ds <- loader()
+      out <- run_single_dataset(ds, iter = 25L, nn = 15L)
+      out_rds <- file.path(cache_dir, sprintf("bio_bench_%s.rds", tolower(ds_key)))
+      saveRDS(out, out_rds)
+      cat(sprintf("\nSaved cached results to %s\n", out_rds))
     }
-    ds <- loader()
-    out <- run_single_dataset(ds, iter = 25L, nn = 15L)
-    out_rds <- file.path(cache_dir, sprintf("bio_bench_%s.rds", tolower(ds_key)))
-    saveRDS(out, out_rds)
-    cat(sprintf("\nSaved cached results to %s\n", out_rds))
-  }
-  if (do_agg) {
-    aggregate_results(cache_dir)
-  }
-  if (is.null(ds_key) && !do_agg) {
-    res_list <- lapply(dataset_loaders, function(loader) {
-      run_single_dataset(loader(), iter = 25L, nn = 15L)
-    })
-    summarize_medical_results(res_list)
-  }
-}, warning = function(w) {
-  msg <- conditionMessage(w)
-  warnings_seen <<- c(warnings_seen, msg)
-  cat(sprintf("WARNING CAPTURED: %s\n", msg))
-  invokeRestart("muffleWarning")
-})
+    if (do_agg) {
+      aggregate_results(cache_dir)
+    }
+    if (is.null(ds_key) && !do_agg) {
+      res_list <- lapply(dataset_loaders, function(loader) {
+        run_single_dataset(loader(), iter = 25L, nn = 15L)
+      })
+      summarize_medical_results(res_list)
+    }
+  }, warning = function(w) {
+    msg <- conditionMessage(w)
+    warnings_seen <<- c(warnings_seen, msg)
+    cat(sprintf("WARNING CAPTURED: %s\n", msg))
+    invokeRestart("muffleWarning")
+  })
 
-cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
-if (length(warnings_seen) > 0L) {
-  stop("benchmark_medical_expanded.R failed strict zero-warning check.")
+  cat(sprintf("\nTotal warnings: %d\n", length(warnings_seen)))
+  if (length(warnings_seen) > 0L) {
+    stop("benchmark_medical_expanded.R failed strict zero-warning check.")
+  }
 }
