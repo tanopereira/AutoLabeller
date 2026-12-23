@@ -633,3 +633,104 @@ test_that("leiden_resolution is validated and respected during randomized Stage-
   }, integer(1L)))
   expect_gt(mean_k_hi, mean_k_lo)
 })
+
+test_that("Stage-2 recursive_sws resolves multi-scale nested clusters and logs node decisions", {
+  set.seed(909)
+  # Construct a deterministic multi-scale 2D consensus embedding:
+  #   - Macro cluster A (n=50) far away at (40, 0)
+  #   - Macro region B (n=100) at x ~ 0 containing two nested sub-clusters
+  #     B1 (n=50) at (0, -1.5) and B2 (n=50) at (0, +1.5) with sd = 0.4
+  # Because dist(A, B) = 40 >> dist(B1, B2) = 3, within-B distance (~1.6) is tiny
+  # relative to 40 so flat SWS strongly prefers K=2 (A vs B), whereas Stage-2
+  # recursive SWS removes A and zooms into B, where dist(B1, B2) = 3 >> sd = 0.4
+  # yields high child SWS and recovers exact K=3!
+  emb_ms <- rbind(
+    cbind(rnorm(50, 40, 0.4), rnorm(50, 0, 0.4)),
+    cbind(rnorm(50, 0, 0.4),  rnorm(50, -1.5, 0.4)),
+    cbind(rnorm(50, 0, 0.4),  rnorm(50, 1.5, 0.4))
+  )
+  # Bootstrap cluster table cleanly separates A, B1, and B2 across replicates
+  ct_ms <- replicate(15L, c(rep(1L, 50L), rep(2L, 50L), rep(3L, 50L)))
+  sp_ms <- clustering_spec_v2(k = 6L, estimate_k = TRUE, min_cluster_frac = 0.05)
+
+  res_flat <- claris:::select_k_sws_v2(sp_ms, emb_ms, ct_ms, k_max = 6L, min_cluster_frac = 0.05)
+  res_rec  <- claris:::select_k_sws_recursive_v2(
+    sp_ms, emb_ms, ct_ms, k_max = 6L, min_cluster_frac = 0.05,
+    sws_threshold = 0.55, max_depth = 3L
+  )
+
+  expect_equal(res_flat$k_selected, 2L)
+  expect_equal(res_rec$k_selected, 3L)
+  expect_true(is.data.frame(res_rec$recursion_log))
+  expect_true(all(c("node", "depth", "n_obs", "action", "silhouette", "norm_margin", "sws") %in%
+                    colnames(res_rec$recursion_log)))
+  expect_true(any(res_rec$recursion_log$depth >= 1L & res_rec$recursion_log$action == "split"))
+
+  # Parameter validation & end-to-end claris() wiring
+  colnames(emb_ms) <- c("Dim1", "Dim2")
+  expect_error(
+    claris(emb_ms, k = 6L, estimate_k = TRUE, recursive_sws = TRUE, recursive_sws_threshold = 1.2),
+    "recursive_sws_threshold"
+  )
+  expect_error(
+    claris(emb_ms, k = 6L, estimate_k = TRUE, recursive_sws = TRUE, recursive_sws_max_depth = 0L),
+    "recursive_sws_max_depth"
+  )
+  fit_rec <- claris(
+    emb_ms, k = 6L, embedder = "pacmap", iter = 6L, estimate_k = TRUE,
+    recursive_sws = TRUE, recursive_sws_threshold = 0.55, recursive_sws_max_depth = 2L,
+    oof_refine = FALSE, compute_stability = FALSE, compute_rules = FALSE,
+    compute_shap = FALSE, build_index = FALSE, seed = 42L
+  )
+  expect_true(fit_rec$params$recursive_sws)
+  expect_identical(fit_rec$params$recursive_sws_threshold, 0.55)
+  expect_identical(fit_rec$params$recursive_sws_max_depth, 2L)
+  expect_true(is.data.frame(fit_rec$consensus$recursion_log))
+})
+
+test_that("rule_scale = 'within_cell_rank' is monotone-scale-invariant and leaves clustering unchanged", {
+  set.seed(1010)
+  n_cells <- 90L
+  n_genes <- 40L
+  M <- Matrix::rsparsematrix(n_cells, n_genes, density = 0.25, rand.x = function(n) rpois(n, 3) + 1)
+  M[1:45, 1:4] <- M[1:45, 1:4] + 25
+  M[46:90, 5:8] <- M[46:90, 5:8] + 25
+  M <- methods::as(M, "CsparseMatrix")
+  rownames(M) <- paste0("C", seq_len(n_cells))
+  colnames(M) <- paste0("G", seq_len(n_genes))
+
+  # Exact invariance across 100x positive monotone scaling on sparse dgCMatrix
+  lib <- Matrix::rowSums(M)
+  M_1k   <- Matrix::Diagonal(x = 1000 / lib) %*% M;   M_1k@x   <- log1p(M_1k@x)
+  M_100k <- Matrix::Diagonal(x = 100000 / lib) %*% M; M_100k@x <- log1p(M_100k@x)
+  rownames(M_1k) <- rownames(M_100k) <- rownames(M)
+  colnames(M_1k) <- colnames(M_100k) <- colnames(M)
+
+  R_1k   <- claris:::transform_within_cell_rank(M_1k)
+  R_100k <- claris:::transform_within_cell_rank(M_100k)
+  expect_true(inherits(R_1k, "CsparseMatrix"))
+  expect_equal(length(R_1k@x), length(M_1k@x))
+  expect_equal(max(abs(R_1k - R_100k)), 0.0, tolerance = 1e-12)
+  expect_true(all(R_1k@x > 0 & R_1k@x <= 1.0))
+
+  # Clustering is untouched; only rules use rank thresholds in [0, 1]
+  fit_raw <- claris(
+    M_1k, k = 2L, embedder = "pacmap", iter = 6L, oof_refine = FALSE,
+    compute_stability = FALSE, compute_rules = TRUE, rule_scale = "raw",
+    compute_shap = FALSE, build_index = FALSE, seed = 42L
+  )
+  fit_rk <- claris(
+    M_1k, k = 2L, embedder = "pacmap", iter = 6L, oof_refine = FALSE,
+    compute_stability = FALSE, compute_rules = TRUE, rule_scale = "within_cell_rank",
+    compute_shap = FALSE, build_index = FALSE, seed = 42L
+  )
+  expect_identical(fit_raw$clusters, fit_rk$clusters)
+  expect_identical(fit_raw$rules$rule_scale, "raw")
+  expect_identical(fit_rk$rules$rule_scale, "within_cell_rank")
+  expect_identical(fit_rk$params$rule_scale, "within_cell_rank")
+
+  # Post-hoc extraction on claris_fit matches direct within_cell_rank induction
+  post_rk <- extract_cluster_rules(fit_raw, rule_scale = "within_cell_rank")
+  expect_identical(post_rk$rule_scale, "within_cell_rank")
+  expect_equal(nrow(post_rk$rules), 2L)
+})

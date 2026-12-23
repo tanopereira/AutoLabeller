@@ -14,6 +14,9 @@
   overcluster_factor = 1.35,
   min_cluster_frac = NULL,
   merge_threshold = NULL,
+  recursive_sws = FALSE,
+  recursive_sws_threshold = 0.55,
+  recursive_sws_max_depth = 3L,
   raw_df = ensemble$raw_df,
   n_threads = .default_threads(),
   verbose = FALSE,
@@ -44,6 +47,16 @@ or a numeric value in \verb{[0, 0.5)}.}
 Default \code{NULL} uses \code{0.12} when \code{estimate_k = TRUE} and disables forced pruning
 below \code{k_final} when \code{estimate_k = FALSE} (passing a numeric value opts into OOF
 pruning below \code{k_final} under fixed-K).}
+
+\item{recursive_sws}{Logical; when \code{estimate_k = TRUE}, recursively apply Stage-2
+\code{SWS} Auto-K inside high-\code{SWS} child clusters on the consensus embedding to
+resolve multi-scale and nested rare subpopulations without extra Stage-1
+embeddings (default \code{FALSE}).}
+
+\item{recursive_sws_threshold}{Minimum child \code{SWS} score in \verb{(0, 1)} required to
+accept a recursive Stage-2 split at depth \verb{>= 1} (default \code{0.55}).}
+
+\item{recursive_sws_max_depth}{Maximum Stage-2 \code{SWS} recursion depth (default \code{3L}).}
 
 \item{raw_df}{Original input data for OOF refinement and downstream explanations}
 

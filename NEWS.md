@@ -1,3 +1,11 @@
+# claris 0.4.0
+
+## New Features
+* **Stage-2 Recursive SWS Auto-K (`recursive_sws = TRUE`):** Added opt-in hierarchical Stage-2 `SWS` Auto-K (`select_k_sws_recursive_v2()`, exposed in `claris()` and `resolve_consensus()` via `recursive_sws`, `recursive_sws_threshold = 0.55`, and `recursive_sws_max_depth = 3L`). Accepts the depth-0 root `SWS` split and recursively zooms inside child clusters whose internal `SWS(K) >= recursive_sws_threshold` directly on the consensus embedding and bootstrap table (zero extra Stage-1 embeddings), resolving multi-scale hierarchies and nested rare subpopulations while logging every node decision in `fit$consensus$recursion_log`.
+* **Scale-Invariant Within-Cell Rank Rule Induction (`rule_scale = "within_cell_rank"`):** Added `rule_scale = c("raw", "within_cell_rank")` to `extract_cluster_rules()` and `claris()`. Transforms only the feature matrix passed to rule induction into sparse-preserving within-observation `[0, 1]` percentile ranks without altering clustering or stability, yielding IF-THEN rules that are invariant to arbitrary monotone per-cell scaling (e.g., `CP1K` vs. `CP10K` vs. `CP100K`) for cross-pipeline transfer.
+* **Sample-Size-Aware Auto-K Floor (`min_cluster_frac = "auto"`):** Default `min_cluster_frac = "auto"` (or `NULL`) applies `max(0.01, min(0.05, 30 / N))` (`5%` on small tables `N <= 600`, tapering smoothly to `1%` for `N >= 3000`) while still accepting explicit numeric overrides in `[0, 0.5)`.
+* **Stage-1 Leiden Resolution Control (`leiden_resolution`):** Exposed `leiden_resolution = 1.0` directly in `claris()` and fixed `cut_embedding_leiden()` so randomized Stage-1 replicates scale cleanly in `[0.5 * leiden_resolution, 1.5 * leiden_resolution]` rather than ignoring `leiden_resolution`.
+
 # claris 0.3.1
 
 ## Breaking / Behavioral Alignment

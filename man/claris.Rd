@@ -18,6 +18,9 @@ claris(
   min_cluster_frac = "auto",
   merge_threshold = NULL,
   leiden_resolution = 1,
+  recursive_sws = FALSE,
+  recursive_sws_threshold = 0.55,
+  recursive_sws_max_depth = 3L,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
   oof_refine = TRUE,
   compute_stability = TRUE,
@@ -25,6 +28,7 @@ claris(
   compute_shap = FALSE,
   build_index = TRUE,
   rule_max_depth = 2L,
+  rule_scale = c("raw", "within_cell_rank"),
   transition_threshold = 0.25,
   seed = 42L,
   verbose = FALSE
@@ -43,6 +47,9 @@ autolabeller(
   min_cluster_frac = "auto",
   merge_threshold = NULL,
   leiden_resolution = 1,
+  recursive_sws = FALSE,
+  recursive_sws_threshold = 0.55,
+  recursive_sws_max_depth = 3L,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
   oof_refine = TRUE,
   compute_stability = TRUE,
@@ -50,6 +57,7 @@ autolabeller(
   compute_shap = FALSE,
   build_index = TRUE,
   rule_max_depth = 2L,
+  rule_scale = c("raw", "within_cell_rank"),
   transition_threshold = 0.25,
   seed = 42L,
   verbose = FALSE
@@ -107,6 +115,17 @@ uniformly in \verb{[0.5 * leiden_resolution, 1.5 * leiden_resolution]}; increase
 (e.g. \code{1.5}) to resolve finer rare subpopulations in large single-cell
 cohorts.}
 
+\item{recursive_sws}{Logical; when \code{estimate_k = TRUE}, recursively apply
+Stage-2 \code{SWS} Auto-K inside high-\code{SWS} child clusters on the consensus
+embedding to resolve multi-scale hierarchies and nested rare pockets
+without extra Stage-1 embeddings (default \code{FALSE}). Inspect
+\code{fit$consensus$recursion_log} for the per-node split/stop audit.}
+
+\item{recursive_sws_threshold}{Minimum child \code{SWS} score in \verb{(0, 1)}
+required to accept a recursive Stage-2 split at depth \verb{>= 1} (default \code{0.55}).}
+
+\item{recursive_sws_max_depth}{Maximum Stage-2 \code{SWS} recursion depth (default \code{3L}).}
+
 \item{local_scale}{Local scaling mode inside embeddings: \code{"robust_bimodal"}
 (default), \code{"z_soft"}, \code{"z_soft_bimodal"}, \code{"robust"}, or \code{"none"}.}
 
@@ -128,6 +147,11 @@ drivers (default \code{FALSE} for speed; can also be called later via
 barrier table for \code{predict(fit, newdata)} (default \code{TRUE}).}
 
 \item{rule_max_depth}{Maximum conjunctive depth for induced rules (default \code{2L}).}
+
+\item{rule_scale}{Feature scale used during IF-THEN rule induction: \code{"raw"}
+(default, native feature units) or \code{"within_cell_rank"} (within-observation
+\verb{[0, 1]} percentile ranks, invariant to any monotone per-cell scaling for
+cross-pipeline rule transfer without affecting clustering).}
 
 \item{transition_threshold}{Bootstrap margin cutoff flagging transitional
 observations (default \code{0.25}).}

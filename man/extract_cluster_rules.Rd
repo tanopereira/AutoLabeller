@@ -2,14 +2,15 @@
 % Please edit documentation in R/core.R
 \name{extract_cluster_rules}
 \alias{extract_cluster_rules}
-\title{Extract concise, auditable IF-THEN feature rules per cluster in original units}
+\title{Extract concise, auditable IF-THEN feature rules per cluster in original or rank units}
 \usage{
 extract_cluster_rules(
   consensus,
   raw_df = NULL,
   max_depth = 2L,
   min_support = 5L,
-  audit_cliffs = TRUE
+  audit_cliffs = TRUE,
+  rule_scale = c("raw", "within_cell_rank")
 )
 }
 \arguments{
@@ -22,6 +23,11 @@ extract_cluster_rules(
 \item{min_support}{Minimum observations matched by a rule (default 5)}
 
 \item{audit_cliffs}{Logical; run local-boundary cliff & fold-support audit (default TRUE)}
+
+\item{rule_scale}{Feature scale used during rule induction: \code{"raw"} (default, native
+feature units) or \code{"within_cell_rank"} (within-observation \verb{[0, 1]} percentile ranks,
+invariant to any monotone per-cell scaling such as \code{CP1K} / \code{CP10K} / \code{CP100K} for
+cross-pipeline rule transfer without affecting clustering).}
 }
 \value{
 Object of class "cluster_rules"

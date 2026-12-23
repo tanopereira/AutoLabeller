@@ -12,8 +12,8 @@ repository-code: "https://github.com/tanopereira/claris"
 url: "https://tanopereira.github.io/claris/"
 doi: "10.5281/zenodo.25393516"
 license: MIT
-version: "0.3.1"
-date-released: "2026-12-20"
+version: "0.4.0"
+date-released: "2026-12-23"
 abstract: >-
   A zero-Python R/C++17 framework for Consensus Linear-memory Auto-K, Rule
   Induction, and Stability triage (CLARIS): multi-metric manifold consensus

@@ -49,6 +49,14 @@
 #'   uniformly in `[0.5 * leiden_resolution, 1.5 * leiden_resolution]`; increase
 #'   (e.g. `1.5`) to resolve finer rare subpopulations in large single-cell
 #'   cohorts.
+#' @param recursive_sws Logical; when `estimate_k = TRUE`, recursively apply
+#'   Stage-2 `SWS` Auto-K inside high-`SWS` child clusters on the consensus
+#'   embedding to resolve multi-scale hierarchies and nested rare pockets
+#'   without extra Stage-1 embeddings (default `FALSE`). Inspect
+#'   `fit$consensus$recursion_log` for the per-node split/stop audit.
+#' @param recursive_sws_threshold Minimum child `SWS` score in `(0, 1)`
+#'   required to accept a recursive Stage-2 split at depth `>= 1` (default `0.55`).
+#' @param recursive_sws_max_depth Maximum Stage-2 `SWS` recursion depth (default `3L`).
 #' @param local_scale Local scaling mode inside embeddings: `"robust_bimodal"`
 #'   (default), `"z_soft"`, `"z_soft_bimodal"`, `"robust"`, or `"none"`.
 #' @param oof_refine Logical; run out-of-fold XGBoost explainability refinement
@@ -64,6 +72,10 @@
 #' @param build_index Logical; build the C++17 inductive manifold index & LCA
 #'   barrier table for `predict(fit, newdata)` (default `TRUE`).
 #' @param rule_max_depth Maximum conjunctive depth for induced rules (default `2L`).
+#' @param rule_scale Feature scale used during IF-THEN rule induction: `"raw"`
+#'   (default, native feature units) or `"within_cell_rank"` (within-observation
+#'   `[0, 1]` percentile ranks, invariant to any monotone per-cell scaling for
+#'   cross-pipeline rule transfer without affecting clustering).
 #' @param transition_threshold Bootstrap margin cutoff flagging transitional
 #'   observations (default `0.25`).
 #' @param seed Optional deterministic integer seed (default `42L`).
@@ -95,6 +107,9 @@ claris <- function(
   min_cluster_frac = "auto",
   merge_threshold = NULL,
   leiden_resolution = 1.0,
+  recursive_sws = FALSE,
+  recursive_sws_threshold = 0.55,
+  recursive_sws_max_depth = 3L,
   local_scale = c("robust_bimodal", "z_soft", "z_soft_bimodal", "robust", "none"),
   oof_refine = TRUE,
   compute_stability = TRUE,
@@ -102,6 +117,7 @@ claris <- function(
   compute_shap = FALSE,
   build_index = TRUE,
   rule_max_depth = 2L,
+  rule_scale = c("raw", "within_cell_rank"),
   transition_threshold = 0.25,
   seed = 42L,
   verbose = FALSE
@@ -110,6 +126,7 @@ claris <- function(
   cutter <- match.arg(cutter)
   consensus_cutter <- match.arg(consensus_cutter)
   local_scale <- match.arg(local_scale)
+  rule_scale <- match.arg(rule_scale)
   eff_min_frac <- resolve_min_cluster_frac(min_cluster_frac, nrow(X))
   if (!is.null(merge_threshold) &&
       (!is.numeric(merge_threshold) || length(merge_threshold) != 1L ||
@@ -119,6 +136,14 @@ claris <- function(
   if (!is.numeric(leiden_resolution) || length(leiden_resolution) != 1L ||
       !is.finite(leiden_resolution) || leiden_resolution <= 0.0) {
     stop("'leiden_resolution' must be a finite positive number.")
+  }
+  if (!is.numeric(recursive_sws_threshold) || length(recursive_sws_threshold) != 1L ||
+      !is.finite(recursive_sws_threshold) || recursive_sws_threshold <= 0.0 || recursive_sws_threshold >= 1.0) {
+    stop("'recursive_sws_threshold' must be a finite number in (0, 1).")
+  }
+  recursive_sws_max_depth <- as.integer(recursive_sws_max_depth)
+  if (!is.finite(recursive_sws_max_depth) || recursive_sws_max_depth < 1L) {
+    stop("'recursive_sws_max_depth' must be an integer >= 1.")
   }
   if (!is.null(seed)) {
     had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -190,6 +215,9 @@ claris <- function(
     oof_refine = isTRUE(oof_refine),
     min_cluster_frac = eff_min_frac,
     merge_threshold = merge_threshold,
+    recursive_sws = isTRUE(recursive_sws),
+    recursive_sws_threshold = as.numeric(recursive_sws_threshold),
+    recursive_sws_max_depth = recursive_sws_max_depth,
     verbose = isTRUE(verbose)
   )
 
@@ -200,7 +228,7 @@ claris <- function(
   }
 
   rules <- if (isTRUE(compute_rules)) {
-    extract_cluster_rules(cons, max_depth = as.integer(rule_max_depth))
+    extract_cluster_rules(cons, max_depth = as.integer(rule_max_depth), rule_scale = rule_scale)
   } else {
     NULL
   }
@@ -241,7 +269,11 @@ claris <- function(
         recurse = isTRUE(recurse),
         min_cluster_frac = eff_min_frac,
         merge_threshold = merge_threshold,
-        leiden_resolution = as.numeric(leiden_resolution)
+        leiden_resolution = as.numeric(leiden_resolution),
+        recursive_sws = isTRUE(recursive_sws),
+        recursive_sws_threshold = as.numeric(recursive_sws_threshold),
+        recursive_sws_max_depth = recursive_sws_max_depth,
+        rule_scale = rule_scale
       ),
       call = match.call()
     ),

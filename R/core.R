@@ -1887,6 +1887,139 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
   list(clusters = best_cl, k_selected = best_k, k_selection = k_sel_df)
 }
 
+# Stage-2 Recursive SWS Auto-K on the already-built consensus embedding & bootstrap table:
+# Always accepts the root split (depth = 0), then recursively zooms into child clusters
+# whose internal SWS(K) >= sws_threshold, logging every split/stop decision for inspection.
+select_k_sws_recursive_v2 <- function(
+  spec,
+  final_emb,
+  cluster_table,
+  k_max,
+  min_cluster_frac = NULL,
+  sws_threshold = 0.55,
+  max_depth = 3L
+) {
+  if (!is.numeric(sws_threshold) || length(sws_threshold) != 1L ||
+      !is.finite(sws_threshold) || sws_threshold <= 0.0 || sws_threshold >= 1.0) {
+    stop("'recursive_sws_threshold' must be a finite number in (0, 1).")
+  }
+  max_depth <- as.integer(max_depth)
+  if (!is.finite(max_depth) || max_depth < 1L) {
+    stop("'recursive_sws_max_depth' must be an integer >= 1.")
+  }
+
+  N <- nrow(final_emb)
+  min_sz_spec <- if (!is.null(spec$min_cluster_size)) as.integer(spec$min_cluster_size) else 5L
+  min_node_n <- max(20L, 4L * min_sz_spec)
+  raw_root_frac <- if (!is.null(min_cluster_frac)) {
+    min_cluster_frac
+  } else if (!is.null(spec$min_cluster_frac)) {
+    spec$min_cluster_frac
+  } else {
+    "auto"
+  }
+  eff_root_frac <- resolve_min_cluster_frac(raw_root_frac, N)
+
+  labels <- rep("C", N)
+  queue <- list(list(idx = seq_len(N), name = "C", parent = NA_character_, depth = 0L))
+  log_rows <- list()
+  root_k_sel <- NULL
+
+  add_log <- function(node, action, k_sel = 1L, sil = NA_real_, nm = NA_real_,
+                      sws = NA_real_, child_sizes = "") {
+    log_rows[[length(log_rows) + 1L]] <<- data.frame(
+      node = node$name,
+      parent = node$parent,
+      depth = as.integer(node$depth),
+      n_obs = length(node$idx),
+      action = action,
+      k_selected = as.integer(k_sel),
+      silhouette = as.numeric(sil),
+      norm_margin = as.numeric(nm),
+      sws = as.numeric(sws),
+      child_sizes = as.character(child_sizes),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  while (length(queue) > 0L) {
+    node <- queue[[1L]]
+    queue <- queue[-1L]
+    idx <- node$idx
+    n_sub <- length(idx)
+
+    if (node$depth >= max_depth) {
+      labels[idx] <- node$name
+      add_log(node, "stop_depth")
+      next
+    }
+    if (node$depth > 0L && n_sub < min_node_n) {
+      labels[idx] <- node$name
+      add_log(node, "stop_size")
+      next
+    }
+
+    sub_emb <- final_emb[idx, , drop = FALSE]
+    sub_ct <- cluster_table[idx, , drop = FALSE]
+    if (node$depth == 0L) {
+      eff_mcf <- eff_root_frac
+      k_hi <- min(as.integer(k_max), max(2L, as.integer(floor(n_sub / 6L))))
+    } else {
+      eff_mcf <- min(0.20, max(min(eff_root_frac, 0.02), min_sz_spec / n_sub))
+      k_hi <- min(as.integer(k_max), max(2L, as.integer(floor(n_sub / 10L))))
+    }
+
+    res <- tryCatch(
+      select_k_sws_v2(spec, sub_emb, sub_ct, k_max = k_hi, min_cluster_frac = eff_mcf),
+      error = function(e) NULL
+    )
+    if (node$depth == 0L && !is.null(res)) {
+      root_k_sel <- res$k_selection
+    }
+    if (is.null(res) || is.null(res$k_selection)) {
+      labels[idx] <- node$name
+      add_log(node, "stop_invalid")
+      next
+    }
+
+    ks <- res$k_selection
+    best_row <- ks[ks$selected, , drop = FALSE]
+    best_sil <- if (nrow(best_row) == 1L && is.finite(best_row$silhouette)) best_row$silhouette else NA_real_
+    best_nm <- if (nrow(best_row) == 1L && is.finite(best_row$norm_margin)) best_row$norm_margin else NA_real_
+    best_sws <- if (nrow(best_row) == 1L && is.finite(best_row$sws)) best_row$sws else 0.0
+
+    # Always accept depth-0 root split; gate depth >= 1 child splits by sws_threshold
+    if (res$k_selected < 2L || (node$depth > 0L && best_sws < sws_threshold)) {
+      labels[idx] <- node$name
+      add_log(node, "stop_sws", k_sel = res$k_selected, sil = best_sil, nm = best_nm, sws = best_sws)
+      next
+    }
+
+    cl_sub <- as.character(res$clusters)
+    u_cl <- sort(unique(cl_sub))
+    sz_str <- paste(as.integer(table(cl_sub)[u_cl]), collapse = ",")
+    add_log(node, "split", k_sel = length(u_cl), sil = best_sil, nm = best_nm, sws = best_sws, child_sizes = sz_str)
+
+    for (u in u_cl) {
+      queue[[length(queue) + 1L]] <- list(
+        idx = idx[cl_sub == u],
+        name = paste0(node$name, ".", u),
+        parent = node$name,
+        depth = node$depth + 1L
+      )
+    }
+  }
+
+  final_cl <- as.integer(factor(labels))
+  rec_log <- do.call(rbind, log_rows)
+  list(
+    clusters = final_cl,
+    k_selected = length(unique(final_cl)),
+    k_selection = root_k_sel,
+    recursion_log = rec_log
+  )
+}
+
 #' Resolve a V2 cluster ensemble to final consensus clusters
 #' @param ensemble Object of class `"cluster_ensemble_v2"`
 #' @param k_final Target final number of clusters (or blind upper bound `k_max` when `estimate_k = TRUE`)
@@ -1903,6 +2036,13 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
 #'   Default `NULL` uses `0.12` when `estimate_k = TRUE` and disables forced pruning
 #'   below `k_final` when `estimate_k = FALSE` (passing a numeric value opts into OOF
 #'   pruning below `k_final` under fixed-K).
+#' @param recursive_sws Logical; when `estimate_k = TRUE`, recursively apply Stage-2
+#'   `SWS` Auto-K inside high-`SWS` child clusters on the consensus embedding to
+#'   resolve multi-scale and nested rare subpopulations without extra Stage-1
+#'   embeddings (default `FALSE`).
+#' @param recursive_sws_threshold Minimum child `SWS` score in `(0, 1)` required to
+#'   accept a recursive Stage-2 split at depth `>= 1` (default `0.55`).
+#' @param recursive_sws_max_depth Maximum Stage-2 `SWS` recursion depth (default `3L`).
 #' @param raw_df Original input data for OOF refinement and downstream explanations
 #' @param n_threads Number of threads for consensus UMAP
 #' @param verbose Logical; print progress details
@@ -1919,6 +2059,9 @@ resolve_consensus.cluster_ensemble_v2 <- function(
   overcluster_factor = 1.35,
   min_cluster_frac = NULL,
   merge_threshold = NULL,
+  recursive_sws = FALSE,
+  recursive_sws_threshold = 0.55,
+  recursive_sws_max_depth = 3L,
   raw_df = ensemble$raw_df,
   n_threads = .default_threads(),
   verbose = FALSE,
@@ -2002,16 +2145,30 @@ resolve_consensus.cluster_ensemble_v2 <- function(
   oof_cal <- NULL
   rep_info <- NULL
   k_sel_df <- NULL
+  rec_log_df <- NULL
   if (isTRUE(estimate_k)) {
-    sws_res <- select_k_sws_v2(
-      ensemble$spec,
-      final_emb,
-      X,
-      k_max = as.integer(k_final),
-      min_cluster_frac = min_cluster_frac
-    )
+    sws_res <- if (isTRUE(recursive_sws)) {
+      select_k_sws_recursive_v2(
+        ensemble$spec,
+        final_emb,
+        X,
+        k_max = as.integer(k_final),
+        min_cluster_frac = min_cluster_frac,
+        sws_threshold = recursive_sws_threshold,
+        max_depth = as.integer(recursive_sws_max_depth)
+      )
+    } else {
+      select_k_sws_v2(
+        ensemble$spec,
+        final_emb,
+        X,
+        k_max = as.integer(k_final),
+        min_cluster_frac = min_cluster_frac
+      )
+    }
     clus_init <- sws_res$clusters
     k_sel_df <- sws_res$k_selection
+    rec_log_df <- sws_res$recursion_log
     if (isTRUE(oof_refine) && !is.null(raw_df) && length(unique(clus_init)) >= 2L) {
       eff_thresh <- if (!is.null(merge_threshold)) merge_threshold else 0.12
       refined <- refine_clusters_oof(
@@ -2069,7 +2226,8 @@ resolve_consensus.cluster_ensemble_v2 <- function(
       oof_confusion = oof_conf,
       oof_calibration = oof_cal,
       replicate_info = rep_info,
-      k_selection = k_sel_df
+      k_selection = k_sel_df,
+      recursion_log = rec_log_df
     ),
     class = c("consensus_result_v2", "consensus_result")
   )
@@ -3077,7 +3235,67 @@ parse_single_tree_rules <- function(bst, mat, y_bin, min_support = 5L) {
   if (!is.null(best)) best else fallback
 }
 
-#' Extract concise, auditable IF-THEN feature rules per cluster in original units
+# Monotone-scale-invariant within-cell percentile rank transform in [0, 1].
+# Preserves sparsity on dgCMatrix (exact zeros stay 0; positive entries mapped to
+# within-cell percentile rank among all panel features).
+transform_within_cell_rank <- function(mat) {
+  n_rows <- nrow(mat)
+  n_cols <- ncol(mat)
+  if (n_rows == 0L || n_cols == 0L) return(mat)
+
+  if (inherits(mat, "sparseMatrix")) {
+    rmat <- methods::as(mat, "RsparseMatrix")
+    p <- rmat@p
+    x <- as.numeric(rmat@x)
+    for (i in seq_len(n_rows)) {
+      start <- p[i] + 1L
+      end <- p[i + 1L]
+      if (start <= end) {
+        idx <- start:end
+        v <- x[idx]
+        pos <- which(v > 0)
+        if (length(pos) == length(v)) {
+          n_zero <- n_cols - length(v)
+          x[idx] <- (rank(v, ties.method = "average") + n_zero) / n_cols
+        } else {
+          # Handle rare sparse matrices with negative entries faithfully
+          full_v <- numeric(n_cols)
+          full_v[rmat@j[idx] + 1L] <- v
+          rk <- rank(full_v, ties.method = "average") / n_cols
+          x[idx] <- rk[rmat@j[idx] + 1L]
+        }
+      }
+    }
+    rmat@x <- x
+    out <- methods::as(rmat, "CsparseMatrix")
+    rownames(out) <- rownames(mat)
+    colnames(out) <- colnames(mat)
+    return(out)
+  }
+
+  out <- matrix(NA_real_, nrow = n_rows, ncol = n_cols, dimnames = dimnames(mat))
+  for (i in seq_len(n_rows)) {
+    v <- mat[i, ]
+    fin <- is.finite(v)
+    if (!any(fin)) next
+    vf <- v[fin]
+    if (all(vf >= 0)) {
+      nz <- which(vf > 0)
+      n_tot <- length(vf)
+      res_v <- numeric(n_tot)
+      if (length(nz) > 0L) {
+        n_zero <- n_tot - length(nz)
+        res_v[nz] <- (rank(vf[nz], ties.method = "average") + n_zero) / n_tot
+      }
+      out[i, fin] <- res_v
+    } else {
+      out[i, fin] <- rank(vf, ties.method = "average") / length(vf)
+    }
+  }
+  out
+}
+
+#' Extract concise, auditable IF-THEN feature rules per cluster in original or rank units
 #'
 #' Fits shallow class-balanced binary decision trees (works natively on dense and sparse dgCMatrix),
 #' competes exact 1D Fisher target-ordered categorical subset rules on nominal columns (<= 64 levels),
@@ -3088,6 +3306,10 @@ parse_single_tree_rules <- function(bst, mat, y_bin, min_support = 5L) {
 #' @param max_depth Maximum number of conjunctive conditions per rule (default 2)
 #' @param min_support Minimum observations matched by a rule (default 5)
 #' @param audit_cliffs Logical; run local-boundary cliff & fold-support audit (default TRUE)
+#' @param rule_scale Feature scale used during rule induction: `"raw"` (default, native
+#'   feature units) or `"within_cell_rank"` (within-observation `[0, 1]` percentile ranks,
+#'   invariant to any monotone per-cell scaling such as `CP1K` / `CP10K` / `CP100K` for
+#'   cross-pipeline rule transfer without affecting clustering).
 #' @return Object of class "cluster_rules"
 #' @export
 extract_cluster_rules <- function(
@@ -3095,8 +3317,10 @@ extract_cluster_rules <- function(
   raw_df = NULL,
   max_depth = 2L,
   min_support = 5L,
-  audit_cliffs = TRUE
+  audit_cliffs = TRUE,
+  rule_scale = c("raw", "within_cell_rank")
 ) {
+  rule_scale <- match.arg(rule_scale)
   if (inherits(consensus, c("claris_fit", "autolabeller_fit"))) {
     consensus <- consensus$consensus
   }
@@ -3139,6 +3363,9 @@ extract_cluster_rules <- function(
     }
   } else {
     mat_keep[!is.finite(mat_keep)] <- NA_real_
+  }
+  if (identical(rule_scale, "within_cell_rank")) {
+    mat_keep <- transform_within_cell_rank(mat_keep)
   }
 
   cl_keep <- as.character(clusters[keep])
@@ -3234,14 +3461,15 @@ extract_cluster_rules <- function(
   }
 
   structure(
-    list(rules = do.call(rbind, rows)),
+    list(rules = do.call(rbind, rows), rule_scale = rule_scale),
     class = "cluster_rules"
   )
 }
 
 #' @export
 print.cluster_rules <- function(x, ...) {
-  cat("=== Induced Cluster IF-THEN Rules ===\n")
+  sc <- if (!is.null(x$rule_scale)) x$rule_scale else "raw"
+  cat(sprintf("=== Induced Cluster IF-THEN Rules (scale: %s) ===\n", sc))
   df_r <- as.data.frame(x$rules)
   df_r$precision <- round(df_r$precision, 3L)
   df_r$recall <- round(df_r$recall, 3L)
