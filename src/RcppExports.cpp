@@ -65,8 +65,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // cpp_query_manifold_inductive
-List cpp_query_manifold_inductive(NumericMatrix X_ref, Nullable<IntegerMatrix> nom_slots_ref, Nullable<NumericMatrix> nom_rho_ref, Nullable<NumericVector> nu_nom, IntegerVector adj_offsets, IntegerVector adj_ids, IntegerVector entry_seeds, NumericVector core_dist_ref, double median_core, IntegerVector labels_ref, NumericMatrix X_new, Nullable<IntegerMatrix> nom_slots_new, Nullable<NumericMatrix> nom_rho_new, int k_probe, int n_threads);
-RcppExport SEXP _claris_cpp_query_manifold_inductive(SEXP X_refSEXP, SEXP nom_slots_refSEXP, SEXP nom_rho_refSEXP, SEXP nu_nomSEXP, SEXP adj_offsetsSEXP, SEXP adj_idsSEXP, SEXP entry_seedsSEXP, SEXP core_dist_refSEXP, SEXP median_coreSEXP, SEXP labels_refSEXP, SEXP X_newSEXP, SEXP nom_slots_newSEXP, SEXP nom_rho_newSEXP, SEXP k_probeSEXP, SEXP n_threadsSEXP) {
+List cpp_query_manifold_inductive(NumericMatrix X_ref, Nullable<IntegerMatrix> nom_slots_ref, Nullable<NumericMatrix> nom_rho_ref, Nullable<NumericVector> nu_nom, IntegerVector adj_offsets, IntegerVector adj_ids, IntegerVector entry_seeds, NumericVector core_dist_ref, double median_core, IntegerVector labels_ref, NumericMatrix X_new, Nullable<IntegerMatrix> nom_slots_new, Nullable<NumericMatrix> nom_rho_new, int k_probe, int n_threads, Nullable<NumericVector> margin_ref, Nullable<NumericVector> stability_ref, bool exclude_self);
+RcppExport SEXP _claris_cpp_query_manifold_inductive(SEXP X_refSEXP, SEXP nom_slots_refSEXP, SEXP nom_rho_refSEXP, SEXP nu_nomSEXP, SEXP adj_offsetsSEXP, SEXP adj_idsSEXP, SEXP entry_seedsSEXP, SEXP core_dist_refSEXP, SEXP median_coreSEXP, SEXP labels_refSEXP, SEXP X_newSEXP, SEXP nom_slots_newSEXP, SEXP nom_rho_newSEXP, SEXP k_probeSEXP, SEXP n_threadsSEXP, SEXP margin_refSEXP, SEXP stability_refSEXP, SEXP exclude_selfSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -85,7 +85,10 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Nullable<NumericMatrix> >::type nom_rho_new(nom_rho_newSEXP);
     Rcpp::traits::input_parameter< int >::type k_probe(k_probeSEXP);
     Rcpp::traits::input_parameter< int >::type n_threads(n_threadsSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_query_manifold_inductive(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe, n_threads));
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type margin_ref(margin_refSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type stability_ref(stability_refSEXP);
+    Rcpp::traits::input_parameter< bool >::type exclude_self(exclude_selfSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_query_manifold_inductive(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe, n_threads, margin_ref, stability_ref, exclude_self));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -161,7 +164,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_claris_cpp_deterministic_knn", (DL_FUNC) &_claris_cpp_deterministic_knn, 8},
     {"_claris_cpp_fuzzy_mreach_genie", (DL_FUNC) &_claris_cpp_fuzzy_mreach_genie, 10},
     {"_claris_cpp_lca_barrier_pairs", (DL_FUNC) &_claris_cpp_lca_barrier_pairs, 6},
-    {"_claris_cpp_query_manifold_inductive", (DL_FUNC) &_claris_cpp_query_manifold_inductive, 15},
+    {"_claris_cpp_query_manifold_inductive", (DL_FUNC) &_claris_cpp_query_manifold_inductive, 18},
     {"_claris_cpp_detect_entity_clusters", (DL_FUNC) &_claris_cpp_detect_entity_clusters, 5},
     {"_claris_cpp_fast_cutree", (DL_FUNC) &_claris_cpp_fast_cutree, 2},
     {"_claris_select_pacmap_pairs_cpp", (DL_FUNC) &_claris_select_pacmap_pairs_cpp, 8},

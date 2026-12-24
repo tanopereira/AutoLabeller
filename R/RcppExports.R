@@ -62,10 +62,13 @@ cpp_lca_barrier_pairs <- function(merge_left, merge_right, merge_weight, n_nodes
 #' @param nom_rho_new Optional query nominal reliability weights
 #' @param k_probe Number of neighbors to probe (default 10)
 #' @param n_threads Number of C++17 worker threads (default 1)
-#' @return List with `predicted_cluster`, `neighbor_agreement`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
+#' @param margin_ref Optional reference bootstrap LOO stability margins (length n_ref)
+#' @param stability_ref Optional reference bootstrap LOO stability scores (length n_ref)
+#' @param exclude_self Logical; skip self index `rid == q` for leave-one-out training queries (default FALSE)
+#' @return List with `predicted_cluster`, `neighbor_agreement`, `vote_margin`, `vote_entropy`, `projected_margin`, `projected_stability`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
 #' @export
-cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new = NULL, nom_rho_new = NULL, k_probe = 10L, n_threads = 1L) {
-    .Call(`_claris_cpp_query_manifold_inductive`, X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe, n_threads)
+cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new = NULL, nom_rho_new = NULL, k_probe = 10L, n_threads = 1L, margin_ref = NULL, stability_ref = NULL, exclude_self = FALSE) {
+    .Call(`_claris_cpp_query_manifold_inductive`, X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe, n_threads, margin_ref, stability_ref, exclude_self)
 }
 
 #' Fast NN-Descent Entity-Cluster / Replicate-Gap Detector

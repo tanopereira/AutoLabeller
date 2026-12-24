@@ -1440,7 +1440,10 @@ NumericVector cpp_lca_barrier_pairs(
 //' @param nom_rho_new Optional query nominal reliability weights
 //' @param k_probe Number of neighbors to probe (default 10)
 //' @param n_threads Number of C++17 worker threads (default 1)
-//' @return List with `predicted_cluster`, `neighbor_agreement`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
+//' @param margin_ref Optional reference bootstrap LOO stability margins (length n_ref)
+//' @param stability_ref Optional reference bootstrap LOO stability scores (length n_ref)
+//' @param exclude_self Logical; skip self index `rid == q` for leave-one-out training queries (default FALSE)
+//' @return List with `predicted_cluster`, `neighbor_agreement`, `vote_margin`, `vote_entropy`, `projected_margin`, `projected_stability`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
 //' @export
 // [[Rcpp::export]]
 List cpp_query_manifold_inductive(
@@ -1458,7 +1461,10 @@ List cpp_query_manifold_inductive(
     Nullable<IntegerMatrix> nom_slots_new = R_NilValue,
     Nullable<NumericMatrix> nom_rho_new = R_NilValue,
     int k_probe = 10,
-    int n_threads = 1
+    int n_threads = 1,
+    Nullable<NumericVector> margin_ref = R_NilValue,
+    Nullable<NumericVector> stability_ref = R_NilValue,
+    bool exclude_self = false
 ) {
   ManifoldSpace ref_space;
   ref_space.init_from_r(X_ref, nom_slots_ref, nom_rho_ref, nu_nom);
@@ -1480,6 +1486,19 @@ List cpp_query_manifold_inductive(
   std::vector<double> core_ref_v(core_dist_ref.begin(), core_dist_ref.end());
   std::vector<int> labs_ref_v(labels_ref.begin(), labels_ref.end());
 
+  std::vector<double> margin_ref_v;
+  if (margin_ref.isNotNull()) {
+    NumericVector mv(margin_ref);
+    if (mv.size() == n_ref) margin_ref_v.assign(mv.begin(), mv.end());
+  }
+  std::vector<double> stab_ref_v;
+  if (stability_ref.isNotNull()) {
+    NumericVector sv(stability_ref);
+    if (sv.size() == n_ref) stab_ref_v.assign(sv.begin(), sv.end());
+  }
+  const bool has_margin_ref = !margin_ref_v.empty();
+  const bool has_stab_ref = !stab_ref_v.empty();
+
   int max_lab = 1;
   for (size_t i = 0; i < labs_ref_v.size(); ++i) {
     if (labs_ref_v[i] != NA_INTEGER && labs_ref_v[i] > max_lab) max_lab = labs_ref_v[i];
@@ -1487,18 +1506,26 @@ List cpp_query_manifold_inductive(
 
   std::vector<int> pred_cluster_v(n_q, 1);
   std::vector<double> nbr_agree_v(n_q, 0.0);
+  std::vector<double> vote_margin_v(n_q, 0.0);
+  std::vector<double> vote_entropy_v(n_q, 0.0);
+  std::vector<double> proj_margin_v(n_q, NA_REAL);
+  std::vector<double> proj_stab_v(n_q, NA_REAL);
   std::vector<double> log_core_v(n_q, 0.0);
   std::vector<double> bridge_v(n_q, 0.0);
   std::vector<int> nearest_id_v(n_q, 1);
   std::vector<double> nearest_dist_v(n_q, 0.0);
 
   const int kp = std::clamp(k_probe, 1, std::max(1, n_ref));
-  const int ef = std::max(32, kp * 4);
+  const int kp_query = exclude_self ? std::min(n_ref, kp + 1) : kp;
+  const int ef = std::max(32, kp_query * 4);
+  const double inv_log_k = (max_lab > 1) ? (1.0 / std::log(static_cast<double>(max_lab))) : 0.0;
   const int T = (n_q >= 64) ? claris_par::resolve_threads(n_threads) : 1;
 
   claris_par::parallel_for_ranges(n_q, T, [&](int beg, int end, int) {
     DeterministicNNDescent::QueryScratch sc;
+    std::vector<DistId> raw_nbrs;
     std::vector<DistId> nbrs;
+    nbrs.reserve(static_cast<size_t>(kp_query));
     std::vector<double> votes(static_cast<size_t>(max_lab) + 1u, 0.0);
 
     for (int q = beg; q < end; ++q) {
@@ -1506,7 +1533,18 @@ List cpp_query_manifold_inductive(
                    qry_space.row_ptr(q),
                    qry_space.nom_slot_ptr(q),
                    qry_space.nom_rho_ptr(q),
-                   kp, ef, sc, nbrs);
+                   kp_query, ef, sc, raw_nbrs);
+      nbrs.clear();
+      if (exclude_self) {
+        for (const auto& nb : raw_nbrs) {
+          if (nb.id == q) continue;
+          nbrs.push_back(nb);
+          if (static_cast<int>(nbrs.size()) >= kp) break;
+        }
+        if (nbrs.empty()) nbrs = raw_nbrs;
+      } else {
+        nbrs = raw_nbrs;
+      }
       if (nbrs.empty()) continue;
 
       const int m = static_cast<int>(nbrs.size());
@@ -1526,32 +1564,72 @@ List cpp_query_manifold_inductive(
 
       std::fill(votes.begin(), votes.end(), 0.0);
       double w_sum = 0.0;
+      double m_num = 0.0, m_den = 0.0;
+      double s_num = 0.0, s_den = 0.0;
       const double scale = std::max(1e-5, static_cast<double>(d_core_q));
       for (int t = 0; t < m; ++t) {
         int32_t rid = nbrs[t].id;
-        int lab = labs_ref_v[rid];
-        if (lab == NA_INTEGER || lab < 1 || lab > max_lab) continue;
         double dt = std::sqrt(std::max(0.0f, nbrs[t].dist));
         double wt = std::exp(-dt / scale);
-        votes[lab] += wt;
-        w_sum += wt;
+        int lab = labs_ref_v[rid];
+        if (lab != NA_INTEGER && lab >= 1 && lab <= max_lab) {
+          votes[lab] += wt;
+          w_sum += wt;
+        }
+        if (has_margin_ref) {
+          double mv = margin_ref_v[rid];
+          if (std::isfinite(mv)) {
+            m_num += wt * mv;
+            m_den += wt;
+          }
+        }
+        if (has_stab_ref) {
+          double sv = stab_ref_v[rid];
+          if (std::isfinite(sv)) {
+            s_num += wt * sv;
+            s_den += wt;
+          }
+        }
       }
       int best_c = 1;
       double best_v = -1.0;
+      double second_v = 0.0;
       for (int c = 1; c <= max_lab; ++c) {
-        if (votes[c] > best_v) {
-          best_v = votes[c];
+        double vc = votes[c];
+        if (vc > best_v) {
+          if (best_v > 0.0) second_v = best_v;
+          best_v = vc;
           best_c = c;
+        } else if (vc > second_v) {
+          second_v = vc;
         }
       }
       pred_cluster_v[q] = best_c;
-      nbr_agree_v[q] = (w_sum > 0.0) ? (best_v / w_sum) : 0.0;
+      if (w_sum > 0.0) {
+        const double inv_w = 1.0 / w_sum;
+        nbr_agree_v[q] = best_v * inv_w;
+        vote_margin_v[q] = std::max(0.0, (best_v - second_v) * inv_w);
+        if (inv_log_k > 0.0) {
+          double ent = 0.0;
+          for (int c = 1; c <= max_lab; ++c) {
+            double pc = votes[c] * inv_w;
+            if (pc > 1e-12) ent -= pc * std::log(pc);
+          }
+          vote_entropy_v[q] = std::clamp(ent * inv_log_k, 0.0, 1.0);
+        }
+      }
+      if (m_den > 0.0) proj_margin_v[q] = m_num / m_den;
+      if (s_den > 0.0) proj_stab_v[q] = s_num / s_den;
     }
   });
 
   return List::create(
     Named("predicted_cluster") = IntegerVector(pred_cluster_v.begin(), pred_cluster_v.end()),
     Named("neighbor_agreement") = NumericVector(nbr_agree_v.begin(), nbr_agree_v.end()),
+    Named("vote_margin") = NumericVector(vote_margin_v.begin(), vote_margin_v.end()),
+    Named("vote_entropy") = NumericVector(vote_entropy_v.begin(), vote_entropy_v.end()),
+    Named("projected_margin") = NumericVector(proj_margin_v.begin(), proj_margin_v.end()),
+    Named("projected_stability") = NumericVector(proj_stab_v.begin(), proj_stab_v.end()),
     Named("log_core_dist") = NumericVector(log_core_v.begin(), log_core_v.end()),
     Named("bridge_score") = NumericVector(bridge_v.begin(), bridge_v.end()),
     Named("nearest_id") = IntegerVector(nearest_id_v.begin(), nearest_id_v.end()),

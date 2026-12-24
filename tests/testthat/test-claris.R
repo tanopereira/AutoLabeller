@@ -796,3 +796,67 @@ test_that("C++17 std::thread parallelism is deterministic and respects n_threads
   expect_equal(length(unique(s_w)), length(s_w))
   expect_gt(sum(s_w <= 100L), 75L)
 })
+
+test_that("inductive projection exposes vote_margin, vote_entropy, projected_margin/stability, and LOO exclude_self", {
+  set.seed(202605)
+  n_per <- 45L
+  X_tr <- rbind(
+    matrix(rnorm(n_per * 4L, -3.5, 0.35), n_per, 4L),
+    matrix(rnorm(n_per * 4L,  3.5, 0.35), n_per, 4L)
+  )
+  colnames(X_tr) <- paste0("F", 1:4)
+
+  fit <- claris(
+    X_tr, k = 2L, embedder = "pacmap", iter = 8L, n_threads = 2L,
+    oof_refine = FALSE, compute_stability = TRUE, compute_rules = FALSE,
+    compute_shap = FALSE, build_index = TRUE, seed = 42L
+  )
+
+  expect_false(is.null(fit$manifold_index$margin_ref))
+  expect_false(is.null(fit$manifold_index$stability_ref))
+  expect_equal(length(fit$manifold_index$margin_ref), nrow(X_tr))
+  expect_equal(length(fit$manifold_index$stability_ref), nrow(X_tr))
+
+  # Core points vs midpoint boundary + far OOD point
+  X_probe <- rbind(
+    matrix(c(-3.5, -3.5, -3.5, -3.5), nrow = 1L),
+    matrix(c( 3.5,  3.5,  3.5,  3.5), nrow = 1L),
+    matrix(c( 0.0,  0.0,  0.0,  0.0), nrow = 1L),
+    matrix(c(25.0, 25.0, 25.0, 25.0), nrow = 1L)
+  )
+  colnames(X_probe) <- colnames(X_tr)
+
+  pr1 <- predict_clusters_inductive(fit$manifold_index, X_probe, k_probe = 10L, n_threads = 1L)
+  pr2 <- predict_clusters_inductive(fit$manifold_index, X_probe, k_probe = 10L, n_threads = 2L)
+  expect_identical(pr1, pr2)
+  expect_true(all(c("vote_margin", "vote_entropy", "projected_margin", "projected_stability") %in% names(pr1)))
+  expect_true(all(is.finite(pr1$vote_margin) & pr1$vote_margin >= 0 & pr1$vote_margin <= 1))
+  expect_true(all(is.finite(pr1$vote_entropy) & pr1$vote_entropy >= 0 & pr1$vote_entropy <= 1))
+  expect_true(all(is.finite(pr1$projected_margin) & pr1$projected_margin >= -1 & pr1$projected_margin <= 1))
+  expect_true(all(is.finite(pr1$projected_stability) & pr1$projected_stability >= 0 & pr1$projected_stability <= 1))
+
+  # Core points have higher vote_margin and lower bridge_score than boundary/OOD
+  expect_gt(pr1$vote_margin[1L], pr1$vote_margin[3L])
+  expect_lt(pr1$vote_entropy[1L], pr1$vote_entropy[3L])
+  expect_lt(pr1$bridge_score[1L], pr1$bridge_score[4L])
+
+  # LOO exclude_self = TRUE skips self index on training rows
+  pr_self <- predict_clusters_inductive(fit$manifold_index, X_tr, k_probe = 10L, exclude_self = FALSE)
+  pr_loo  <- predict_clusters_inductive(fit$manifold_index, X_tr, k_probe = 10L, exclude_self = TRUE)
+  expect_true(all(pr_self$nearest_train_id == seq_len(nrow(X_tr))))
+  expect_equal(max(pr_self$nearest_dist), 0, tolerance = 1e-12)
+  expect_true(all(pr_loo$nearest_train_id != seq_len(nrow(X_tr))))
+  expect_true(all(pr_loo$nearest_dist > 0))
+  expect_true(all(pr_loo$bridge_score > 0))
+  expect_true(all(is.finite(pr_loo$projected_margin)))
+
+  # Backward-compatible when stability was not computed (margin_ref = NULL)
+  idx_nostab <- build_manifold_index(fit$clusters, raw_df = X_tr, k = 10L, seed = 42L)
+  expect_null(idx_nostab$margin_ref)
+  expect_null(idx_nostab$stability_ref)
+  pr_nostab <- predict_clusters_inductive(idx_nostab, X_probe, k_probe = 10L)
+  expect_true(all(is.na(pr_nostab$projected_margin)))
+  expect_true(all(is.na(pr_nostab$projected_stability)))
+  expect_true(all(is.finite(pr_nostab$vote_margin)))
+  expect_true(all(is.finite(pr_nostab$vote_entropy)))
+})

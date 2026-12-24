@@ -253,7 +253,8 @@ claris <- function(
       cons,
       k = min(16L, max(4L, as.integer(n_neighbors))),
       scale_mode = "z_soft",
-      seed = if (is.null(seed)) 42L else as.integer(seed)
+      seed = if (is.null(seed)) 42L else as.integer(seed),
+      stability = stab
     )
   } else {
     NULL

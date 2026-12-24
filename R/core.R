@@ -2293,13 +2293,17 @@ build_manifold_index <- function(
   gini_threshold = 0.45,
   scale_mode = c("z_soft", "robust"),
   seed = 42L,
-  n_threads = NULL
+  n_threads = NULL,
+  stability = NULL
 ) {
   scale_mode <- match.arg(scale_mode)
   if (!ensure_manifold_bridge()) {
     stop("C++ manifold_bridge.cpp is required for build_manifold_index().")
   }
   if (inherits(consensus, c("claris_fit", "autolabeller_fit"))) {
+    if (is.null(stability) && !is.null(consensus$stability)) {
+      stability <- consensus$stability
+    }
     consensus <- consensus$consensus
   }
   if (is.null(raw_df) && is.list(consensus)) {
@@ -2372,6 +2376,17 @@ build_manifold_index <- function(
   # Training reference OOD distribution (log_core_dist) for calibrated OOD thresholding
   train_log_core <- log1p(gm$core_dist / max(1e-5, gm$median_core))
 
+  margin_ref <- NULL
+  stability_ref <- NULL
+  if (!is.null(stability) && is.list(stability) && !is.null(stability$obs)) {
+    if ("margin" %in% names(stability$obs) && length(stability$obs$margin) == n) {
+      margin_ref <- as.numeric(stability$obs$margin)
+    }
+    if ("stability" %in% names(stability$obs) && length(stability$obs$stability) == n) {
+      stability_ref <- as.numeric(stability$obs$stability)
+    }
+  }
+
   structure(
     list(
       X_ref = sp$X,
@@ -2392,7 +2407,9 @@ build_manifold_index <- function(
       merge_weight = gm$merge_weight,
       cluster_barriers = barrier_mat,
       cluster_medoids = stats::setNames(medoids, cl_lvls),
-      train_log_core_q95 = as.numeric(stats::quantile(train_log_core, 0.95, names = FALSE))
+      train_log_core_q95 = as.numeric(stats::quantile(train_log_core, 0.95, names = FALSE)),
+      margin_ref = margin_ref,
+      stability_ref = stability_ref
     ),
     class = c("claris_manifold_index", "autolabeller_manifold_index")
   )
@@ -2402,20 +2419,25 @@ build_manifold_index <- function(
 #'
 #' Projects unseen observations onto a fitted CLARIS manifold index in milliseconds
 #' without refitting embeddings or XGBoost, returning predicted cluster, local neighbor
-#' agreement, OOD density/bridge scores, and an `is_ood` alert flag.
+#' agreement, vote margin/entropy, projected bootstrap margin/stability, OOD density/bridge
+#' scores, and an `is_ood` alert flag.
 #' @param index A "claris_manifold_index" (or "consensus_result" with raw_df)
 #' @param newdata New observations (same schema as training raw_df)
 #' @param k_probe Number of manifold neighbors to probe (default 10)
 #' @param bridge_ood_threshold Threshold on bridge_score for OOD flagging (default 1.25)
 #' @param n_threads Number of threads for C++17 inductive projection (`NULL` = automatic)
-#' @return Tibble with predicted_cluster, neighbor_agreement, log_core_dist, bridge_score, nearest_train_id, nearest_dist, is_ood
+#' @param exclude_self Logical; skip self index on leave-one-out training queries (default FALSE)
+#' @return Tibble with predicted_cluster, neighbor_agreement, vote_margin, vote_entropy,
+#'   projected_margin, projected_stability, log_core_dist, bridge_score, nearest_train_id,
+#'   nearest_dist, is_ood
 #' @export
 predict_clusters_inductive <- function(
   index,
   newdata,
   k_probe = 10L,
   bridge_ood_threshold = 1.25,
-  n_threads = NULL
+  n_threads = NULL,
+  exclude_self = FALSE
 ) {
   if (!ensure_manifold_bridge()) {
     stop("C++ manifold_bridge.cpp is required for predict_clusters_inductive().")
@@ -2441,7 +2463,10 @@ predict_clusters_inductive <- function(
     nom_slots_new = sp_new$nom_slots,
     nom_rho_new = sp_new$nom_rho,
     k_probe = as.integer(k_probe),
-    n_threads = th
+    n_threads = th,
+    margin_ref = index$margin_ref,
+    stability_ref = index$stability_ref,
+    exclude_self = isTRUE(exclude_self)
   )
 
   pred_lbl <- index$cluster_levels[pmax(1L, pmin(length(index$cluster_levels), q$predicted_cluster))]
@@ -2451,6 +2476,10 @@ predict_clusters_inductive <- function(
     obs_id = seq_len(nrow(sp_new$X)),
     predicted_cluster = pred_lbl,
     neighbor_agreement = q$neighbor_agreement,
+    vote_margin = q$vote_margin,
+    vote_entropy = q$vote_entropy,
+    projected_margin = q$projected_margin,
+    projected_stability = q$projected_stability,
     log_core_dist = q$log_core_dist,
     bridge_score = q$bridge_score,
     nearest_train_id = q$nearest_id,
