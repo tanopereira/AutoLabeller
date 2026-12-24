@@ -76,9 +76,9 @@ pacmap_embed <- function(
     max(2L, as.integer(n_components))
   }
   th <- if (is.null(n_threads)) {
-    min(.default_threads(), 4L)
+    if (N < 500L) min(.default_threads(), 4L) else .default_threads()
   } else {
-    as.integer(n_threads)
+    .default_threads(n_threads)
   }
 
   n_nb <- max(2L, min(as.integer(n_neighbors), N - 2L))
@@ -96,7 +96,13 @@ pacmap_embed <- function(
   if (use_det) {
     Xm <- as.matrix(X)
     storage.mode(Xm) <- "double"
-    nn_raw <- cpp_deterministic_knn(Xm, k = as.integer(k_search), seed = seed_use, build_search_graph = FALSE)
+    nn_raw <- cpp_deterministic_knn(
+      Xm,
+      k = as.integer(k_search),
+      seed = seed_use,
+      build_search_graph = FALSE,
+      n_threads = th
+    )
     nn <- list(
       idx = cbind(seq_len(N), nn_raw$idx),
       dist = cbind(rep(0, N), nn_raw$dist)
@@ -122,7 +128,8 @@ pacmap_embed <- function(
     n_nb = n_nb,
     n_mn = n_mn,
     n_fp = n_fp,
-    seed = seed_use
+    seed = seed_use,
+    n_threads = th
   )
 
   # PCA-style initialization scaled to 1e-4 (padded with tiny jitter if ncol(coords) < n_comp)
@@ -144,7 +151,8 @@ pacmap_embed <- function(
     n_p1 = as.integer(n_iters[1L]),
     n_p2 = as.integer(n_iters[2L]),
     n_p3 = as.integer(n_iters[3L]),
-    lr = lr
+    lr = lr,
+    n_threads = th
   )
 }
 
@@ -183,9 +191,9 @@ diffusion_embed <- function(
   }
   n_comp <- min(n_comp, max(2L, N - 3L))
   th <- if (is.null(n_threads)) {
-    min(.default_threads(), 4L)
+    if (N < 500L) min(.default_threads(), 4L) else .default_threads()
   } else {
-    as.integer(n_threads)
+    .default_threads(n_threads)
   }
 
   k_eff <- max(5L, min(as.integer(n_neighbors), N - 2L))
@@ -198,7 +206,13 @@ diffusion_embed <- function(
   if (use_det) {
     Xm <- as.matrix(X)
     storage.mode(Xm) <- "double"
-    nn_raw <- cpp_deterministic_knn(Xm, k = as.integer(k_eff), seed = as.integer(seed), build_search_graph = FALSE)
+    nn_raw <- cpp_deterministic_knn(
+      Xm,
+      k = as.integer(k_eff),
+      seed = as.integer(seed),
+      build_search_graph = FALSE,
+      n_threads = th
+    )
     nn <- list(
       idx = cbind(seq_len(N), nn_raw$idx),
       dist = cbind(rep(0, N), nn_raw$dist)

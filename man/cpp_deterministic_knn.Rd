@@ -11,7 +11,8 @@ cpp_deterministic_knn(
   nu_nom = NULL,
   k = 16L,
   seed = 42L,
-  build_search_graph = TRUE
+  build_search_graph = TRUE,
+  n_threads = 1L
 )
 }
 \arguments{
@@ -28,6 +29,8 @@ cpp_deterministic_knn(
 \item{seed}{Deterministic integer seed (default 42)}
 
 \item{build_search_graph}{Logical; build CSR search graph for inductive queries}
+
+\item{n_threads}{Number of C++17 worker threads (default 1)}
 }
 \value{
 List with 1-based \code{idx}, \code{dist}, and optional CSR graph arrays

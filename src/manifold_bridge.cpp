@@ -8,6 +8,7 @@
 #include <queue>
 #include <utility>
 #include <vector>
+#include "claris_threads.h"
 
 using namespace Rcpp;
 
@@ -195,11 +196,13 @@ public:
              int max_iters = 10,
              double delta = 0.002,
              int max_cand_cap = 16,
-             bool build_search_graph = true) {
+             bool build_search_graph = true,
+             int n_threads = 1) {
     reset();
     n_rows = space.n_rows;
     if (n_rows <= 1) return;
     k_nbrs = std::clamp(k_req, 1, n_rows - 1);
+    const int T = claris_par::resolve_threads(n_threads);
 
     knn_ids.assign(static_cast<size_t>(n_rows) * static_cast<size_t>(k_nbrs), -1);
     knn_d2.assign(static_cast<size_t>(n_rows) * static_cast<size_t>(k_nbrs),
@@ -207,10 +210,8 @@ public:
 
     constexpr int kExactThresh = 512;
     if (n_rows <= kExactThresh || n_rows <= 3 * k_nbrs) {
-#ifdef _OPENMP
-#pragma omp parallel for schedule(static) if (n_rows >= 32)
-#endif
-      for (int i = 0; i < n_rows; ++i) {
+      const int t_ex = (n_rows >= 32) ? T : 1;
+      claris_par::parallel_for_static(n_rows, t_ex, [&](int i, int) {
         std::vector<DistId> heap;
         heap.reserve(k_nbrs);
         auto max_cmp = [](const DistId& a, const DistId& b) noexcept { return dist_id_less(a, b); };
@@ -235,17 +236,15 @@ public:
           knn_ids[base + static_cast<size_t>(t)] = heap[t].id;
           knn_d2[base + static_cast<size_t>(t)] = heap[t].dist;
         }
-      }
-      if (build_search_graph) finalize_search_graph(space, seed);
+      });
+      if (build_search_graph) finalize_search_graph(space, seed, T);
       return;
     }
 
     std::vector<NbrEntry> graph(static_cast<size_t>(n_rows) * static_cast<size_t>(k_nbrs));
 
-#ifdef _OPENMP
-#pragma omp parallel for schedule(static) if (n_rows >= 256)
-#endif
-    for (int i = 0; i < n_rows; ++i) {
+    const int t_init = (n_rows >= 256) ? T : 1;
+    claris_par::parallel_for_static(n_rows, t_init, [&](int i, int) {
       std::vector<int32_t> picked;
       picked.reserve(k_nbrs);
       uint64_t st = seed ^ (static_cast<uint64_t>(i + 1) * 0x9E3779B97F4A7C15ULL);
@@ -274,7 +273,7 @@ public:
         row[t] = NbrEntry{space.dist_sq(i, picked[t]), picked[t], 1u};
       }
       std::sort(row, row + k_nbrs, nbr_less);
-    }
+    });
 
     const int rho_cap = std::clamp(max_cand_cap, 4, std::max(4, k_nbrs));
     const int kChunk = 2048;
@@ -365,10 +364,8 @@ public:
         const int ch_len = h1 - h0;
         std::vector<std::vector<CandProposal>> chunk_props(ch_len);
 
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic, 32) if (ch_len >= 64)
-#endif
-        for (int ci = 0; ci < ch_len; ++ci) {
+        const int t_ch = (ch_len >= 64) ? T : 1;
+        claris_par::parallel_for_dynamic(ch_len, 32, t_ch, [&](int ci, int) {
           const int hub = h0 + ci;
           std::vector<int32_t> n_list = new_fwd[hub];
           std::vector<int32_t> nr = new_rev[hub];
@@ -376,7 +373,7 @@ public:
           n_list.insert(n_list.end(), nr.begin(), nr.end());
           std::sort(n_list.begin(), n_list.end());
           n_list.erase(std::unique(n_list.begin(), n_list.end()), n_list.end());
-          if (n_list.empty()) continue;
+          if (n_list.empty()) return;
 
           std::vector<int32_t> o_list = old_fwd[hub];
           std::vector<int32_t> orv = old_rev[hub];
@@ -412,7 +409,7 @@ public:
               if (d2 < worst_d[v] || (d2 == worst_d[v] && u < worst_id[v])) out_vec.push_back(CandProposal{v, u, d2});
             }
           }
-        }
+        });
 
         for (int ci = 0; ci < ch_len; ++ci) {
           for (const auto& p : chunk_props[ci]) {
@@ -437,10 +434,10 @@ public:
       }
     }
 
-    if (build_search_graph) finalize_search_graph(space, seed);
+    if (build_search_graph) finalize_search_graph(space, seed, T);
   }
 
-  void finalize_search_graph(const ManifoldSpace& space, uint64_t seed) {
+  void finalize_search_graph(const ManifoldSpace& space, uint64_t seed, int n_threads = 1) {
     adj_offsets.clear();
     adj_ids.clear();
     entry_seeds.clear();
@@ -460,10 +457,8 @@ public:
 
     adj_offsets.assign(static_cast<size_t>(n_rows) + 1u, 0);
     std::vector<std::vector<int32_t>> merged_adj(n_rows);
-#ifdef _OPENMP
-#pragma omp parallel for schedule(static) if (n_rows >= 256)
-#endif
-    for (int i = 0; i < n_rows; ++i) {
+    const int t_fin = (n_rows >= 256) ? claris_par::resolve_threads(n_threads) : 1;
+    claris_par::parallel_for_static(n_rows, t_fin, [&](int i, int) {
       std::vector<DistId> all;
       all.reserve(static_cast<size_t>(k_nbrs) + rev_lists[i].size());
       const size_t base = static_cast<size_t>(i) * static_cast<size_t>(k_nbrs);
@@ -487,7 +482,7 @@ public:
           if (static_cast<int>(dst.size()) >= deg_cap) break;
         }
       }
-    }
+    });
 
     int32_t tot_e = 0;
     for (int i = 0; i < n_rows; ++i) {
@@ -678,7 +673,7 @@ struct FuzzyManifoldMetrics {
   float median_mr = 1.0f;
   std::vector<SparseEdge> edges;
 
-  void compute(const DeterministicNNDescent& nn, int core_k_req = 6) {
+  void compute(const DeterministicNNDescent& nn, int core_k_req = 6, int n_threads = 1) {
     n_rows = nn.n_rows;
     const int k = nn.k_nbrs;
     edges.clear();
@@ -692,10 +687,8 @@ struct FuzzyManifoldMetrics {
     const double target = std::log2(static_cast<double>(std::max(2, k)));
     std::vector<float> dir_p(static_cast<size_t>(n_rows) * static_cast<size_t>(k), 0.0f);
 
-#ifdef _OPENMP
-#pragma omp parallel for schedule(static) if (n_rows >= 256)
-#endif
-    for (int i = 0; i < n_rows; ++i) {
+    const int t_f = (n_rows >= 256) ? claris_par::resolve_threads(n_threads) : 1;
+    claris_par::parallel_for_static(n_rows, t_f, [&](int i, int) {
       const size_t base = static_cast<size_t>(i) * static_cast<size_t>(k);
       float r_min_pos = 0.0f;
       for (int t = 0; t < k; ++t) {
@@ -731,7 +724,7 @@ struct FuzzyManifoldMetrics {
         double d = std::max(0.0, rt - static_cast<double>(r_min_pos));
         dir_p[base + static_cast<size_t>(t)] = static_cast<float>((d <= 0.0) ? 1.0 : std::exp(-d / sig));
       }
-    }
+    });
 
     {
       std::vector<float> ctmp = core_dist;
@@ -1261,6 +1254,7 @@ using namespace claris_mf;
 //' @param k Number of nearest neighbors (default 16)
 //' @param seed Deterministic integer seed (default 42)
 //' @param build_search_graph Logical; build CSR search graph for inductive queries
+//' @param n_threads Number of C++17 worker threads (default 1)
 //' @return List with 1-based `idx`, `dist`, and optional CSR graph arrays
 //' @export
 // [[Rcpp::export]]
@@ -1271,7 +1265,8 @@ List cpp_deterministic_knn(
     Nullable<NumericVector> nu_nom = R_NilValue,
     int k = 16,
     int seed = 42,
-    bool build_search_graph = true
+    bool build_search_graph = true,
+    int n_threads = 1
 ) {
   ManifoldSpace space;
   space.init_from_r(X, nom_slots, nom_rho, nu_nom);
@@ -1284,7 +1279,7 @@ List cpp_deterministic_knn(
   }
 
   DeterministicNNDescent nn;
-  nn.build(space, k, static_cast<uint64_t>(seed), 10, 0.002, std::min(k, 16), build_search_graph);
+  nn.build(space, k, static_cast<uint64_t>(seed), 10, 0.002, std::min(k, 16), build_search_graph, n_threads);
   const int kk = nn.k_nbrs;
 
   IntegerMatrix idx_mat(n, kk);
@@ -1320,6 +1315,7 @@ List cpp_deterministic_knn(
 //' @param k_clusters Number of clusters to cut (default 2)
 //' @param seed Deterministic integer seed (default 42)
 //' @param fuzzy_weight Weight on UMAP fuzzy union distance (default 0.35)
+//' @param n_threads Number of C++17 worker threads (default 1)
 //' @return List with `labels`, `core_dist`, `median_core`, `median_mr`, `median_mst_edge`, merge tree, and CSR graph
 //' @export
 // [[Rcpp::export]]
@@ -1332,7 +1328,8 @@ List cpp_fuzzy_mreach_genie(
     double gini_threshold = 0.45,
     int k_clusters = 2,
     int seed = 42,
-    double fuzzy_weight = 0.35
+    double fuzzy_weight = 0.35,
+    int n_threads = 1
 ) {
   ManifoldSpace space;
   space.init_from_r(X, nom_slots, nom_rho, nu_nom);
@@ -1343,10 +1340,10 @@ List cpp_fuzzy_mreach_genie(
 
   DeterministicNNDescent nn;
   const int k_use = std::clamp(k, 4, std::min(32, n - 1));
-  nn.build(space, k_use, static_cast<uint64_t>(seed), 10, 0.002, std::min(k_use, 16), true);
+  nn.build(space, k_use, static_cast<uint64_t>(seed), 10, 0.002, std::min(k_use, 16), true, n_threads);
 
   FuzzyManifoldMetrics fuzzy;
-  fuzzy.compute(nn, std::clamp(k_use / 2, 4, 8));
+  fuzzy.compute(nn, std::clamp(k_use / 2, 4, 8), n_threads);
 
   std::vector<GenieMST::MSTEdge> edges;
   edges.reserve(fuzzy.edges.size());
@@ -1442,6 +1439,7 @@ NumericVector cpp_lca_barrier_pairs(
 //' @param nom_slots_new Optional query nominal slots
 //' @param nom_rho_new Optional query nominal reliability weights
 //' @param k_probe Number of neighbors to probe (default 10)
+//' @param n_threads Number of C++17 worker threads (default 1)
 //' @return List with `predicted_cluster`, `neighbor_agreement`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
 //' @export
 // [[Rcpp::export]]
@@ -1459,7 +1457,8 @@ List cpp_query_manifold_inductive(
     NumericMatrix X_new,
     Nullable<IntegerMatrix> nom_slots_new = R_NilValue,
     Nullable<NumericMatrix> nom_rho_new = R_NilValue,
-    int k_probe = 10
+    int k_probe = 10,
+    int n_threads = 1
 ) {
   ManifoldSpace ref_space;
   ref_space.init_from_r(X_ref, nom_slots_ref, nom_rho_ref, nu_nom);
@@ -1477,77 +1476,86 @@ List cpp_query_manifold_inductive(
   nn.adj_ids.assign(adj_ids.begin(), adj_ids.end());
   nn.entry_seeds.assign(entry_seeds.begin(), entry_seeds.end());
 
+  // Copy read-only R vectors into plain C++ arrays before spawning worker threads
+  std::vector<double> core_ref_v(core_dist_ref.begin(), core_dist_ref.end());
+  std::vector<int> labs_ref_v(labels_ref.begin(), labels_ref.end());
+
   int max_lab = 1;
-  for (int i = 0; i < labels_ref.size(); ++i) {
-    if (labels_ref[i] != NA_INTEGER && labels_ref[i] > max_lab) max_lab = labels_ref[i];
+  for (size_t i = 0; i < labs_ref_v.size(); ++i) {
+    if (labs_ref_v[i] != NA_INTEGER && labs_ref_v[i] > max_lab) max_lab = labs_ref_v[i];
   }
 
-  IntegerVector pred_cluster(n_q, 1);
-  NumericVector nbr_agree(n_q, 0.0);
-  NumericVector log_core_out(n_q, 0.0);
-  NumericVector bridge_out(n_q, 0.0);
-  IntegerVector nearest_id(n_q, 1);
-  NumericVector nearest_dist(n_q, 0.0);
+  std::vector<int> pred_cluster_v(n_q, 1);
+  std::vector<double> nbr_agree_v(n_q, 0.0);
+  std::vector<double> log_core_v(n_q, 0.0);
+  std::vector<double> bridge_v(n_q, 0.0);
+  std::vector<int> nearest_id_v(n_q, 1);
+  std::vector<double> nearest_dist_v(n_q, 0.0);
 
   const int kp = std::clamp(k_probe, 1, std::max(1, n_ref));
   const int ef = std::max(32, kp * 4);
-  DeterministicNNDescent::QueryScratch sc;
-  std::vector<DistId> nbrs;
-  std::vector<double> votes(static_cast<size_t>(max_lab) + 1u, 0.0);
+  const int T = (n_q >= 64) ? claris_par::resolve_threads(n_threads) : 1;
 
-  for (int q = 0; q < n_q; ++q) {
-    nn.query_knn(ref_space,
-                 qry_space.row_ptr(q),
-                 qry_space.nom_slot_ptr(q),
-                 qry_space.nom_rho_ptr(q),
-                 kp, ef, sc, nbrs);
-    if (nbrs.empty()) continue;
+  claris_par::parallel_for_ranges(n_q, T, [&](int beg, int end, int) {
+    DeterministicNNDescent::QueryScratch sc;
+    std::vector<DistId> nbrs;
+    std::vector<double> votes(static_cast<size_t>(max_lab) + 1u, 0.0);
 
-    const int m = static_cast<int>(nbrs.size());
-    const int32_t id0 = nbrs[0].id;
-    const float d0 = std::sqrt(std::max(0.0f, nbrs[0].dist));
-    const int core_idx = std::min(m - 1, std::max(0, kp / 2));
-    const float d_core_q = std::sqrt(std::max(0.0f, nbrs[core_idx].dist));
+    for (int q = beg; q < end; ++q) {
+      nn.query_knn(ref_space,
+                   qry_space.row_ptr(q),
+                   qry_space.nom_slot_ptr(q),
+                   qry_space.nom_rho_ptr(q),
+                   kp, ef, sc, nbrs);
+      if (nbrs.empty()) continue;
 
-    nearest_id[q] = id0 + 1;
-    nearest_dist[q] = static_cast<double>(d0);
-    log_core_out[q] = std::log1p(static_cast<double>(d_core_q) / static_cast<double>(med_core_f));
-    float local_ref_core = (id0 < core_dist_ref.size() && std::isfinite(core_dist_ref[id0]) && core_dist_ref[id0] > 1e-5)
-                               ? static_cast<float>(core_dist_ref[id0])
-                               : med_core_f;
-    bridge_out[q] = std::log1p(static_cast<double>(d0) / static_cast<double>(std::max(1e-5f, local_ref_core)));
+      const int m = static_cast<int>(nbrs.size());
+      const int32_t id0 = nbrs[0].id;
+      const float d0 = std::sqrt(std::max(0.0f, nbrs[0].dist));
+      const int core_idx = std::min(m - 1, std::max(0, kp / 2));
+      const float d_core_q = std::sqrt(std::max(0.0f, nbrs[core_idx].dist));
 
-    std::fill(votes.begin(), votes.end(), 0.0);
-    double w_sum = 0.0;
-    const double scale = std::max(1e-5, static_cast<double>(d_core_q));
-    for (int t = 0; t < m; ++t) {
-      int32_t rid = nbrs[t].id;
-      int lab = labels_ref[rid];
-      if (lab == NA_INTEGER || lab < 1 || lab > max_lab) continue;
-      double dt = std::sqrt(std::max(0.0f, nbrs[t].dist));
-      double wt = std::exp(-dt / scale);
-      votes[lab] += wt;
-      w_sum += wt;
-    }
-    int best_c = 1;
-    double best_v = -1.0;
-    for (int c = 1; c <= max_lab; ++c) {
-      if (votes[c] > best_v) {
-        best_v = votes[c];
-        best_c = c;
+      nearest_id_v[q] = id0 + 1;
+      nearest_dist_v[q] = static_cast<double>(d0);
+      log_core_v[q] = std::log1p(static_cast<double>(d_core_q) / static_cast<double>(med_core_f));
+      float local_ref_core = (static_cast<size_t>(id0) < core_ref_v.size() &&
+                              std::isfinite(core_ref_v[id0]) && core_ref_v[id0] > 1e-5)
+                                 ? static_cast<float>(core_ref_v[id0])
+                                 : med_core_f;
+      bridge_v[q] = std::log1p(static_cast<double>(d0) / static_cast<double>(std::max(1e-5f, local_ref_core)));
+
+      std::fill(votes.begin(), votes.end(), 0.0);
+      double w_sum = 0.0;
+      const double scale = std::max(1e-5, static_cast<double>(d_core_q));
+      for (int t = 0; t < m; ++t) {
+        int32_t rid = nbrs[t].id;
+        int lab = labs_ref_v[rid];
+        if (lab == NA_INTEGER || lab < 1 || lab > max_lab) continue;
+        double dt = std::sqrt(std::max(0.0f, nbrs[t].dist));
+        double wt = std::exp(-dt / scale);
+        votes[lab] += wt;
+        w_sum += wt;
       }
+      int best_c = 1;
+      double best_v = -1.0;
+      for (int c = 1; c <= max_lab; ++c) {
+        if (votes[c] > best_v) {
+          best_v = votes[c];
+          best_c = c;
+        }
+      }
+      pred_cluster_v[q] = best_c;
+      nbr_agree_v[q] = (w_sum > 0.0) ? (best_v / w_sum) : 0.0;
     }
-    pred_cluster[q] = best_c;
-    nbr_agree[q] = (w_sum > 0.0) ? (best_v / w_sum) : 0.0;
-  }
+  });
 
   return List::create(
-    Named("predicted_cluster") = pred_cluster,
-    Named("neighbor_agreement") = nbr_agree,
-    Named("log_core_dist") = log_core_out,
-    Named("bridge_score") = bridge_out,
-    Named("nearest_id") = nearest_id,
-    Named("nearest_dist") = nearest_dist
+    Named("predicted_cluster") = IntegerVector(pred_cluster_v.begin(), pred_cluster_v.end()),
+    Named("neighbor_agreement") = NumericVector(nbr_agree_v.begin(), nbr_agree_v.end()),
+    Named("log_core_dist") = NumericVector(log_core_v.begin(), log_core_v.end()),
+    Named("bridge_score") = NumericVector(bridge_v.begin(), bridge_v.end()),
+    Named("nearest_id") = IntegerVector(nearest_id_v.begin(), nearest_id_v.end()),
+    Named("nearest_dist") = NumericVector(nearest_dist_v.begin(), nearest_dist_v.end())
   );
 }
 
@@ -1556,6 +1564,7 @@ List cpp_query_manifold_inductive(
 //' @param labels Integer cluster/class labels
 //' @param k_cv Number of CV folds (default 5)
 //' @param seed Deterministic integer seed (default 42)
+//' @param n_threads Number of C++17 worker threads (default 1)
 //' @return List with `clustered`, `clustered_rows`, `n_groups`, `group_id`, and `fold_of`
 //' @export
 // [[Rcpp::export]]
@@ -1563,7 +1572,8 @@ List cpp_detect_entity_clusters(
     NumericMatrix X,
     IntegerVector labels,
     int k_cv = 5,
-    int seed = 42
+    int seed = 42,
+    int n_threads = 1
 ) {
   const int N = X.nrow();
   const int D = X.ncol();
@@ -1658,7 +1668,7 @@ List cpp_detect_entity_clusters(
 
   const int k_nn = std::min(16, N - 1);
   DeterministicNNDescent nn;
-  nn.build(sp, k_nn, static_cast<uint64_t>(seed) ^ 0xA5A5A5A5ULL, 8, 0.003, 12, false);
+  nn.build(sp, k_nn, static_cast<uint64_t>(seed) ^ 0xA5A5A5A5ULL, 8, 0.003, 12, false, n_threads);
 
   int max_c = 1;
   for (int i = 0; i < N; ++i) {
@@ -1808,4 +1818,70 @@ List cpp_detect_entity_clusters(
     Named("group_id") = group_id,
     Named("fold_of") = fold_of
   );
+}
+
+//' Fast O(N alpha(N)) Exact hclust Dendrogram Cut
+//'
+//' Replaces base R's O(N^2) `stats::cutree()` with an exact Disjoint-Set Union
+//' cut over `hc$merge`, returning identical 1..k labels ordered by first appearance.
+//' @param merge Integer `(N - 1) x 2` merge matrix from an `hclust` object
+//' @param k Number of clusters to cut into (`1 <= k <= N`)
+//' @return Integer vector of length `N` with cluster labels in `1..k`
+//' @export
+// [[Rcpp::export]]
+IntegerVector cpp_fast_cutree(IntegerMatrix merge, int k) {
+  const int n_merges_total = merge.nrow();
+  const int n = n_merges_total + 1;
+  if (n <= 0) return IntegerVector(0);
+  const int k_use = std::clamp(k, 1, n);
+  if (k_use == 1) return IntegerVector(n, 1);
+  if (k_use == n) {
+    IntegerVector out(n);
+    for (int i = 0; i < n; ++i) out[i] = i + 1;
+    return out;
+  }
+
+  const int stop_merges = n - k_use;
+  // Nodes 0..n-1 are leaves; nodes n..n+stop_merges-1 are internal merge nodes
+  const int total_nodes = n + stop_merges;
+  std::vector<int32_t> parent(static_cast<size_t>(total_nodes));
+  std::iota(parent.begin(), parent.end(), 0);
+
+  auto find_root = [&](int32_t x) noexcept {
+    int32_t r = x;
+    while (parent[r] != r) r = parent[r];
+    while (parent[x] != r) {
+      int32_t nxt = parent[x];
+      parent[x] = r;
+      x = nxt;
+    }
+    return r;
+  };
+
+  const int* col0 = INTEGER(merge);
+  const int* col1 = col0 + n_merges_total;
+  for (int m = 0; m < stop_merges; ++m) {
+    const int a = col0[m];
+    const int b = col1[m];
+    const int32_t na = (a < 0) ? (-a - 1) : (n + a - 1);
+    const int32_t nb = (b < 0) ? (-b - 1) : (n + b - 1);
+    const int32_t node_m = n + m;
+    parent[find_root(na)] = node_m;
+    parent[find_root(nb)] = node_m;
+  }
+
+  // Assign deterministic 1..k labels ordered by first observation appearance (exact stats::cutree match)
+  std::vector<int32_t> root_label(static_cast<size_t>(total_nodes), 0);
+  IntegerVector out(n);
+  int32_t next_lab = 0;
+  for (int i = 0; i < n; ++i) {
+    const int32_t r = find_root(i);
+    int32_t lbl = root_label[r];
+    if (lbl == 0) {
+      lbl = ++next_lab;
+      root_label[r] = lbl;
+    }
+    out[i] = lbl;
+  }
+  return out;
 }

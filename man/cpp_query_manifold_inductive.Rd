@@ -18,7 +18,8 @@ cpp_query_manifold_inductive(
   X_new,
   nom_slots_new = NULL,
   nom_rho_new = NULL,
-  k_probe = 10L
+  k_probe = 10L,
+  n_threads = 1L
 )
 }
 \arguments{
@@ -49,6 +50,8 @@ cpp_query_manifold_inductive(
 \item{nom_rho_new}{Optional query nominal reliability weights}
 
 \item{k_probe}{Number of neighbors to probe (default 10)}
+
+\item{n_threads}{Number of C++17 worker threads (default 1)}
 }
 \value{
 List with \code{predicted_cluster}, \code{neighbor_agreement}, \code{log_core_dist}, \code{bridge_score}, \code{nearest_id}, \code{nearest_dist}

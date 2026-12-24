@@ -78,6 +78,9 @@
 #'   cross-pipeline rule transfer without affecting clustering).
 #' @param transition_threshold Bootstrap margin cutoff flagging transitional
 #'   observations (default `0.25`).
+#' @param n_threads Optional positive integer thread count for Stage-1 embeddings,
+#'   Stage-2 consensus, XGBoost, and C++17 manifold indexing (`NULL` uses all
+#'   available CPU cores, capped at 2 under `R CMD check`).
 #' @param seed Optional deterministic integer seed (default `42L`).
 #' @param verbose Logical; print progress details (default `FALSE`).
 #' @return An object of class `c("claris_fit", "autolabeller_fit")` containing
@@ -119,6 +122,7 @@ claris <- function(
   rule_max_depth = 2L,
   rule_scale = c("raw", "within_cell_rank"),
   transition_threshold = 0.25,
+  n_threads = NULL,
   seed = 42L,
   verbose = FALSE
 ) {
@@ -127,6 +131,11 @@ claris <- function(
   consensus_cutter <- match.arg(consensus_cutter)
   local_scale <- match.arg(local_scale)
   rule_scale <- match.arg(rule_scale)
+  if (!is.null(n_threads)) {
+    th_req <- .default_threads(n_threads)
+    old_th_opt <- options(claris.n_threads = th_req)
+    on.exit(options(old_th_opt), add = TRUE)
+  }
   eff_min_frac <- resolve_min_cluster_frac(min_cluster_frac, nrow(X))
   if (!is.null(merge_threshold) &&
       (!is.numeric(merge_threshold) || length(merge_threshold) != 1L ||
@@ -348,6 +357,8 @@ summary.autolabeller_fit <- summary.claris_fit
 #' @param k_probe Number of manifold neighbors to probe (default `10L`).
 #' @param bridge_ood_threshold Bridge-score threshold for flagging out-of-distribution
 #'   observations (default `1.25`).
+#' @param n_threads Optional positive integer thread count for C++17 inductive
+#'   projection (`NULL` = automatic).
 #' @param ... Unused.
 #' @return Tibble with `obs_id`, `predicted_cluster`, `neighbor_agreement`,
 #'   `log_core_dist`, `bridge_score`, `nearest_train_id`, `nearest_dist`, and `is_ood`.
@@ -357,16 +368,18 @@ predict.claris_fit <- function(
   newdata,
   k_probe = 10L,
   bridge_ood_threshold = 1.25,
+  n_threads = NULL,
   ...
 ) {
   if (is.null(object$manifold_index)) {
-    object$manifold_index <- build_manifold_index(object$consensus)
+    object$manifold_index <- build_manifold_index(object$consensus, n_threads = n_threads)
   }
   predict_clusters_inductive(
     index = object$manifold_index,
     newdata = newdata,
     k_probe = as.integer(k_probe),
-    bridge_ood_threshold = bridge_ood_threshold
+    bridge_ood_threshold = bridge_ood_threshold,
+    n_threads = n_threads
   )
 }
 

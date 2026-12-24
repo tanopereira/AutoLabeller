@@ -10,7 +10,8 @@ build_manifold_index(
   k = 16L,
   gini_threshold = 0.45,
   scale_mode = c("z_soft", "robust"),
-  seed = 42L
+  seed = 42L,
+  n_threads = NULL
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ build_manifold_index(
 \item{scale_mode}{"z_soft" or "robust"}
 
 \item{seed}{Deterministic integer seed (default 42)}
+
+\item{n_threads}{Number of threads for C++17 NN-Descent and fuzzy manifold indexing (\code{NULL} = automatic)}
 }
 \value{
 Object of class \code{c("claris_manifold_index", "autolabeller_manifold_index")} (100\% saveRDS-safe)

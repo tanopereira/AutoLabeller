@@ -9,10 +9,11 @@
 #' @param k Number of nearest neighbors (default 16)
 #' @param seed Deterministic integer seed (default 42)
 #' @param build_search_graph Logical; build CSR search graph for inductive queries
+#' @param n_threads Number of C++17 worker threads (default 1)
 #' @return List with 1-based `idx`, `dist`, and optional CSR graph arrays
 #' @export
-cpp_deterministic_knn <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = NULL, k = 16L, seed = 42L, build_search_graph = TRUE) {
-    .Call(`_claris_cpp_deterministic_knn`, X, nom_slots, nom_rho, nu_nom, k, seed, build_search_graph)
+cpp_deterministic_knn <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = NULL, k = 16L, seed = 42L, build_search_graph = TRUE, n_threads = 1L) {
+    .Call(`_claris_cpp_deterministic_knn`, X, nom_slots, nom_rho, nu_nom, k, seed, build_search_graph, n_threads)
 }
 
 #' C++17 Fuzzy Mutual-Reachability Genie-MST & Binary-Lifting LCA Tree
@@ -25,10 +26,11 @@ cpp_deterministic_knn <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = 
 #' @param k_clusters Number of clusters to cut (default 2)
 #' @param seed Deterministic integer seed (default 42)
 #' @param fuzzy_weight Weight on UMAP fuzzy union distance (default 0.35)
+#' @param n_threads Number of C++17 worker threads (default 1)
 #' @return List with `labels`, `core_dist`, `median_core`, `median_mr`, `median_mst_edge`, merge tree, and CSR graph
 #' @export
-cpp_fuzzy_mreach_genie <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = NULL, k = 16L, gini_threshold = 0.45, k_clusters = 2L, seed = 42L, fuzzy_weight = 0.35) {
-    .Call(`_claris_cpp_fuzzy_mreach_genie`, X, nom_slots, nom_rho, nu_nom, k, gini_threshold, k_clusters, seed, fuzzy_weight)
+cpp_fuzzy_mreach_genie <- function(X, nom_slots = NULL, nom_rho = NULL, nu_nom = NULL, k = 16L, gini_threshold = 0.45, k_clusters = 2L, seed = 42L, fuzzy_weight = 0.35, n_threads = 1L) {
+    .Call(`_claris_cpp_fuzzy_mreach_genie`, X, nom_slots, nom_rho, nu_nom, k, gini_threshold, k_clusters, seed, fuzzy_weight, n_threads)
 }
 
 #' Exact O(log N) Binary-Lifting LCA Barrier Heights Between Observation Pairs
@@ -59,10 +61,11 @@ cpp_lca_barrier_pairs <- function(merge_left, merge_right, merge_weight, n_nodes
 #' @param nom_slots_new Optional query nominal slots
 #' @param nom_rho_new Optional query nominal reliability weights
 #' @param k_probe Number of neighbors to probe (default 10)
+#' @param n_threads Number of C++17 worker threads (default 1)
 #' @return List with `predicted_cluster`, `neighbor_agreement`, `log_core_dist`, `bridge_score`, `nearest_id`, `nearest_dist`
 #' @export
-cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new = NULL, nom_rho_new = NULL, k_probe = 10L) {
-    .Call(`_claris_cpp_query_manifold_inductive`, X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe)
+cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new = NULL, nom_rho_new = NULL, k_probe = 10L, n_threads = 1L) {
+    .Call(`_claris_cpp_query_manifold_inductive`, X_ref, nom_slots_ref, nom_rho_ref, nu_nom, adj_offsets, adj_ids, entry_seeds, core_dist_ref, median_core, labels_ref, X_new, nom_slots_new, nom_rho_new, k_probe, n_threads)
 }
 
 #' Fast NN-Descent Entity-Cluster / Replicate-Gap Detector
@@ -70,17 +73,30 @@ cpp_query_manifold_inductive <- function(X_ref, nom_slots_ref, nom_rho_ref, nu_n
 #' @param labels Integer cluster/class labels
 #' @param k_cv Number of CV folds (default 5)
 #' @param seed Deterministic integer seed (default 42)
+#' @param n_threads Number of C++17 worker threads (default 1)
 #' @return List with `clustered`, `clustered_rows`, `n_groups`, `group_id`, and `fold_of`
 #' @export
-cpp_detect_entity_clusters <- function(X, labels, k_cv = 5L, seed = 42L) {
-    .Call(`_claris_cpp_detect_entity_clusters`, X, labels, k_cv, seed)
+cpp_detect_entity_clusters <- function(X, labels, k_cv = 5L, seed = 42L, n_threads = 1L) {
+    .Call(`_claris_cpp_detect_entity_clusters`, X, labels, k_cv, seed, n_threads)
 }
 
-select_pacmap_pairs_cpp <- function(X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed = 42L) {
-    .Call(`_claris_select_pacmap_pairs_cpp`, X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed)
+#' Fast O(N alpha(N)) Exact hclust Dendrogram Cut
+#'
+#' Replaces base R's O(N^2) `stats::cutree()` with an exact Disjoint-Set Union
+#' cut over `hc$merge`, returning identical 1..k labels ordered by first appearance.
+#' @param merge Integer `(N - 1) x 2` merge matrix from an `hclust` object
+#' @param k Number of clusters to cut into (`1 <= k <= N`)
+#' @return Integer vector of length `N` with cluster labels in `1..k`
+#' @export
+cpp_fast_cutree <- function(merge, k) {
+    .Call(`_claris_cpp_fast_cutree`, merge, k)
 }
 
-pacmap_optimize_cpp <- function(Y_init, pair_nb, pair_mn, pair_fp, n_p1 = 100L, n_p2 = 100L, n_p3 = 250L, lr = 1.0, beta1 = 0.9, beta2 = 0.999, eps = 1e-7) {
-    .Call(`_claris_pacmap_optimize_cpp`, Y_init, pair_nb, pair_mn, pair_fp, n_p1, n_p2, n_p3, lr, beta1, beta2, eps)
+select_pacmap_pairs_cpp <- function(X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed = 42L, n_threads = 1L) {
+    .Call(`_claris_select_pacmap_pairs_cpp`, X_coords, knn_idx, knn_dist, n_nb, n_mn, n_fp, seed, n_threads)
+}
+
+pacmap_optimize_cpp <- function(Y_init, pair_nb, pair_mn, pair_fp, n_p1 = 100L, n_p2 = 100L, n_p3 = 250L, lr = 1.0, beta1 = 0.9, beta2 = 0.999, eps = 1e-7, n_threads = 1L) {
+    .Call(`_claris_pacmap_optimize_cpp`, Y_init, pair_nb, pair_mn, pair_fp, n_p1, n_p2, n_p3, lr, beta1, beta2, eps, n_threads)
 }
 

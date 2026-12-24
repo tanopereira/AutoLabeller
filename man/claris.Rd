@@ -30,6 +30,7 @@ claris(
   rule_max_depth = 2L,
   rule_scale = c("raw", "within_cell_rank"),
   transition_threshold = 0.25,
+  n_threads = NULL,
   seed = 42L,
   verbose = FALSE
 )
@@ -59,6 +60,7 @@ autolabeller(
   rule_max_depth = 2L,
   rule_scale = c("raw", "within_cell_rank"),
   transition_threshold = 0.25,
+  n_threads = NULL,
   seed = 42L,
   verbose = FALSE
 )
@@ -155,6 +157,10 @@ cross-pipeline rule transfer without affecting clustering).}
 
 \item{transition_threshold}{Bootstrap margin cutoff flagging transitional
 observations (default \code{0.25}).}
+
+\item{n_threads}{Optional positive integer thread count for Stage-1 embeddings,
+Stage-2 consensus, XGBoost, and C++17 manifold indexing (\code{NULL} uses all
+available CPU cores, capped at 2 under \verb{R CMD check}).}
 
 \item{seed}{Optional deterministic integer seed (default \code{42L}).}
 

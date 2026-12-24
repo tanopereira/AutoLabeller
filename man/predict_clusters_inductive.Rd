@@ -8,7 +8,8 @@ predict_clusters_inductive(
   index,
   newdata,
   k_probe = 10L,
-  bridge_ood_threshold = 1.25
+  bridge_ood_threshold = 1.25,
+  n_threads = NULL
 )
 }
 \arguments{
@@ -19,6 +20,8 @@ predict_clusters_inductive(
 \item{k_probe}{Number of manifold neighbors to probe (default 10)}
 
 \item{bridge_ood_threshold}{Threshold on bridge_score for OOD flagging (default 1.25)}
+
+\item{n_threads}{Number of threads for C++17 inductive projection (\code{NULL} = automatic)}
 }
 \value{
 Tibble with predicted_cluster, neighbor_agreement, log_core_dist, bridge_score, nearest_train_id, nearest_dist, is_ood

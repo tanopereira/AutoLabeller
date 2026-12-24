@@ -1,3 +1,11 @@
+# claris 0.4.1
+
+## Performance & Multithreading
+* **Eliminated $O(N^2)$ `stats::cutree()` Bottleneck (`cpp_fast_cutree()`):** Replaced all `stats::cutree()` calls with an exact $O(N \alpha(N))$ C++17 Disjoint-Set Union dendrogram cut over `hc$merge` returning identical `1..k` labels (~9,855x faster at 136k rows: `19.71 s` to `0.0020 s`).
+* **Eliminated $O(N^2)$ Base-R Weighted Subsampling (`get_samples_v2()`):** Switched uniform-weight bootstrap subsampling to $O(N)$ `sample.int()` (`0.0070 s` at 200k rows vs. ~15 s per replicate under base R `sample(..., prob = ...)`) and non-uniform weights to exact $O(N \log N)$ Efraimidis-Spirakis sampling without replacement.
+* **Portable C++17 `std::thread` Parallelism (`src/claris_threads.h`):** Parallelized `pacmap_optimize_cpp()` (with compact `float32` working buffers and persistent worker team, capped at 128 MB), `select_pacmap_pairs_cpp()`, `cpp_deterministic_knn()`, `cpp_fuzzy_mreach_genie()`, `cpp_query_manifold_inductive()`, and `cpp_detect_entity_clusters()` with zero OpenMP dependency (`pacmap_embed()` 35x faster at 34k rows; `build_manifold_index()` and `predict()` >5x faster and bitwise-exact across thread counts).
+* **Explicit Thread Control (`n_threads`):** Exposed `n_threads = NULL` on `claris()`, `predict.claris_fit()`, `build_manifold_index()`, and `predict_clusters_inductive()` (defaulting to all logical cores, capped at 2 under `R CMD check`).
+
 # claris 0.4.0
 
 ## New Features

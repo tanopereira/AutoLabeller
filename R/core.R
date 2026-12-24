@@ -17,7 +17,21 @@ NULL
 
 # --- Module Constants ---
 
-.default_threads <- function() {
+.default_threads <- function(n_threads = NULL) {
+  if (!is.null(n_threads)) {
+    th <- suppressWarnings(as.integer(n_threads)[1L])
+    if (!is.finite(th) || th < 1L) {
+      stop("'n_threads' must be NULL or a positive integer.")
+    }
+    return(th)
+  }
+  opt <- getOption("claris.n_threads", NULL)
+  if (!is.null(opt)) {
+    th <- suppressWarnings(as.integer(opt)[1L])
+    if (is.finite(th) && th >= 1L) {
+      return(th)
+    }
+  }
   chk <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
   if (nzchar(chk) && tolower(chk) != "false") {
     return(2L)
@@ -759,6 +773,13 @@ build_mreach_mst <- function(emb, mst_M = NULL) {
   deadwood::mst(mat, distance = "l2", M = m_val)
 }
 
+fast_cutree_v2 <- function(hc, k) {
+  if (!is.null(hc$merge) && is.matrix(hc$merge)) {
+    return(cpp_fast_cutree(hc$merge, as.integer(k)))
+  }
+  as.integer(stats::cutree(hc, k = as.integer(k)))
+}
+
 min_cluster_count_v2 <- function(clus) {
   pos <- clus[clus > 0L]
   counts <- if (length(pos) > 0L) tabulate(pos) else integer(0)
@@ -810,7 +831,7 @@ cut_mst_lumbermark <- function(tree_or_emb, n, k, min_cluster_size = 3L, min_clu
   } else {
     build_mreach_mst(tree_or_emb, mst_M = 2L)
   }
-  as.integer(stats::cutree(genieclust::gclust(tree_use, gini = 0.3), k = k_curr))
+  fast_cutree_v2(genieclust::gclust(tree_use, gini = 0.3), k = k_curr)
 }
 
 #' Create a V2 Genie+ clustering specification (Mutual-Reachability MST + Frontier UMAP)
@@ -1041,7 +1062,7 @@ cluster_embedding.clustering_spec_v2 <- function(
   tr <- build_mreach_mst(emb, spec$mst_M)
   tmp <- genieclust::gclust(tr, gini = g)
   k_curr <- max(1L, min(as.integer(k), n))
-  clus <- as.integer(stats::cutree(tmp, k = k_curr))
+  clus <- fast_cutree_v2(tmp, k = k_curr)
   clus[is.na(clus)] <- 0L
 
   if (isTRUE(estimate_k) && k_curr > 1L) {
@@ -1049,7 +1070,7 @@ cluster_embedding.clustering_spec_v2 <- function(
     min_cnt <- max(spec$min_cluster_size, eff_frac * n)
     while (k_curr > 1L && min_cluster_count_v2(clus) <= min_cnt) {
       k_curr <- k_curr - 1L
-      clus <- as.integer(stats::cutree(tmp, k = k_curr))
+      clus <- fast_cutree_v2(tmp, k = k_curr)
       clus[is.na(clus)] <- 0L
     }
   }
@@ -1088,11 +1109,11 @@ subcluster_embedding.clustering_spec_v2 <- function(spec, emb, n_total = NULL, .
   tr <- build_mreach_mst(emb, spec$mst_M)
   tmp <- genieclust::gclust(tr, gini = spec$gini)
   k_try <- min(3L, n - 1L)
-  clus <- as.integer(stats::cutree(tmp, k = k_try))
+  clus <- fast_cutree_v2(tmp, k = k_try)
   min_cnt <- max(spec$min_cluster_size, 0.04 * n)
   while (k_try > 1L && min_cluster_count_v2(clus) <= min_cnt) {
     k_try <- k_try - 1L
-    clus <- as.integer(stats::cutree(tmp, k = k_try))
+    clus <- fast_cutree_v2(tmp, k = k_try)
   }
   clus
 }
@@ -1319,11 +1340,23 @@ get_samples_v2 <- function(df, weight = rep(1, nrow(df)), replace = DEFAULT_SUBS
     replace <- DEFAULT_SUBSAMPLE_FRAC
   }
   n <- nrow(df)
-  if (length(weight) != n || any(!is.finite(weight)) || sum(weight) <= 0) {
+  if (length(weight) != n || any(!is.finite(weight)) || any(weight < 0) || sum(weight) <= 0) {
     stop("Sampling 'weight' must be finite, non-negative, match nrow(df), and sum > 0.")
   }
   size <- max(1L, min(n, as.integer(floor(n * replace))))
-  sample(seq_len(n), size = size, replace = FALSE, prob = weight / sum(weight))
+  w_rng <- range(weight)
+  if ((w_rng[2L] - w_rng[1L]) <= 1e-12 * max(1.0, w_rng[2L])) {
+    # Uniform weights: O(N) Fisher-Yates (avoids base R's O(N^2) prob-weighted sample())
+    return(sample.int(n, size = size, replace = FALSE))
+  }
+  # Non-uniform weights: exact O(N log N) Efraimidis-Spirakis weighted sampling without replacement
+  pos <- which(weight > 0)
+  if (length(pos) <= size) {
+    return(pos)
+  }
+  u <- pmax(stats::runif(length(pos)), .Machine$double.eps)
+  keys <- -log(u) / weight[pos]
+  pos[order(keys)[seq_len(size)]]
 }
 
 #' Build a bootstrapped cluster ensemble (V2) preserving raw_df for OOF refinement & SHAP
@@ -1658,7 +1691,13 @@ refine_clusters_oof <- function(
     if (isTRUE(group_replicates) && !inherits(mat_oof, "sparseMatrix") &&
         nrow(mat_oof) >= 30L && ncol(mat_oof) >= 2L && ncol(mat_oof) <= 256L &&
         ensure_manifold_bridge()) {
-      det <- cpp_detect_entity_clusters(mat_oof, as.integer(y0_oof + 1L), k_cv = as.integer(folds_use), seed = 42L)
+      det <- cpp_detect_entity_clusters(
+        mat_oof,
+        as.integer(y0_oof + 1L),
+        k_cv = as.integer(folds_use),
+        seed = 42L,
+        n_threads = .default_threads()
+      )
       rep_info <- list(
         clustered = isTRUE(det$clustered),
         clustered_rows = as.integer(det$clustered_rows),
@@ -1818,7 +1857,7 @@ select_k_sws_v2 <- function(spec, final_emb, cluster_table, k_max, min_cluster_f
   for (idx_k in seq_len(k_hi - 1L)) {
     k <- idx_k + 1L
     cl <- if (!is_lumb) {
-      as.integer(stats::cutree(hc, k = k))
+      fast_cutree_v2(hc, k = k)
     } else {
       cut_mst_lumbermark(
         tr,
@@ -2244,6 +2283,7 @@ resolve_consensus.cluster_ensemble_v2 <- function(
 #' @param gini_threshold Genie-MST Gini threshold for LCA barrier tree (default 0.45)
 #' @param scale_mode "z_soft" or "robust"
 #' @param seed Deterministic integer seed (default 42)
+#' @param n_threads Number of threads for C++17 NN-Descent and fuzzy manifold indexing (`NULL` = automatic)
 #' @return Object of class `c("claris_manifold_index", "autolabeller_manifold_index")` (100% saveRDS-safe)
 #' @export
 build_manifold_index <- function(
@@ -2252,7 +2292,8 @@ build_manifold_index <- function(
   k = 16L,
   gini_threshold = 0.45,
   scale_mode = c("z_soft", "robust"),
-  seed = 42L
+  seed = 42L,
+  n_threads = NULL
 ) {
   scale_mode <- match.arg(scale_mode)
   if (!ensure_manifold_bridge()) {
@@ -2291,7 +2332,8 @@ build_manifold_index <- function(
     k = k_use,
     gini_threshold = gini_threshold,
     k_clusters = max(2L, K),
-    seed = as.integer(seed)
+    seed = as.integer(seed),
+    n_threads = .default_threads(n_threads)
   )
 
   # Compute exact inter-cluster normalized LCA barrier heights between cluster medoids
@@ -2365,19 +2407,22 @@ build_manifold_index <- function(
 #' @param newdata New observations (same schema as training raw_df)
 #' @param k_probe Number of manifold neighbors to probe (default 10)
 #' @param bridge_ood_threshold Threshold on bridge_score for OOD flagging (default 1.25)
+#' @param n_threads Number of threads for C++17 inductive projection (`NULL` = automatic)
 #' @return Tibble with predicted_cluster, neighbor_agreement, log_core_dist, bridge_score, nearest_train_id, nearest_dist, is_ood
 #' @export
 predict_clusters_inductive <- function(
   index,
   newdata,
   k_probe = 10L,
-  bridge_ood_threshold = 1.25
+  bridge_ood_threshold = 1.25,
+  n_threads = NULL
 ) {
   if (!ensure_manifold_bridge()) {
     stop("C++ manifold_bridge.cpp is required for predict_clusters_inductive().")
   }
+  th <- .default_threads(n_threads)
   if (!inherits(index, c("claris_manifold_index", "autolabeller_manifold_index"))) {
-    index <- build_manifold_index(index)
+    index <- build_manifold_index(index, n_threads = th)
   }
 
   sp_new <- extract_mixed_manifold_space(newdata, ref_spec = index$space_spec)
@@ -2395,7 +2440,8 @@ predict_clusters_inductive <- function(
     X_new = sp_new$X,
     nom_slots_new = sp_new$nom_slots,
     nom_rho_new = sp_new$nom_rho,
-    k_probe = as.integer(k_probe)
+    k_probe = as.integer(k_probe),
+    n_threads = th
   )
 
   pred_lbl <- index$cluster_levels[pmax(1L, pmin(length(index$cluster_levels), q$predicted_cluster))]

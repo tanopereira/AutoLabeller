@@ -4,7 +4,7 @@
 \alias{cpp_detect_entity_clusters}
 \title{Fast NN-Descent Entity-Cluster / Replicate-Gap Detector}
 \usage{
-cpp_detect_entity_clusters(X, labels, k_cv = 5L, seed = 42L)
+cpp_detect_entity_clusters(X, labels, k_cv = 5L, seed = 42L, n_threads = 1L)
 }
 \arguments{
 \item{X}{Numeric matrix (N x D)}
@@ -14,6 +14,8 @@ cpp_detect_entity_clusters(X, labels, k_cv = 5L, seed = 42L)
 \item{k_cv}{Number of CV folds (default 5)}
 
 \item{seed}{Deterministic integer seed (default 42)}
+
+\item{n_threads}{Number of C++17 worker threads (default 1)}
 }
 \value{
 List with \code{clustered}, \code{clustered_rows}, \code{n_groups}, \code{group_id}, and \code{fold_of}

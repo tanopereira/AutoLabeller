@@ -734,3 +734,65 @@ test_that("rule_scale = 'within_cell_rank' is monotone-scale-invariant and leave
   expect_identical(post_rk$rule_scale, "within_cell_rank")
   expect_equal(nrow(post_rk$rules), 2L)
 })
+
+test_that("C++17 std::thread parallelism is deterministic and respects n_threads", {
+  set.seed(202604)
+  X <- rbind(
+    matrix(rnorm(320 * 6, 0, 0.5), 320, 6),
+    matrix(rnorm(320 * 6, 4.0, 0.5), 320, 6)
+  )
+  colnames(X) <- paste0("F", seq_len(6))
+  labs <- c(rep("C_1", 320), rep("C_2", 320))
+
+  # PaCMAP pair selection + optimization under 1 vs 2 threads
+  e1 <- pacmap_embed(X, n_components = 3L, n_neighbors = 10L, n_iters = c(20L, 20L, 40L),
+                     n_threads = 1L, seed = 42L, graph_backend = "deterministic_cpp")
+  e2 <- pacmap_embed(X, n_components = 3L, n_neighbors = 10L, n_iters = c(20L, 20L, 40L),
+                     n_threads = 2L, seed = 42L, graph_backend = "deterministic_cpp")
+  expect_equal(dim(e1), c(nrow(X), 3L))
+  expect_equal(dim(e2), c(nrow(X), 3L))
+  expect_true(all(is.finite(e2)))
+  expect_lt(max(abs(e1 - e2)), 1e-3)
+
+  # Manifold index + inductive predict are bitwise-identical across thread counts
+  idx1 <- build_manifold_index(labs, raw_df = X, k = 12L, seed = 42L, n_threads = 1L)
+  idx2 <- build_manifold_index(labs, raw_df = X, k = 12L, seed = 42L, n_threads = 2L)
+  expect_identical(idx1$core_dist_ref, idx2$core_dist_ref)
+  expect_identical(idx1$adj_ids, idx2$adj_ids)
+
+  p1 <- predict_clusters_inductive(idx2, X[1:120, , drop = FALSE], n_threads = 1L)
+  p2 <- predict_clusters_inductive(idx2, X[1:120, , drop = FALSE], n_threads = 2L)
+  expect_identical(p1, p2)
+
+  # Top-level claris() validates n_threads and restores option cleanly
+  expect_error(claris(X[1:60, ], k = 2L, n_threads = 0L), "n_threads")
+  old_opt <- getOption("claris.n_threads", NULL)
+  fit_t <- claris(
+    X[1:120, ], k = 2L, embedder = "pacmap", iter = 4L, n_threads = 2L,
+    oof_refine = FALSE, compute_stability = FALSE, compute_rules = FALSE,
+    compute_shap = FALSE, build_index = TRUE, seed = 42L
+  )
+  expect_identical(getOption("claris.n_threads", NULL), old_opt)
+  expect_equal(length(unique(fit_t$clusters)), 2L)
+  pr_t <- predict(fit_t, X[1:80, ], n_threads = 2L)
+  expect_equal(nrow(pr_t), 80L)
+
+  # Exact label-for-label equivalence of O(N) cpp_fast_cutree() vs stats::cutree()
+  tr_ex <- deadwood::mst(X[1:120, 1:3], distance = "l2", M = 3L)
+  hc_ex <- genieclust::gclust(tr_ex, gini = 0.3)
+  for (kk in c(1L, 2L, 3L, 5L, 10L, 120L)) {
+    expect_identical(
+      cpp_fast_cutree(hc_ex$merge, kk),
+      as.integer(stats::cutree(hc_ex, k = kk))
+    )
+  }
+
+  # Fast O(N) uniform and O(N log N) weighted sampling without replacement
+  s_uni <- claris:::get_samples_v2(X, replace = 0.5)
+  expect_equal(length(s_uni), as.integer(floor(nrow(X) * 0.5)))
+  expect_equal(length(unique(s_uni)), length(s_uni))
+  w_skew <- c(rep(100, 100), rep(0.01, nrow(X) - 100))
+  s_w <- claris:::get_samples_v2(X, weight = w_skew, replace = 0.2)
+  expect_equal(length(unique(s_w)), length(s_w))
+  expect_gt(sum(s_w <= 100L), 75L)
+})

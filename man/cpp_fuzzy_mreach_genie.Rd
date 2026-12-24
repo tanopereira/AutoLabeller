@@ -13,7 +13,8 @@ cpp_fuzzy_mreach_genie(
   gini_threshold = 0.45,
   k_clusters = 2L,
   seed = 42L,
-  fuzzy_weight = 0.35
+  fuzzy_weight = 0.35,
+  n_threads = 1L
 )
 }
 \arguments{
@@ -34,6 +35,8 @@ cpp_fuzzy_mreach_genie(
 \item{seed}{Deterministic integer seed (default 42)}
 
 \item{fuzzy_weight}{Weight on UMAP fuzzy union distance (default 0.35)}
+
+\item{n_threads}{Number of C++17 worker threads (default 1)}
 }
 \value{
 List with \code{labels}, \code{core_dist}, \code{median_core}, \code{median_mr}, \code{median_mst_edge}, merge tree, and CSR graph

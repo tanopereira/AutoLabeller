@@ -5,9 +5,23 @@
 \alias{predict.autolabeller_fit}
 \title{Project Unseen Observations Inductively with OOD Detection}
 \usage{
-\method{predict}{claris_fit}(object, newdata, k_probe = 10L, bridge_ood_threshold = 1.25, ...)
+\method{predict}{claris_fit}(
+  object,
+  newdata,
+  k_probe = 10L,
+  bridge_ood_threshold = 1.25,
+  n_threads = NULL,
+  ...
+)
 
-\method{predict}{autolabeller_fit}(object, newdata, k_probe = 10L, bridge_ood_threshold = 1.25, ...)
+\method{predict}{autolabeller_fit}(
+  object,
+  newdata,
+  k_probe = 10L,
+  bridge_ood_threshold = 1.25,
+  n_threads = NULL,
+  ...
+)
 }
 \arguments{
 \item{object}{A \code{"claris_fit"} (or \code{"autolabeller_fit"}) object.}
@@ -18,6 +32,9 @@
 
 \item{bridge_ood_threshold}{Bridge-score threshold for flagging out-of-distribution
 observations (default \code{1.25}).}
+
+\item{n_threads}{Optional positive integer thread count for C++17 inductive
+projection (\code{NULL} = automatic).}
 
 \item{...}{Unused.}
 }
